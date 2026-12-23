@@ -2,10 +2,17 @@
 
 import { ClerkFailed, ClerkLoading, Show, SignInButton, UserButton } from "@clerk/react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+
+const PAGES = [
+  ["/", "Files"],
+  ["/compare", "Compare"],
+] as const;
 
 /** The head of every page, and its content once the person is signed in. */
 export function Frame({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
+  const here = usePathname();
   return (
     <div className={wide ? "wide" : undefined}>
       <header>
@@ -13,6 +20,13 @@ export function Frame({ children, wide = false }: { children: ReactNode; wide?: 
           Careguide
         </Link>
         <Show when="signed-in">
+          <nav>
+            {PAGES.map(([path, name]) => (
+              <Link key={path} href={path} aria-current={path === here ? "page" : undefined}>
+                {name}
+              </Link>
+            ))}
+          </nav>
           <UserButton />
         </Show>
       </header>

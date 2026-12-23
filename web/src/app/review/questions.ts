@@ -6,6 +6,7 @@ import {
   FIELDS,
   type Invoice,
   type LostCorrection,
+  NAMES,
   type Place,
   type Results,
   type Value,
@@ -177,8 +178,6 @@ function why(value: Value): string[] {
 function details(checks: Check[]): string[] {
   return [...new Set(checks.flatMap((check) => check.detail ?? []))];
 }
-
-const NAMES: Record<string, string> = { ...FIELDS, ...COLUMNS, line_items: "Lines" };
 
 function gone(one: LostCorrection): Item {
   const said = (value: string | null) => value ?? "nothing";

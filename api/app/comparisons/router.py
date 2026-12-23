@@ -28,6 +28,15 @@ class ComparedFile(BaseModel):
     )
 
 
+class MatchDecision(BaseModel):
+    """What a person said about two invoices, by their positions."""
+
+    left: int
+    right: int
+    same: bool
+    decided_at: datetime
+
+
 class Comparison(Compared):
     """What two files agree on and what they don't. Only `matched` and `different` rest on
     confirmed values. Everything else is a question for a person."""
@@ -41,6 +50,18 @@ class Comparison(Compared):
     outdated: str | None = Field(description="Why it isn't current")
     left: ComparedFile
     right: ComparedFile
+    decisions: list[MatchDecision] = Field(
+        description="What a person decided about which belong together. The answer takes it into "
+        "account, but it confirms no value"
+    )
+
+
+class Decide(BaseModel):
+    left: int = Field(ge=1, le=1_000_000, description="The position of the invoice on the left")
+    right: int = Field(ge=1, le=1_000_000)
+    same: bool | None = Field(
+        description="Whether they are the same invoice. Null takes the decision back"
+    )
 
 
 @router.post("", status_code=201)
@@ -76,6 +97,33 @@ def get_comparison(comparison_id: UUID, owner: Owner) -> Comparison:
         return _shown(db, load(db, "comparisons", comparison_id, owner), owner)
 
 
+@router.put("/{comparison_id}/decisions")
+def decide_match(comparison_id: UUID, asked: Decide, owner: Owner) -> Comparison:
+    """Say whether an unsure match is the same invoice, or take that back."""
+    with connect() as db:
+        row = load(db, "comparisons", comparison_id, owner)
+        # A correction and a worker that saves a new reading hold the same locks. In one order, so
+        # that two requests can't wait for each other.
+        db.execute(
+            "SELECT 1 FROM documents WHERE id = ANY(%s) ORDER BY id FOR NO KEY UPDATE",
+            [[row["left_document_id"], row["right_document_id"]]],
+        )
+        row = load(db, "comparisons", comparison_id, owner)
+        now = _shown(db, row, owner)
+        if now.outdated:
+            raise HTTPException(409, f"{now.outdated}. Compare the files again")
+        said = {(one.left, one.right): one.same for one in now.decisions}
+        before = said.get((asked.left, asked.right))
+        if before == asked.same:
+            return now
+        if asked.same is not None and (
+            before is not None or not store.is_open(now, asked.left, asked.right)
+        ):
+            raise HTTPException(409, "This isn't a question any more. Look at it again")
+        store.decide(db, row, asked.left, asked.right, asked.same)
+        return _shown(db, load(db, "comparisons", comparison_id, owner), owner)
+
+
 def _refuse_unread(file: dict[str, Any]) -> None:
     """Half a file would look like one with missing invoices."""
     if file["status"] == "failed":
@@ -91,6 +139,9 @@ def _shown(db: Connection, row: dict[str, Any], owner: str) -> Comparison:
         "right": load(db, "documents", row["right_document_id"], owner),
     }
     why = store.outdated(db, saved, files)
+    compared = saved.compared
+    if row["decided"]:
+        compared = Compared.model_validate(row["decided"], strict=False)
 
     def file(side: Side, was: store.Source) -> ComparedFile:
         return ComparedFile(
@@ -104,6 +155,15 @@ def _shown(db: Connection, row: dict[str, Any], owner: str) -> Comparison:
         outdated=why,
         left=file("left", saved.left),
         right=file("right", saved.right),
-        counts=saved.compared.counts,
-        invoices=saved.compared.invoices,
+        counts=compared.counts,
+        invoices=compared.invoices,
+        decisions=[
+            MatchDecision(
+                left=one["left_position"],
+                right=one["right_position"],
+                same=one["same"],
+                decided_at=one["created_at"],
+            )
+            for one in store.decisions(db, row["id"])
+        ],
     )

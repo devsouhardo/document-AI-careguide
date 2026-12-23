@@ -3,12 +3,31 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useApi } from "@/lib/api";
-import { entries, COLUMNS, FIELDS, type Box, type Invoice, type Value } from "@/lib/results";
+import {
+  type Box,
+  COLUMNS,
+  entries,
+  FIELDS,
+  type Invoice,
+  type Place,
+  type Value,
+} from "@/lib/results";
 
-import type { Item } from "./questions";
+type Printed = Pick<Value, "printed" | "label">;
 
-/** What the question is about, as it is in the file: the page with the spot marked, or the cell. */
-export function Spot({ item, documentId }: { item: Item; documentId: string }) {
+/** A value and where to look for it. */
+export interface Spotted {
+  key: string;
+  /** Null when nothing was found on the page. */
+  place: Place | null;
+  pages: number[];
+  /** Gives the rest of the row in a spreadsheet. Without it, only the value's own cell is shown. */
+  invoice?: Invoice;
+  value?: Printed;
+}
+
+/** A value as it is in the file: the page with the spot marked, or the row with its cell. */
+export function Spot({ of: item, documentId }: { of: Spotted; documentId: string }) {
   if (item.place?.kind === "cell") return <Cells item={item} place={item.place} />;
   if (item.pages.length === 0) {
     return <p className="quiet">This value isn’t in the spreadsheet, so there is no cell to show.</p>;
@@ -17,7 +36,7 @@ export function Spot({ item, documentId }: { item: Item; documentId: string }) {
   return <Pages key={item.key} item={item} documentId={documentId} />;
 }
 
-function Pages({ item, documentId }: { item: Item; documentId: string }) {
+function Pages({ item, documentId }: { item: Spotted; documentId: string }) {
   const place = item.place?.kind === "page" ? item.place : null;
   const own = place?.page ?? item.pages[0] ?? 1;
   const [page, setPage] = useState(own);
@@ -139,15 +158,30 @@ function usePicture(documentId: string, page: number) {
 }
 
 /** The row the value is in, with its cell marked. */
-function Cells({ item, place }: { item: Item; place: { sheet: string | null; cell: string } }) {
+function Cells({
+  item,
+  place,
+}: {
+  item: Spotted;
+  place: { sheet: string | null; cell: string };
+}) {
   const row = place.cell.replace(/^[A-Z]+/, "");
-  const beside = item.invoice ? inRow(item.invoice, place.sheet, row) : [];
+  const alone = item.value ? [{ column: place.cell.replace(/\d+$/, ""), value: item.value }] : [];
+  const beside = item.invoice ? inRow(item.invoice, place.sheet, row) : alone;
+  const frame = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const cell = frame.current?.querySelector<HTMLElement>("[data-marked=true]");
+    if (!frame.current || !cell) return;
+    frame.current.scrollTo({
+      left: cell.offsetLeft + cell.offsetWidth / 2 - frame.current.clientWidth / 2,
+    });
+  }, [item.invoice, place.cell]);
   return (
     <figure className="spot">
       <figcaption>
         {place.sheet !== null && `Sheet “${place.sheet}”, `}cell {place.cell}
       </figcaption>
-      <div className="cells" role="region" aria-label={`Row ${row}`} tabIndex={0}>
+      <div ref={frame} className="cells" role="region" aria-label={`Row ${row}`} tabIndex={0}>
         <table>
           <thead>
             <tr>
