@@ -439,6 +439,7 @@ main h1 {
 
 .lines :is(th, td) {
   padding: 0.125rem 0.5rem;
+  vertical-align: middle;
   text-align: right;
   border-bottom: 1px solid var(--line);
 }
