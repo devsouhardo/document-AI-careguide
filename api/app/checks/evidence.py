@@ -237,6 +237,10 @@ class Evidence:
         best = min(over or table, key=off)
         return best if over or off(best) < 0.06 else None
 
+    def has_headings(self, box: Box) -> bool:
+        """Whether any column headings stand above this row."""
+        return self._table(box) is not None
+
     def _table(self, box: Box) -> Sequence[Label] | None:
         """The nearest row of headings above."""
         height = box.bottom - box.top
@@ -353,7 +357,7 @@ class Evidence:
         """The label on the same row, directly before the value."""
         words = [word for word in self.row(box) if word.box.right <= box.left + 0.002]
         words.sort(key=lambda word: word.box.right)
-        while words and _is_sign(words[-1].text):
+        while words and is_sign(words[-1].text):
             words.pop()
         phrase: list[Word] = []
         for word in reversed(words):
@@ -416,7 +420,7 @@ class Evidence:
         ]
         below.sort(key=lambda word: (round(word.box.top, 2), word.box.left))
         for words in (right, below):
-            while words and _is_sign(words[0].text):
+            while words and is_sign(words[0].text):
                 words = words[1:]
             for size in range(min(4, len(words)), 0, -1):
                 text = _text(words[:size])
@@ -504,14 +508,14 @@ def _ends(text: str) -> bool:
 
 
 def _starts_value(text: str) -> bool:
-    return _has_digit(text) or text in ("-", "|", ":") or _is_sign(text)
+    return _has_digit(text) or text in ("-", "|", ":") or is_sign(text)
 
 
 def _has_digit(text: str) -> bool:
     return any(letter.isdigit() for letter in text)
 
 
-def _is_sign(text: str) -> bool:
+def is_sign(text: str) -> bool:
     """A currency or a mark between a label and its value."""
     core = text.strip(EDGES + "-|")
     return not core or core in values.CODES or core.upper() in values.SIGNS

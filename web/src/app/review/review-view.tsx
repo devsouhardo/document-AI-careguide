@@ -47,7 +47,7 @@ function Questions({ file, reconnecting }: { file: DocumentStatus; reconnecting:
 
   // Without a choice, or when the chosen one is gone, the first open question.
   const item = items.find((one) => one.key === chosen) ?? nextOpen(items, null, skipped);
-  const open = items.filter((one) => one.open).length;
+  const open = items.filter((one) => one.open && !one.askedIn).length;
   // Remembered, so that the question stays when another one before it opens.
   if (item && item.key !== chosen) setChosen(item.key);
 
@@ -56,7 +56,10 @@ function Questions({ file, reconnecting }: { file: DocumentStatus; reconnecting:
 
   const go = (from: Item[], after: string, skip: Set<string>) => {
     setProblem(null);
-    setChosen(nextOpen(from, after, skip)?.key ?? null);
+    // Someone who fixed one value of a joint question goes back to the rest of it.
+    const joint = items.find((one) => one.key === after)?.askedIn;
+    const back = from.find((one) => one.key === joint && one.open && !skip.has(one.key));
+    setChosen((back ?? nextOpen(from, after, skip))?.key ?? null);
   };
   const answer = async (of: Item, body: object) => {
     setBusy(true);
@@ -70,13 +73,22 @@ function Questions({ file, reconnecting }: { file: DocumentStatus; reconnecting:
         );
         return results.reload();
       }
-      const { invoice, field, line = null } = of;
+      const { invoice, field, line = null, together } = of;
       if (!invoice) return;
-      const sent = { revision: invoice.revision, field, line, ...body };
-      const changed = await api<Invoice>(`/invoices/${invoice.id}`, {
-        method: "PATCH",
-        body: JSON.stringify(sent),
-      });
+      const { id, revision } = invoice;
+      const changed = together
+        ? await api<Invoice>(`/invoices/${id}/accept`, {
+            method: "POST",
+            // Exactly the ones that were shown.
+            body: JSON.stringify({
+              revision,
+              values: together.map((one) => ({ line: one.line, field: one.field })),
+            }),
+          })
+        : await api<Invoice>(`/invoices/${id}`, {
+            method: "PATCH",
+            body: JSON.stringify({ revision, field, line, ...body }),
+          });
       results.replace(changed);
       // A correction can settle other questions about the same invoice, or open new ones.
       const invoices = results.data?.invoices.map((one) => (one.id === changed.id ? changed : one));
@@ -102,7 +114,7 @@ function Questions({ file, reconnecting }: { file: DocumentStatus; reconnecting:
           <Link href={`/documents?id=${file.id}`}>{file.filename}</Link>
         </h1>
         <span role="status">
-          {open > 0 ? `${count(open, "value")} left to check` : "Nothing left to check"}
+          {open > 0 ? `${count(open, "question")} left` : "Nothing left to check"}
           {file.status === "processing" && ". The file is still being read"}
           {reconnecting && `. ${RECONNECTING}`}
         </span>
@@ -117,6 +129,10 @@ function Questions({ file, reconnecting }: { file: DocumentStatus; reconnecting:
             accept={() => answer(item, { action: "accept" })}
             fix={(value) => answer(item, { action: "change", value })}
             skip={() => skip(item)}
+            choose={(one) => {
+              setProblem(null);
+              setChosen(one.key);
+            }}
           />
           <Spot item={item} documentId={file.id} />
         </div>
@@ -149,7 +165,7 @@ function End({
   return (
     <section className="end">
       <h2 ref={heading} tabIndex={-1}>
-        {skipped > 0 ? `You skipped ${count(skipped, "value")}` : "Everything is checked"}
+        {skipped > 0 ? `You skipped ${count(skipped, "question")}` : "Everything is checked"}
       </h2>
       <p>
         {skipped > 0 && (
