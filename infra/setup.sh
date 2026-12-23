@@ -20,7 +20,8 @@ have() { g "$@" >/dev/null 2>&1; }
 retry() { for _ in 1 2 3 4 5 6; do "$@" >/dev/null && return; sleep 5; done; return 1; }
 
 g services enable run.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com \
-	storage.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
+	storage.googleapis.com iamcredentials.googleapis.com sts.googleapis.com \
+	documentai.googleapis.com
 
 for name in careguide-app careguide-deploy; do
 	have iam service-accounts describe "$name@$PROJECT.iam.gserviceaccount.com" ||
@@ -61,6 +62,25 @@ done
 retry g iam service-accounts add-iam-policy-binding "$APP" \
 	--member="serviceAccount:$APP" --role=roles/iam.serviceAccountTokenCreator
 
+# Reads scans. gcloud has no command for this service, so ask it directly.
+documentai() {
+	curl --fail --silent --show-error --header "Authorization: Bearer $(gcloud auth print-access-token)" \
+		--header "x-goog-user-project: $PROJECT" --header 'Content-Type: application/json' "$@" \
+		"https://us-documentai.googleapis.com/v1/projects/$PROJECT/locations/us/processors"
+}
+find_processor() {
+	documentai | python3 -c "import json, sys
+print(next((one['name'] for one in json.load(sys.stdin).get('processors', [])
+            if one['displayName'] == 'careguide-ocr'), ''))"
+}
+OCR_PROCESSOR=$(find_processor)
+if [ -z "$OCR_PROCESSOR" ]; then
+	documentai --data '{"type": "OCR_PROCESSOR", "displayName": "careguide-ocr"}' >/dev/null
+	OCR_PROCESSOR=$(find_processor)
+fi
+retry g projects add-iam-policy-binding "$PROJECT" --condition=None \
+	--member="serviceAccount:$APP" --role=roles/documentai.apiUser
+
 # Placeholders, so permissions exist before the first deployment replaces them.
 have run services describe careguide-api --region="$REGION" ||
 	g run deploy careguide-api --region="$REGION" --service-account="$APP" --max-instances=1 \
@@ -100,5 +120,6 @@ Set these as GitHub Actions variables:
   GCP_IDENTITY_PROVIDER=$POOL/providers/github
   BUCKET=$BUCKET
   SITE_ORIGIN=$SITE_ORIGIN
+  OCR_PROCESSOR=$OCR_PROCESSOR
   API_URL=$(g run services describe careguide-api --region="$REGION" --format='value(status.url)')
 DONE

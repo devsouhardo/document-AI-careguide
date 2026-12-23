@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     worker_job: str
     # Without it everything works except reading values from a page.
     gemini_api_key: str = ""
+    # The Document AI processor that reads scans, as projects/.../locations/.../processors/...
+    # Without it only pages with their own text can be read.
+    ocr_processor: str = ""
+    # The first 1,000 pages a month are free, and there is no spend cap for this service.
+    ocr_pages_a_month: int = 900
     # Set only for local work and tests, where a stand-in replaces Google Cloud Storage.
     storage_emulator_url: str | None = None
 

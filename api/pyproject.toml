@@ -41,7 +41,7 @@ module = ["google.cloud", "google.cloud.storage", "pypdfium2.*", "reportlab.*", 
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = ["app.storage", "app.jobs.start", "app.files.pdf", "tests.test_pdf", "scripts.make_fixtures"]
+module = ["app.storage", "app.jobs.start", "app.files.pdf", "app.files.ocr", "tests.test_pdf", "scripts.make_fixtures"]
 disallow_untyped_calls = false
 
 [tool.pytest.ini_options]

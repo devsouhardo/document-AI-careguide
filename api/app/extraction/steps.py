@@ -22,8 +22,11 @@ def extract_page(job: Job) -> Save:
             "SELECT text FROM pages WHERE document_id = %s AND page_number = %s",
             [job.document_id, job.page_number],
         ).fetchone()
-    if page is None or not page["text"].strip():
-        raise JobError("This page is a scan or a picture, which can't be read yet", retry=False)
+    if page is None:
+        raise JobError("This page was not read", retry=False)
+    if not page["text"].strip():
+        # A blank page. There is nothing to ask about.
+        return lambda db: None
     image = bucket().blob(image_key(job.document_id, job.page_number)).download_as_bytes(timeout=30)
     request = gemini.build(page["text"], image)
     fingerprint = gemini.fingerprint(request)

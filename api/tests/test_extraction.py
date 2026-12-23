@@ -362,7 +362,9 @@ def test_an_unusable_reply_is_kept_and_the_page_fails(
     assert call == {"outcome": "cut_off", "reply": answer("cut-off").text}
 
 
-def test_a_scan_is_not_sent(db: Connection, asked: list[dict[str, Any]]) -> None:
+def test_a_scan_that_ocr_cannot_read_is_not_sent(
+    db: Connection, asked: list[dict[str, Any]]
+) -> None:
     document = add_document(db)
     upload(db, document, (FIXTURES / "sample.pdf").read_bytes())
     worker.run()

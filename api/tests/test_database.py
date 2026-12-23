@@ -100,14 +100,14 @@ def test_only_positions_and_sizes_are_floating_point(db: Connection) -> None:
         "WHERE table_schema = 'public' AND data_type IN ('real', 'double precision')"
     ).fetchall()
 
-    allowed = {"width", "height", "box_left", "box_top", "box_right", "box_bottom"}
+    allowed = {"width", "height", "box_left", "box_top", "box_right", "box_bottom", "quality"}
     assert {row["column_name"] for row in rows} == allowed
 
 
 def test_every_table_has_a_required_owner(db: Connection) -> None:
     rows = db.execute(
         "SELECT table_name FROM information_schema.tables "
-        "WHERE table_schema = 'public' AND table_name <> 'schema_migrations' "
+        "WHERE table_schema = 'public' AND table_name NOT IN ('schema_migrations', 'usage_counts') "
         "AND table_name NOT IN (SELECT table_name FROM information_schema.columns "
         "WHERE column_name = 'owner_id' AND is_nullable = 'NO')"
     ).fetchall()

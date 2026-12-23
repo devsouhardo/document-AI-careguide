@@ -24,7 +24,7 @@ The reply is streamed. Google's free tier is sometimes busy: requests are refuse
 - **A number that isn't in the page's own text.** The AI worked it out or made it up. The value becomes empty, with a failed `on_page` check that says what the AI gave.
 - **Text with two meanings.** `03/04/2026`, `$` and `1.234` stay `unclear`, unless the invoice's other numbers show which decimal mark it uses.
 
-A scan has no text to compare with, so its page fails with a plain reason until #21.
+A scan's text comes from [OCR](files.md#scans-and-photos), and is used in the same way.
 
 ## Instructions hidden in a document
 

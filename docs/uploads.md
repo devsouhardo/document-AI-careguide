@@ -27,7 +27,7 @@ A file that fails is deleted from storage, and its document is `failed` with tha
 
 ## Limits
 
-- PDF, JPG, PNG, TIFF, XLSX, XLS and CSV, up to 50 MB each. For now only PDF files are read; the rest arrive with #21 and #23.
+- PDF, JPG, PNG, TIFF, XLSX, XLS and CSV, up to 50 MB each. Spreadsheets can't be read until #23.
 - A file you already uploaded isn't stored again, and the answer names the earlier document. A file that failed before can be tried again.
 - An upload nobody finishes is removed after a day, the next time a worker runs.
 

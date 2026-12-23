@@ -164,10 +164,10 @@ def test_a_thousand_pages_need_no_more_memory_than_a_hundred(tmp_path: Path) -> 
     assert (after_1000 - after_100) / unit < 10, "megabytes grown over 900 pages"
 
 
-def upload(db: Connection, document: UUID, data: bytes) -> None:
+def upload(db: Connection, document: UUID, data: bytes, owner: str = "ana") -> None:
     db.execute("UPDATE documents SET storage_key = %s WHERE id = %s", [str(document), document])
     bucket().blob(str(document)).upload_from_string(data)
-    add(db, "ana", document, steps.OPEN)
+    add(db, owner, document, steps.OPEN)
 
 
 def test_an_uploaded_file_becomes_pages(db: Connection, tmp_path: Path) -> None:

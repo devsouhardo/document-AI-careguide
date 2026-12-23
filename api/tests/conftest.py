@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Iterator
+from typing import Any
 
 import psycopg
 import pytest
@@ -11,6 +12,8 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from app.db import Connection, connect
 from app.db.migrate import migrate
 from app.extraction import gemini
+from app.files import ocr
+from app.jobs import JobError
 from app.settings import get_settings
 from tests.auth import Keys
 
@@ -58,11 +61,22 @@ def no_ai(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(gemini, "ask", lambda request: answer)
 
 
+@pytest.fixture(autouse=True)
+def no_ocr(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nor may a test read a scan with the real service."""
+
+    def refuse(image: bytes) -> dict[str, Any]:
+        raise JobError("No OCR in tests", retry=False)
+
+    monkeypatch.setattr(ocr, "ask", refuse)
+    monkeypatch.setattr(get_settings(), "ocr_processor", "projects/p/locations/us/processors/x")
+
+
 @pytest.fixture
 def db() -> Iterator[Connection]:
     """A connection to an empty set of tables."""
     with connect(autocommit=True) as connection:
-        connection.execute("TRUNCATE documents CASCADE")
+        connection.execute("TRUNCATE documents, usage_counts CASCADE")
         yield connection
 
 

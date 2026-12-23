@@ -1,0 +1,1626 @@
+{
+ "document": {
+  "text": "1 [LG] BLACK SAKURA\n59,091\n1 LONGAN\n0\n1 ROASTED ALMOND\n0\n1 MANGGO\n0\n1 MINERAL WATER (bundling) 5k\n4,545\nSub Total\n63,636\nPB1 (10%)\n6,364\nRounding\n0\nTotal\n70,000\nCash Payment\nChange\n***\n100,000\n30,000\n***\n",
+  "pages": [
+   {
+    "dimension": {
+     "width": 864,
+     "height": 1296,
+     "unit": "pixels"
+    },
+    "tokens": [
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "endIndex": "2"
+         }
+        ]
+       },
+       "confidence": 0.9386379,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.12962963,
+          "y": 0.49382716
+         },
+         {
+          "x": 0.1423611,
+          "y": 0.49382716
+         },
+         {
+          "x": 0.1423611,
+          "y": 0.51080245
+         },
+         {
+          "x": 0.12962963,
+          "y": 0.51080245
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "2",
+          "endIndex": "3"
+         }
+        ]
+       },
+       "confidence": 0.8857575,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.15625,
+          "y": 0.49382716
+         },
+         {
+          "x": 0.16319445,
+          "y": 0.49382716
+         },
+         {
+          "x": 0.16319445,
+          "y": 0.51080245
+         },
+         {
+          "x": 0.15625,
+          "y": 0.51080245
+         }
+        ]
+       }
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "3",
+          "endIndex": "5"
+         }
+        ]
+       },
+       "confidence": 0.9765324,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.16550925,
+          "y": 0.49382716
+         },
+         {
+          "x": 0.2037037,
+          "y": 0.49382716
+         },
+         {
+          "x": 0.2037037,
+          "y": 0.51080245
+         },
+         {
+          "x": 0.16550925,
+          "y": 0.51080245
+         }
+        ]
+       }
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "5",
+          "endIndex": "7"
+         }
+        ]
+       },
+       "confidence": 0.8859126,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.2025463,
+          "y": 0.49382716
+         },
+         {
+          "x": 0.20949075,
+          "y": 0.49382716
+         },
+         {
+          "x": 0.20949075,
+          "y": 0.51080245
+         },
+         {
+          "x": 0.2025463,
+          "y": 0.51080245
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "7",
+          "endIndex": "13"
+         }
+        ]
+       },
+       "confidence": 0.98891604,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.22222222,
+          "y": 0.49382716
+         },
+         {
+          "x": 0.3252315,
+          "y": 0.49382716
+         },
+         {
+          "x": 0.3252315,
+          "y": 0.51080245
+         },
+         {
+          "x": 0.22222222,
+          "y": 0.51080245
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "13",
+          "endIndex": "20"
+         }
+        ]
+       },
+       "confidence": 0.9934196,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.33217594,
+          "y": 0.49382716
+         },
+         {
+          "x": 0.45717594,
+          "y": 0.49382716
+         },
+         {
+          "x": 0.45717594,
+          "y": 0.51080245
+         },
+         {
+          "x": 0.33217594,
+          "y": 0.51080245
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "20",
+          "endIndex": "27"
+         }
+        ]
+       },
+       "confidence": 0.99370146,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.724537,
+          "y": 0.49614197
+         },
+         {
+          "x": 0.8263889,
+          "y": 0.49614197
+         },
+         {
+          "x": 0.8263889,
+          "y": 0.5162037
+         },
+         {
+          "x": 0.724537,
+          "y": 0.5162037
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "27",
+          "endIndex": "29"
+         }
+        ]
+       },
+       "confidence": 0.9630079,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.1261574,
+          "y": 0.5169753
+         },
+         {
+          "x": 0.14467593,
+          "y": 0.5169753
+         },
+         {
+          "x": 0.14467593,
+          "y": 0.5316358
+         },
+         {
+          "x": 0.1261574,
+          "y": 0.5316358
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "29",
+          "endIndex": "36"
+         }
+        ]
+       },
+       "confidence": 0.9839832,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.1550926,
+          "y": 0.5169753
+         },
+         {
+          "x": 0.2824074,
+          "y": 0.5169753
+         },
+         {
+          "x": 0.2824074,
+          "y": 0.5316358
+         },
+         {
+          "x": 0.1550926,
+          "y": 0.5316358
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "36",
+          "endIndex": "38"
+         }
+        ]
+       },
+       "confidence": 0.9537691,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.806713,
+          "y": 0.52160496
+         },
+         {
+          "x": 0.8287037,
+          "y": 0.52160496
+         },
+         {
+          "x": 0.8287037,
+          "y": 0.5347222
+         },
+         {
+          "x": 0.806713,
+          "y": 0.5347222
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "38",
+          "endIndex": "40"
+         }
+        ]
+       },
+       "confidence": 0.9770657,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.12847222,
+          "y": 0.54012346
+         },
+         {
+          "x": 0.1400463,
+          "y": 0.54012346
+         },
+         {
+          "x": 0.1400463,
+          "y": 0.5555556
+         },
+         {
+          "x": 0.12847222,
+          "y": 0.5555556
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "40",
+          "endIndex": "48"
+         }
+        ]
+       },
+       "confidence": 0.9869317,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.1550926,
+          "y": 0.54012346
+         },
+         {
+          "x": 0.2997685,
+          "y": 0.54012346
+         },
+         {
+          "x": 0.2997685,
+          "y": 0.5555556
+         },
+         {
+          "x": 0.1550926,
+          "y": 0.5555556
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "48",
+          "endIndex": "55"
+         }
+        ]
+       },
+       "confidence": 0.9892973,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.3101852,
+          "y": 0.54012346
+         },
+         {
+          "x": 0.4409722,
+          "y": 0.54012346
+         },
+         {
+          "x": 0.4409722,
+          "y": 0.5555556
+         },
+         {
+          "x": 0.3101852,
+          "y": 0.5555556
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "55",
+          "endIndex": "57"
+         }
+        ]
+       },
+       "confidence": 0.9539915,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.8055556,
+          "y": 0.5439815
+         },
+         {
+          "x": 0.8298611,
+          "y": 0.5439815
+         },
+         {
+          "x": 0.8298611,
+          "y": 0.55709875
+         },
+         {
+          "x": 0.8055556,
+          "y": 0.55709875
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "57",
+          "endIndex": "59"
+         }
+        ]
+       },
+       "confidence": 0.9587683,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.1261574,
+          "y": 0.5632716
+         },
+         {
+          "x": 0.1423611,
+          "y": 0.5632716
+         },
+         {
+          "x": 0.1423611,
+          "y": 0.5763889
+         },
+         {
+          "x": 0.1261574,
+          "y": 0.5763889
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "59",
+          "endIndex": "66"
+         }
+        ]
+       },
+       "confidence": 0.9080574,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.15162037,
+          "y": 0.5632716
+         },
+         {
+          "x": 0.28935185,
+          "y": 0.5632716
+         },
+         {
+          "x": 0.28935185,
+          "y": 0.5763889
+         },
+         {
+          "x": 0.15162037,
+          "y": 0.5763889
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "66",
+          "endIndex": "68"
+         }
+        ]
+       },
+       "confidence": 0.95688665,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.8078704,
+          "y": 0.5671296
+         },
+         {
+          "x": 0.8310185,
+          "y": 0.5671296
+         },
+         {
+          "x": 0.8310185,
+          "y": 0.5802469
+         },
+         {
+          "x": 0.8078704,
+          "y": 0.5802469
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "68",
+          "endIndex": "70"
+         }
+        ]
+       },
+       "confidence": 0.9474301,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.12384259,
+          "y": 0.58256173
+         },
+         {
+          "x": 0.1388889,
+          "y": 0.58256173
+         },
+         {
+          "x": 0.1388889,
+          "y": 0.60493827
+         },
+         {
+          "x": 0.12384259,
+          "y": 0.60493827
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "70",
+          "endIndex": "78"
+         }
+        ]
+       },
+       "confidence": 0.91165435,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.15162037,
+          "y": 0.58179015
+         },
+         {
+          "x": 0.28819445,
+          "y": 0.58256173
+         },
+         {
+          "x": 0.28819445,
+          "y": 0.60570985
+         },
+         {
+          "x": 0.15162037,
+          "y": 0.60493827
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "78",
+          "endIndex": "84"
+         }
+        ]
+       },
+       "confidence": 0.9860349,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.2962963,
+          "y": 0.58256173
+         },
+         {
+          "x": 0.4097222,
+          "y": 0.5833333
+         },
+         {
+          "x": 0.4097222,
+          "y": 0.6064815
+         },
+         {
+          "x": 0.2962963,
+          "y": 0.60570985
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "84",
+          "endIndex": "85"
+         }
+        ]
+       },
+       "confidence": 0.94941354,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.41666666,
+          "y": 0.5833333
+         },
+         {
+          "x": 0.42824075,
+          "y": 0.5833333
+         },
+         {
+          "x": 0.42824075,
+          "y": 0.60570985
+         },
+         {
+          "x": 0.41666666,
+          "y": 0.60570985
+         }
+        ]
+       }
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "85",
+          "endIndex": "93"
+         }
+        ]
+       },
+       "confidence": 0.9754823,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.42824075,
+          "y": 0.5833333
+         },
+         {
+          "x": 0.5439815,
+          "y": 0.58410496
+         },
+         {
+          "x": 0.5439815,
+          "y": 0.6072531
+         },
+         {
+          "x": 0.42824075,
+          "y": 0.6064815
+         }
+        ]
+       }
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "93",
+          "endIndex": "95"
+         }
+        ]
+       },
+       "confidence": 0.9775115,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.5451389,
+          "y": 0.58410496
+         },
+         {
+          "x": 0.5543981,
+          "y": 0.58410496
+         },
+         {
+          "x": 0.5543981,
+          "y": 0.6064815
+         },
+         {
+          "x": 0.5451389,
+          "y": 0.6064815
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "95",
+          "endIndex": "98"
+         }
+        ]
+       },
+       "confidence": 0.9696821,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.5613426,
+          "y": 0.58410496
+         },
+         {
+          "x": 0.5983796,
+          "y": 0.58410496
+         },
+         {
+          "x": 0.5983796,
+          "y": 0.6064815
+         },
+         {
+          "x": 0.5613426,
+          "y": 0.6064815
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "98",
+          "endIndex": "104"
+         }
+        ]
+       },
+       "confidence": 0.99132496,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.7430556,
+          "y": 0.587963
+         },
+         {
+          "x": 0.8344907,
+          "y": 0.587963
+         },
+         {
+          "x": 0.8344907,
+          "y": 0.6064815
+         },
+         {
+          "x": 0.7430556,
+          "y": 0.6064815
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "104",
+          "endIndex": "108"
+         }
+        ]
+       },
+       "confidence": 0.9845275,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.10763889,
+          "y": 0.6319444
+         },
+         {
+          "x": 0.16898148,
+          "y": 0.6319444
+         },
+         {
+          "x": 0.16898148,
+          "y": 0.64660496
+         },
+         {
+          "x": 0.10763889,
+          "y": 0.64660496
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "108",
+          "endIndex": "114"
+         }
+        ]
+       },
+       "confidence": 0.9888662,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.17476852,
+          "y": 0.6319444
+         },
+         {
+          "x": 0.24652778,
+          "y": 0.6319444
+         },
+         {
+          "x": 0.24652778,
+          "y": 0.64660496
+         },
+         {
+          "x": 0.17476852,
+          "y": 0.64660496
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "114",
+          "endIndex": "121"
+         }
+        ]
+       },
+       "confidence": 0.9922985,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.7268519,
+          "y": 0.6342593
+         },
+         {
+          "x": 0.8368056,
+          "y": 0.6342593
+         },
+         {
+          "x": 0.8368056,
+          "y": 0.654321
+         },
+         {
+          "x": 0.7268519,
+          "y": 0.654321
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "121",
+          "endIndex": "125"
+         }
+        ]
+       },
+       "confidence": 0.9494449,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.1087963,
+          "y": 0.6550926
+         },
+         {
+          "x": 0.16898148,
+          "y": 0.6550926
+         },
+         {
+          "x": 0.16898148,
+          "y": 0.6751543
+         },
+         {
+          "x": 0.1087963,
+          "y": 0.6751543
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "125",
+          "endIndex": "126"
+         }
+        ]
+       },
+       "confidence": 0.98870224,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.1736111,
+          "y": 0.6550926
+         },
+         {
+          "x": 0.19444445,
+          "y": 0.6550926
+         },
+         {
+          "x": 0.19444445,
+          "y": 0.6751543
+         },
+         {
+          "x": 0.1736111,
+          "y": 0.6751543
+         }
+        ]
+       }
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "126",
+          "endIndex": "128"
+         }
+        ]
+       },
+       "confidence": 0.99111295,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.1886574,
+          "y": 0.6550926
+         },
+         {
+          "x": 0.22800925,
+          "y": 0.6550926
+         },
+         {
+          "x": 0.22800925,
+          "y": 0.6751543
+         },
+         {
+          "x": 0.1886574,
+          "y": 0.6751543
+         }
+        ]
+       }
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "128",
+          "endIndex": "129"
+         }
+        ]
+       },
+       "confidence": 0.99091125,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.22337963,
+          "y": 0.6550926
+         },
+         {
+          "x": 0.2523148,
+          "y": 0.6550926
+         },
+         {
+          "x": 0.2523148,
+          "y": 0.6751543
+         },
+         {
+          "x": 0.22337963,
+          "y": 0.6751543
+         }
+        ]
+       }
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "129",
+          "endIndex": "131"
+         }
+        ]
+       },
+       "confidence": 0.9846185,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.24768518,
+          "y": 0.6550926
+         },
+         {
+          "x": 0.2650463,
+          "y": 0.6550926
+         },
+         {
+          "x": 0.2650463,
+          "y": 0.6751543
+         },
+         {
+          "x": 0.24768518,
+          "y": 0.6751543
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "131",
+          "endIndex": "137"
+         }
+        ]
+       },
+       "confidence": 0.992202,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.7453704,
+          "y": 0.6589506
+         },
+         {
+          "x": 0.837963,
+          "y": 0.6589506
+         },
+         {
+          "x": 0.837963,
+          "y": 0.6782407
+         },
+         {
+          "x": 0.7453704,
+          "y": 0.6782407
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "137",
+          "endIndex": "146"
+         }
+        ]
+       },
+       "confidence": 0.9921801,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.10300926,
+          "y": 0.67746913
+         },
+         {
+          "x": 0.24768518,
+          "y": 0.6782407
+         },
+         {
+          "x": 0.24768518,
+          "y": 0.6990741
+         },
+         {
+          "x": 0.10300926,
+          "y": 0.69830245
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "146",
+          "endIndex": "148"
+         }
+        ]
+       },
+       "confidence": 0.9559286,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.8125,
+          "y": 0.6859568
+         },
+         {
+          "x": 0.8368056,
+          "y": 0.6859568
+         },
+         {
+          "x": 0.8368056,
+          "y": 0.6998457
+         },
+         {
+          "x": 0.8125,
+          "y": 0.6998457
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "148",
+          "endIndex": "154"
+         }
+        ]
+       },
+       "confidence": 0.9883315,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.10185185,
+          "y": 0.7044753
+         },
+         {
+          "x": 0.19212963,
+          "y": 0.7044753
+         },
+         {
+          "x": 0.19212963,
+          "y": 0.7222222
+         },
+         {
+          "x": 0.10185185,
+          "y": 0.7222222
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "154",
+          "endIndex": "161"
+         }
+        ]
+       },
+       "confidence": 0.9951781,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.7141204,
+          "y": 0.70910496
+         },
+         {
+          "x": 0.837963,
+          "y": 0.70910496
+         },
+         {
+          "x": 0.837963,
+          "y": 0.72993827
+         },
+         {
+          "x": 0.7141204,
+          "y": 0.72993827
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "161",
+          "endIndex": "166"
+         }
+        ]
+       },
+       "confidence": 0.98406786,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.09490741,
+          "y": 0.75540125
+         },
+         {
+          "x": 0.19097222,
+          "y": 0.75617284
+         },
+         {
+          "x": 0.19097222,
+          "y": 0.775463
+         },
+         {
+          "x": 0.09490741,
+          "y": 0.77469134
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "166",
+          "endIndex": "174"
+         }
+        ]
+       },
+       "confidence": 0.9934487,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.18287037,
+          "y": 0.75617284
+         },
+         {
+          "x": 0.32291666,
+          "y": 0.75771606
+         },
+         {
+          "x": 0.32291666,
+          "y": 0.77700615
+         },
+         {
+          "x": 0.18287037,
+          "y": 0.775463
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "174",
+          "endIndex": "181"
+         }
+        ]
+       },
+       "confidence": 0.9920977,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.09259259,
+          "y": 0.7785494
+         },
+         {
+          "x": 0.22106482,
+          "y": 0.7800926
+         },
+         {
+          "x": 0.2199074,
+          "y": 0.80246913
+         },
+         {
+          "x": 0.09143519,
+          "y": 0.8009259
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "181",
+          "endIndex": "185"
+         }
+        ]
+       },
+       "confidence": 0.9451383,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.17708333,
+          "y": 0.8294753
+         },
+         {
+          "x": 0.2199074,
+          "y": 0.8294753
+         },
+         {
+          "x": 0.2199074,
+          "y": 0.83873457
+         },
+         {
+          "x": 0.17708333,
+          "y": 0.83873457
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "185",
+          "endIndex": "193"
+         }
+        ]
+       },
+       "confidence": 0.9964302,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.712963,
+          "y": 0.7615741
+         },
+         {
+          "x": 0.8368056,
+          "y": 0.7615741
+         },
+         {
+          "x": 0.8368056,
+          "y": 0.7800926
+         },
+         {
+          "x": 0.712963,
+          "y": 0.7800926
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "193",
+          "endIndex": "200"
+         }
+        ]
+       },
+       "confidence": 0.9958493,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.7303241,
+          "y": 0.7847222
+         },
+         {
+          "x": 0.8391204,
+          "y": 0.7847222
+         },
+         {
+          "x": 0.8391204,
+          "y": 0.80401236
+         },
+         {
+          "x": 0.7303241,
+          "y": 0.80401236
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     },
+     {
+      "layout": {
+       "textAnchor": {
+        "textSegments": [
+         {
+          "startIndex": "200",
+          "endIndex": "204"
+         }
+        ]
+       },
+       "confidence": 0.9502261,
+       "boundingPoly": {
+        "normalizedVertices": [
+         {
+          "x": 0.6770833,
+          "y": 0.83487654
+         },
+         {
+          "x": 0.7175926,
+          "y": 0.83487654
+         },
+         {
+          "x": 0.7175926,
+          "y": 0.8433642
+         },
+         {
+          "x": 0.6770833,
+          "y": 0.8433642
+         }
+        ]
+       }
+      },
+      "detectedBreak": {
+       "type": "WIDE_SPACE"
+      }
+     }
+    ],
+    "imageQualityScores": {
+     "qualityScore": 0.9896463,
+     "detectedDefects": [
+      {
+       "type": "quality/defect_glare",
+       "confidence": 0.12328802
+      },
+      {
+       "type": "quality/defect_document_cutoff"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

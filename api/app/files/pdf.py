@@ -1,7 +1,6 @@
 """Reads the exact text, word positions and picture of a digital PDF page. See docs/files.md."""
 
 import ctypes
-import io
 import math
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -11,6 +10,7 @@ import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
 from app.files.page import PageContent, UnreadableFile, Word
+from app.files.pictures import webp
 from app.schema.result import Box
 
 # Enough to read small print, and a ceiling on memory however large the page claims to be.
@@ -40,7 +40,13 @@ def read_page(path: Path, number: int) -> PageContent:
             if not (0 < width < math.inf and 0 < height < math.inf):
                 raise UnreadableFile("This page has no size")
             text, words = _read_words(page)
-            return PageContent(text, words, width, height, _draw(page, max(width, height)))
+            return PageContent(
+                text=text,
+                words=words,
+                width=width,
+                height=height,
+                image=_draw(page, max(width, height)),
+            )
         finally:
             page.close()
 
@@ -64,9 +70,7 @@ def _open(path: Path) -> Iterator[pdfium.PdfDocument]:
 def _draw(page: pdfium.PdfPage, longest: float) -> bytes:
     bitmap = page.render(scale=min(DOTS_PER_POINT, LONGEST_SIDE / longest))
     try:
-        file = io.BytesIO()
-        bitmap.to_pil().convert("RGB").save(file, "WEBP", quality=85)
-        return file.getvalue()
+        return webp(bitmap.to_pil().convert("RGB"))
     finally:
         bitmap.close()
 

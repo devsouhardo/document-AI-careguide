@@ -3,14 +3,16 @@
 import os
 import shutil
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Protocol
 from uuid import UUID
 
 from google.api_core.exceptions import NotFound
 
 from app.db import Connection, connect
-from app.files import pdf
-from app.files.page import WORDS, UnreadableFile
+from app.files import ocr, pdf, pictures
+from app.files.page import WORDS, PageContent, UnreadableFile
 from app.jobs import LAST, Job, JobError, Save, add
 from app.storage import bucket
 
@@ -25,14 +27,8 @@ _folder = Path(tempfile.gettempdir()) / f"careguide-worker-{os.getpid()}"
 
 def open_file(job: Job) -> Save:
     """Check that the file opens, count its pages and queue one task for each."""
-    with connect() as db:
-        row = db.execute(
-            "SELECT content_type FROM documents WHERE id = %s", [job.document_id]
-        ).fetchone()
-    if row and row["content_type"] != "application/pdf":
-        raise JobError("Only PDF files can be read so far", retry=False)
     try:
-        pages = pdf.count_pages(download(job.document_id))
+        pages = _reader(job.document_id).count_pages(download(job.document_id))
     except UnreadableFile as error:
         raise JobError(str(error), retry=False) from error
     if pages == 0:
@@ -52,9 +48,11 @@ def read_page(job: Job) -> Save:
     """Keep the page's text in the database, and its picture and word positions in storage."""
     assert job.page_number  # noqa: S101 - this step is only queued for pages
     try:
-        page = pdf.read_page(download(job.document_id), job.page_number)
+        page = _reader(job.document_id).read_page(download(job.document_id), job.page_number)
     except UnreadableFile as error:
         raise JobError(str(error), retry=False) from error
+    if not page.words and not pictures.is_blank(page.image):
+        page = ocr.read(job, page)
     bucket().blob(image_key(job.document_id, job.page_number)).upload_from_string(
         page.image, content_type="image/webp", timeout=30
     )
@@ -65,21 +63,50 @@ def read_page(job: Job) -> Save:
     def save(db: Connection) -> None:
         db.execute(
             "INSERT INTO pages (owner_id, document_id, page_number, text, text_source, width, "
-            "height) VALUES (%s, %s, %s, %s, 'digital', %s, %s) "
+            "height, quality) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
             "ON CONFLICT (document_id, page_number) DO UPDATE SET text = excluded.text, "
-            "text_source = excluded.text_source, width = excluded.width, height = excluded.height",
+            "text_source = excluded.text_source, width = excluded.width, height = excluded.height, "
+            "quality = excluded.quality",
             [
                 job.owner_id,
                 job.document_id,
                 job.page_number,
                 page.text,
+                page.source,
                 page.width,
                 page.height,
+                page.quality,
             ],
         )
         add(db, job.owner_id, job.document_id, EXTRACT, [job.page_number or 0])
 
     return save
+
+
+class Reader(Protocol):
+    def count_pages(self, path: Path) -> int: ...
+    def read_page(self, path: Path, number: int) -> PageContent: ...
+
+
+# Each kind of file, and the module that opens it.
+READERS: Mapping[str, Reader] = {
+    "application/pdf": pdf,
+    "image/jpeg": pictures,
+    "image/png": pictures,
+    "image/tiff": pictures,
+}
+
+
+def _reader(document_id: UUID) -> Reader:
+    with connect() as db:
+        row = db.execute(
+            "SELECT content_type FROM documents WHERE id = %s", [document_id]
+        ).fetchone()
+    if row is None:
+        raise JobError("This file was deleted", retry=False)
+    if row["content_type"] not in READERS:
+        raise JobError("Spreadsheets can't be read yet", retry=False)
+    return READERS[row["content_type"]]
 
 
 def image_key(document_id: UUID, page: int) -> str:
