@@ -11,7 +11,7 @@ Reading a file is split into small tasks, usually one for each page. They wait i
 
 If a worker dies, its claim runs out and the next worker takes the task. If a step fails, it waits 2 seconds, then 15, then 60, and after the fourth try it is `failed` with a plain reason. The other pages carry on.
 
-When a file has no task left, it becomes `done`. Its `error` counts any pages that failed. It becomes `failed` only when the whole file failed or no page could be read.
+When a file has no task left, it becomes `done`. Its `error` names any pages that failed. It becomes `failed` only when the whole file failed or no page could be read.
 
 ## The worker
 

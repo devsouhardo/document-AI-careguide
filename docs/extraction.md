@@ -92,6 +92,23 @@ Pages in a mixed-up order aren't sorted. Their pieces are flagged.
 
 [`required.py`](../api/app/checks/required.py) flags what a document should have and doesn't. An invoice needs a number, a date, a supplier and a total. A receipt needs no number. A receipt names no customer and doesn't call itself an invoice.
 
+## Is anything missing
+
+[`coverage.py`](../api/app/checks/coverage.py) accounts for every page and row.
+
+**Rows** are counted by amount, not by line of text, so a description over two lines is still one row. A row with an amount needs a value we returned on it, or a label we know. Otherwise the invoice gets a failed `every_row_used` check that quotes the row, even when no subtotal is printed. Skipped are sums carried forward, page numbers, tables by tax rate, and what stands below the total.
+
+**Pages** each end in `page_outcomes`, and `GET /documents/{id}/pages` returns them:
+
+| Outcome | Meaning |
+| --- | --- |
+| `used` | It is part of an invoice |
+| `irrelevant` | It is empty, or has no invoice |
+| `flagged` | It has a total but no invoice was found, a row is missing, or a scan shows nothing |
+| `failed` | It couldn't be read, with the reason |
+
+A file with failed pages is `done`, and its `error` says "Partly done" and names them. If the page after an invoice failed and the invoice has no total yet, the invoice is flagged too.
+
 ## Was it uploaded before
 
 An invoice with the same supplier, number, date and total as an earlier one is flagged with `duplicate`, even in another file or format. The number alone is never enough, because suppliers share them. [`duplicates.py`](../api/app/checks/duplicates.py) works this out when a result is shown, so the flag goes away when the first one is deleted.

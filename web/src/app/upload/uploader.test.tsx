@@ -152,7 +152,7 @@ test("a file already in storage carries on after a lost answer", async () => {
 
 test.each<[string, Reply, string]>([
   ["a file that can't be read", [200, { status: "failed", error: "This file is locked" }], "This file is locked"],
-  ["pages that failed", [200, { status: "done", page_count: 5, error: "1 of 5 pages could not be read" }], "1 of 5 pages could not be read"],
+  ["pages that failed", [200, { status: "done", page_count: 5, error: "Partly done. Page 4 could not be read" }], "Partly done. Page 4 could not be read"],
   ["a refusal", [503, { detail: "Processing can't start right now. Try again" }], "Processing can't start right now. Try again"],
   ["an answer without a reason", [500, null], "Something went wrong. Try again"],
 ])("shows the reason for %s", async (_name, reply, words) => {

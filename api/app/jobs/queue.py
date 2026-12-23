@@ -177,17 +177,23 @@ def _close_document(db: Connection, job: Job) -> None:
         """
         WITH tasks AS (
             SELECT count(*) FILTER (WHERE status IN ('waiting', 'running')) AS left_to_do,
-                count(DISTINCT page_number) FILTER (WHERE status = 'failed') AS failed_pages,
+                array_agg(DISTINCT page_number ORDER BY page_number)
+                    FILTER (WHERE status = 'failed' AND page_number IS NOT NULL) AS failed_pages,
                 count(DISTINCT page_number) AS pages,
                 min(error) FILTER (WHERE status = 'failed' AND page_number IS NULL) AS file_error
             FROM jobs WHERE document_id = %(document)s
         )
         UPDATE documents SET finished_at = now(),
             status = CASE WHEN file_error IS NOT NULL
-                OR (pages > 0 AND failed_pages = pages) THEN 'failed' ELSE 'done' END,
+                OR (pages > 0 AND cardinality(failed_pages) = pages) THEN 'failed' ELSE 'done' END,
             error = CASE WHEN file_error IS NOT NULL THEN file_error
-                WHEN failed_pages > 0
-                THEN format('%%s of %%s pages could not be read', failed_pages, pages) END
+                WHEN cardinality(failed_pages) = pages THEN 'No page could be read'
+                WHEN cardinality(failed_pages) = 1
+                THEN format('Partly done. Page %%s could not be read', failed_pages[1])
+                WHEN cardinality(failed_pages) > 1
+                THEN format('Partly done. %%s of %%s pages could not be read: %%s%%s',
+                    cardinality(failed_pages), pages, array_to_string(failed_pages[:10], ', '),
+                    CASE WHEN cardinality(failed_pages) > 10 THEN ' and more' ELSE '' END) END
         FROM tasks WHERE id = %(document)s AND left_to_do = 0
         """,
         {"document": job.document_id},

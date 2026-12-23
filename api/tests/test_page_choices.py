@@ -57,7 +57,8 @@ def test_saved_replies_become_the_known_invoices(name: str) -> None:
         ]
 
     assert outline(found) == outline(known), "After changing a prompt, run `make eval` first"
-    assert [check for invoice in found.invoices for check in invoice.checks] == []
+    checks = [check for invoice in found.invoices for check in invoice.checks]
+    assert {check.result for check in checks} == {"pass"}
 
 
 # --- By hand -----------------------------------------------------------------------------------
@@ -115,7 +116,8 @@ def test_a_person_can_split_and_join_without_a_new_reading(db: Connection, joine
     assert choose(joined, 2, "join") == 202
     worker.run()
     (invoice,) = results.load(db, joined).invoices
-    assert [check.detail for check in invoice.checks] == ["You joined page 2 to page 1"]
+    joins = [check.detail for check in invoice.checks if check.name == "pages_joined"]
+    assert joins == ["You joined page 2 to page 1"]
     assert db.execute("SELECT count(*) FROM ai_calls").fetchone() == calls
 
 

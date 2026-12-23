@@ -6,7 +6,7 @@ import pytest
 
 from app.checks import labels
 from app.checks.sums import Sum
-from app.extraction.interpret import interpret, with_extras
+from app.extraction.interpret import interpret, read_page
 from app.extraction.reply import PageReply
 from app.files.page import Word
 from app.schema.result import HEADER, LINE, Box, EmptyValue, Invoice, PagePlace, PrintedValue
@@ -88,8 +88,8 @@ def read(
 
 def extras_of(page: tuple[Row, ...], rows: Any) -> tuple[Sum, ...]:
     """The charges and discounts found on the page."""
-    ((_, extras),) = with_extras(copied(rows, None, RIGHT), printed(page), 1)
-    return extras
+    (one,) = read_page(copied(rows, None, RIGHT), printed(page), 1)
+    return one.extras
 
 
 def problem(value: Any, name: str = "label") -> str | None:

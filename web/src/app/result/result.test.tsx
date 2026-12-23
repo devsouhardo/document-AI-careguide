@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
+import type { PageOutcome } from "./page-notes";
 import { type Invoice, Result, type Value } from "./result";
 
 const auth = vi.hoisted(() => ({ getToken: async () => "their-token" }));
@@ -31,8 +32,10 @@ const invoice: Invoice = {
   checks: [],
 };
 
-function answer(status: number, body: unknown) {
-  vi.stubGlobal("fetch", async () => new Response(JSON.stringify(body), { status }));
+function answer(status: number, body: unknown, pages: PageOutcome[] = []) {
+  vi.stubGlobal("fetch", async (url: string) =>
+    url.endsWith("/pages") ? Response.json(pages) : new Response(JSON.stringify(body), { status }),
+  );
   render(<Result documentId="a" />);
 }
 const field = (name: string) => screen.getByText(name, { selector: "dt" }).nextElementSibling?.textContent;
@@ -65,6 +68,21 @@ test("says so when there is nothing to show", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe("This file hasn't been read");
 });
 
+test("names every page that is in no invoice", async () => {
+  answer(200, { invoices: [invoice] }, [
+    { page: 1, outcome: "used", detail: null },
+    { page: 2, outcome: "irrelevant", detail: "This page has no invoice" },
+    { page: 3, outcome: "failed", detail: "The AI didn't answer" },
+  ]);
+
+  const list = await screen.findByRole("list", { name: "Pages without an invoice" });
+  const items = within(list).getAllByRole("listitem");
+  expect(items.map((item) => item.textContent)).toEqual([
+    "Page 2: This page has no invoice",
+    "Page 3: The AI didn't answer",
+  ]);
+});
+
 test("lets a person split pages, and shows the file put together again", async () => {
   const sent: [string, unknown][] = [];
   let split = false;
@@ -74,6 +92,7 @@ test("lets a person split pages, and shows the file put together again", async (
       split = true;
       return Response.json({ id: "a", status: "done" });
     }
+    if (url.endsWith("/pages")) return Response.json([]);
     const whole = { ...invoice, pages: [1, 2], checks: [{ result: "fail", detail: "Not certain" }] };
     return Response.json({ invoices: split ? [invoice, { ...invoice, pages: [2] }] : [whole] });
   });
