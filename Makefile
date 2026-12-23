@@ -2,13 +2,13 @@
 .DEFAULT_GOAL := help
 .PHONY: help install dev dev-api dev-web worker db migrate db-diagram db-stop fixtures \
 	lint lint-api lint-web typecheck typecheck-api typecheck-web \
-	evals-lock \
+	eval eval-compare evals-lock \
 	test test-api test-web build secrets check
 
 GITLEAKS := ghcr.io/gitleaks/gitleaks:v8.30.1
 
 help: ## List the commands
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-11s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
 
 install: ## Install everything and create .env
 	test -f .env || cp .env.example .env
@@ -38,6 +38,14 @@ db-diagram: migrate ## Redraw the schema in docs/database.md
 
 fixtures: ## Draw the test files again, with their answers
 	cd api && PYTHONPATH=.:.. uv run python -m scripts.make_fixtures
+
+SET ?= tuning
+
+eval: ## Score the labelled files with live AI (SET=tuning or unseen)
+	cd api && PYTHONPATH=.:.. uv run python -m evals.run $(SET)
+
+eval-compare: ## Compare two saved runs (BEFORE=evals/runs/... AFTER=evals/runs/...)
+	cd api && PYTHONPATH=.:.. uv run python -m evals.run compare "$(abspath $(BEFORE))" "$(abspath $(AFTER))"
 
 evals-lock: ## Accept a corrected label in the unseen set
 	cd api && PYTHONPATH=.:.. uv run python -c "from evals.files import DATA, lock; (DATA / 'unseen.lock').write_text(lock())"
