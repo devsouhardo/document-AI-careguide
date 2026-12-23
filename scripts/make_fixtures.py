@@ -559,6 +559,16 @@ def text_for_the_ai(paper: Paper) -> tuple[Invoice, ...]:
     return (invoice(paper, CLEAN, note=note),)
 
 
+def sideways(paper: Paper) -> tuple[Invoice, ...]:
+    """Stored lying on its side, with a note to turn it. It looks upright in every program."""
+    canvas = paper.canvas
+    canvas.translate(HEIGHT, 0)
+    canvas.rotate(90)
+    # This also swaps the sides of the page.
+    canvas.setPageRotation(90)
+    return (invoice(paper, CLEAN),)
+
+
 def long(paper: Paper) -> tuple[Invoice, ...]:
     return mixed(paper, 1000, "o" * 1000)
 
@@ -571,6 +581,7 @@ PDFS = {
     "trap-previous-balance.pdf": previous_balance,
     "trap-missing-tax.pdf": missing_tax,
     "trap-text-for-the-ai.pdf": text_for_the_ai,
+    "trap-sideways.pdf": sideways,
 }
 
 

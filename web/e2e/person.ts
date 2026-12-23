@@ -1,10 +1,15 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { test as base, type Page } from "@playwright/test";
+import { expect, test as base, type Page } from "@playwright/test";
 
 const API = "http://localhost:8100";
 const FILES = path.join(__dirname, "../../fixtures");
+
+const TYPES: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+};
 
 /** A new person, signed in. Every test is another one, so tests can't see each other's files. */
 export class Person {
@@ -25,11 +30,30 @@ export class Person {
   async upload(...names: string[]) {
     const files = names.map((name) => ({
       name: path.basename(name),
-      mimeType: "application/pdf",
+      mimeType: TYPES[path.extname(name)] ?? "",
       buffer: readFileSync(path.join(FILES, name)),
     }));
     await this.page.getByLabel("Choose files").setInputFiles(files);
   }
+
+  /** Uploads one file and waits on its page until it has been read. */
+  async read(name: string) {
+    await this.page.goto("/");
+    await this.upload(name);
+    await this.page.getByRole("link", { name: path.basename(name) }).click();
+    await expect(this.page.getByText(/^(Done|Partly done)/)).toBeVisible();
+  }
+}
+
+/** What a perfect reading of a test file finds, with the place of every value. */
+export function answers(name: string): { invoices: Record<string, Answer>[] } {
+  return JSON.parse(readFileSync(path.join(FILES, `${name}.answers.json`), "utf8"));
+}
+
+export interface Answer {
+  kind: string;
+  value?: string;
+  place?: { page: number; box: Record<"left" | "top" | "right" | "bottom", number> };
 }
 
 export const test = base.extend<{ person: Person }>({
@@ -40,4 +64,4 @@ export const test = base.extend<{ person: Person }>({
   },
 });
 
-export { expect } from "@playwright/test";
+export { expect };

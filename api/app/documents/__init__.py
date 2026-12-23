@@ -1,7 +1,7 @@
 """Uploaded files. See docs/uploads.md."""
 
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -13,9 +13,14 @@ from app.corrections.router import InvoiceFound, LostCorrection, found, lost
 from app.db import connect
 from app.documents import again, progress, uploads
 from app.extraction.tables import SheetReport
+from app.files.steps import image_key
 from app.jobs import LAST, redo, start_worker
+from app.storage import view_link
 
 router = APIRouter(prefix="/documents", tags=["documents"])
+
+# Long enough to look at a page, short enough that a copied link is soon useless.
+PICTURE_LASTS = timedelta(minutes=15)
 
 
 def _bare_name(name: str) -> str:
@@ -192,6 +197,27 @@ def reprocess(document_id: UUID, new: ReadAgain, owner: Owner) -> Document:
     if started:
         start_worker()
     return get_document(document_id, owner)
+
+
+class PagePicture(BaseModel):
+    """The page as it was read. The boxes in the results are fractions of this picture."""
+
+    url: str = Field(description="Works for 15 minutes, for whoever has it")
+    width: float = Field(description="Of the page, in points. Only the proportions matter")
+    height: float
+
+
+@router.get("/{document_id}/pages/{page}/image")
+def get_picture(document_id: UUID, page: Annotated[int, Path(ge=1)], owner: Owner) -> PagePicture:
+    with connect() as db:
+        load(db, "documents", document_id, owner)
+        size = db.execute(
+            "SELECT width, height FROM pages WHERE document_id = %s AND page_number = %s",
+            [document_id, page],
+        ).fetchone()
+    if size is None:
+        raise HTTPException(404, "There is no picture of this page")
+    return PagePicture(url=view_link(image_key(document_id, page), PICTURE_LASTS), **size)
 
 
 class PageChoice(BaseModel):

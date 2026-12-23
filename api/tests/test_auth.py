@@ -31,6 +31,16 @@ def add_finished_document(db: Connection, owner: str) -> UUID:
     return document
 
 
+def add_read_page(db: Connection, owner: str) -> UUID:
+    document = add_finished_document(db, owner)
+    db.execute(
+        "INSERT INTO pages (owner_id, document_id, page_number, text, text_source, width, height) "
+        "VALUES (%s, %s, 2, '', 'digital', 612, 792)",
+        [owner, document],
+    )
+    return document
+
+
 def add_opened_document(db: Connection, owner: str) -> UUID:
     document = add_finished_document(db, owner)
     add(db, owner, document, OPEN)
@@ -73,6 +83,7 @@ PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
     ("GET", "/documents/{document_id}/status"): add_document,
     ("GET", "/documents/{document_id}/results"): add_document,
     ("GET", "/documents/{document_id}/sheets"): add_document,
+    ("GET", "/documents/{document_id}/pages/{page}/image"): add_read_page,
     ("PUT", "/documents/{document_id}/pages/{page}/start"): add_finished_document,
     ("POST", "/documents/{document_id}/reprocess"): add_opened_document,
     ("PATCH", "/invoices/{invoice_id}"): add_invoice,

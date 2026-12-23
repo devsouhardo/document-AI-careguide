@@ -30,5 +30,16 @@ export function Show({ when, children }: { when: "signed-in" | "signed-out"; chi
 
 export const ClerkLoading = () => null;
 export const ClerkFailed = () => null;
-export const SignInButton = () => <button type="button">Sign in</button>;
+/** For looking at the site by hand. */
+export function SignInButton() {
+  const signIn = () => {
+    localStorage.setItem("person", "visitor");
+    location.reload();
+  };
+  return (
+    <button type="button" onClick={signIn}>
+      Sign in
+    </button>
+  );
+}
 export const UserButton = () => <span>{usePerson()}</span>;

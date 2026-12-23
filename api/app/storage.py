@@ -45,6 +45,12 @@ def upload_link(key: str, content_type: str, size: int, lasts: timedelta) -> dic
     return {"url": url, "headers": headers}
 
 
+def view_link(key: str, lasts: timedelta) -> str:
+    """A link that shows one stored file for a short while, to whoever has it."""
+    url: str = bucket().blob(key).generate_signed_url(version="v4", expiration=lasts, **_signer())
+    return url
+
+
 def _signer() -> dict[str, Any]:
     """Sign as the app's own service account. There is no key file: Google signs on request."""
     emulator = get_settings().storage_emulator_url

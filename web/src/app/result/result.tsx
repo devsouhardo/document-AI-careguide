@@ -1,61 +1,11 @@
 "use client";
 
 import type { PageProgress } from "@/lib/documents";
+import { COLUMNS, empty, entries, FIELDS, type Invoice, type Line, type Value } from "@/lib/results";
 
 import { PageNotes } from "./page-notes";
 import { type PageChoice, usePageChoice } from "./use-page-choice";
 import { useResults } from "./use-results";
-
-interface Check {
-  result: "pass" | "fail" | "not_checked";
-  detail: string | null;
-}
-
-/** One value as the API sends it. docs/result-format.md explains the parts. */
-export interface Value {
-  kind: "printed" | "empty" | "calculated";
-  value?: string;
-  reason?: "not_printed" | "unreadable" | "unclear" | "not_read";
-  printed?: string | null;
-  status: "confirmed" | "needs_review";
-  checks?: Check[];
-}
-
-export interface Results {
-  complete: boolean;
-  invoices: Invoice[];
-  next: number | null;
-}
-
-type Line = Record<keyof typeof COLUMNS, Value>;
-export type Invoice = Record<keyof typeof FIELDS, Value> & {
-  line_items: Line[] | Value;
-  pages: number[];
-  checks: Check[];
-};
-
-const FIELDS = {
-  invoice_number: "Number",
-  invoice_date: "Date",
-  supplier: "Supplier",
-  customer: "Customer",
-  currency: "Currency",
-  subtotal: "Subtotal",
-  tax: "Tax",
-  total: "Total",
-};
-const COLUMNS = {
-  description: "Description",
-  quantity: "Quantity",
-  unit_price: "Unit price",
-  amount: "Amount",
-};
-const REASONS = {
-  not_printed: "Not printed",
-  unreadable: "Can’t be read",
-  unclear: "Unclear",
-  not_read: "Not read",
-};
 
 /** What was read from one file so far. `version` changes when there may be more to fetch. */
 export function Result({
@@ -111,7 +61,7 @@ export function Result({
             ))}
           </dl>
           {Array.isArray(invoice.line_items) ? (
-            <Lines lines={invoice.line_items} />
+            <Lines lines={invoice.line_items} name={`Lines of invoice ${index + 1}`} />
           ) : (
             <p className="quiet">No lines: {empty(invoice.line_items)}</p>
           )}
@@ -157,9 +107,9 @@ function Pages({
   );
 }
 
-function Lines({ lines }: { lines: Line[] }) {
+function Lines({ lines, name }: { lines: Line[]; name: string }) {
   return (
-    <div className="lines" role="region" aria-label="Lines" tabIndex={0}>
+    <div className="lines" role="region" aria-label={name} tabIndex={0}>
       <table>
         <thead>
           <tr>
@@ -196,13 +146,4 @@ function Shown({ value }: { value: Value }) {
       {failed?.detail && <small className="bad">{failed.detail}</small>}
     </>
   );
-}
-
-function empty(value: Value): string {
-  const reason = REASONS[value.reason ?? "not_read"];
-  return value.printed ? `${reason}: ${value.printed}` : reason;
-}
-
-function entries<K extends string>(names: Record<K, string>): [K, string][] {
-  return Object.entries(names) as [K, string][];
 }
