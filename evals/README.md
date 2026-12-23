@@ -2,7 +2,21 @@
 
 Measures how well the system reads real documents, using live AI. These runs cost quota, so CI never starts them. The scorer itself needs no AI, and CI tests it.
 
-The files and their sources are in [`data/SOURCES.md`](data/SOURCES.md). The command that runs an eval arrives with #19.
+The files and their sources are in [`data/SOURCES.md`](data/SOURCES.md).
+
+## Running one
+
+```
+doppler run -- make eval                 # the tuning set
+doppler run -- make eval SET=unseen
+make eval-compare BEFORE=evals/runs/one.json AFTER=evals/runs/two.json
+```
+
+- Only digital PDFs are read for now. A page without text counts as read and empty, so its values are missed.
+- The score is saved in `runs/` with its commit, prompt and model. Commit your code first: a run refuses to start with unsaved changes.
+- Every reply is saved in `runs/replies/`. The same page with the same prompt, model and format is never asked about twice, so a second run makes no AI calls.
+- When the AI's limit runs out, or it stays busy, the run stops without a score. Run the same command later, and it goes on from there.
+- A run on the unseen set never shows or saves which values were wrong, only the counts.
 
 ## What is scored
 
