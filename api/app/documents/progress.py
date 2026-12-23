@@ -22,7 +22,9 @@ def newest(db: Connection, owner: str, limit: int, before: UUID | None) -> list[
 
 
 def to_review(db: Connection, documents: Collection[UUID]) -> dict[UUID, int]:
-    """How many values, and invoices as a whole, wait for a person in each file.
+    """How many questions wait for a person in each file: one for each value and for each invoice
+    as a whole. Line values that are only open because the lines have no column headings are asked
+    about together, once for each invoice. `layout.asked_together` is the same rule.
 
     While a file is being read, something that is missing from one page may still be on another.
     So only what was read counts until then.
@@ -34,14 +36,22 @@ def to_review(db: Connection, documents: Collection[UUID]) -> dict[UUID, int]:
             FROM invoices JOIN documents ON documents.id = document_id
             WHERE document_id = ANY(%(documents)s)
         ), questions AS (
-            SELECT document_id FROM found JOIN evidence ON invoice_id = found.id
+            SELECT DISTINCT document_id,
+                CASE WHEN line_item_id IS NOT NULL
+                    AND (kind = 'printed' OR reason = 'not_printed')
+                    AND EXISTS (SELECT 1 FROM check_results WHERE evidence_id = evidence.id
+                        AND name = 'layout' AND result = 'not_checked')
+                    AND NOT EXISTS (SELECT 1 FROM check_results WHERE evidence_id = evidence.id
+                        AND result = 'fail')
+                THEN found.id ELSE evidence.id END AS question
+            FROM found JOIN evidence ON invoice_id = found.id
             WHERE status = 'needs_review' AND NOT (being_read AND kind = 'empty')
             UNION ALL
-            SELECT document_id FROM found
+            SELECT document_id, NULL FROM found
             WHERE NOT being_read AND correction_id IS NULL AND EXISTS (
                 SELECT 1 FROM invoice_checks WHERE invoice_id = found.id AND result = 'fail')
             UNION ALL
-            SELECT document_id FROM corrections WHERE document_id = ANY(%(documents)s)
+            SELECT document_id, NULL FROM corrections WHERE document_id = ANY(%(documents)s)
                 AND NOT placed AND dismissed_at IS NULL
         )
         SELECT document_id, count(*) AS questions FROM questions GROUP BY document_id

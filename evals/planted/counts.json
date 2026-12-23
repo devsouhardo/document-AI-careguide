@@ -48,6 +48,38 @@
     16
    ]
   },
+  "receipt, line of the other one": {
+   "copied": [
+    36,
+    36
+   ],
+   "moved": [
+    36,
+    36
+   ]
+  },
+  "receipt, wrong description": {
+   "line_items.description": [
+    185,
+    185
+   ]
+  },
+  "receipt, wrong quantity": {
+   "line_items.quantity": [
+    56,
+    56
+   ]
+  },
+  "receipt, wrong unit price": {
+   "line_items.unit_price": [
+    53,
+    53
+   ],
+   "quantity and unit_price": [
+    30,
+    30
+   ]
+  },
   "removed value": {
    "currency": [
     27,
@@ -235,7 +267,7 @@
    36
   ],
   "customer": [
-   6,
+   4,
    34
   ],
   "invoice_date": [
@@ -243,7 +275,7 @@
    35
   ],
   "invoice_number": [
-   12,
+   10,
    36
   ],
   "line_items.amount": [
@@ -251,15 +283,15 @@
    206
   ],
   "line_items.description": [
-   35,
+   17,
    213
   ],
   "line_items.quantity": [
-   43,
+   30,
    213
   ],
   "line_items.unit_price": [
-   37,
+   19,
    215
   ],
   "subtotal": [

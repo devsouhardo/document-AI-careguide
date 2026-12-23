@@ -5,7 +5,7 @@ from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
 
-from app.checks import sums
+from app.checks import layout, sums
 from app.checks.sums import NAMES
 from app.extraction import values
 from app.schema.result import (
@@ -76,10 +76,17 @@ def with_value(
     if field == WHOLE:
         return invoice.model_copy(update={"decision": decision})
     if line is None:
-        changed = _decided(getattr(invoice, field), field, text, decision)
+        old = getattr(invoice, field)
+        changed = _decided(old, field, text, decision)
+        if shown(old) != text:
+            invoice = layout.after_change(invoice, line, field)
         return check_again(invoice.model_copy(update={field: changed}))
     lines = invoice.line_items
     assert isinstance(lines, tuple)  # noqa: S101 - the caller has found this line
+    if shown(getattr(lines[line], field)) != text:
+        invoice = layout.after_change(invoice, line, field)
+        lines = invoice.line_items
+        assert isinstance(lines, tuple)  # noqa: S101 - still the same lines
     old = lines[line]
     new = old.model_copy(update={field: _decided(getattr(old, field), field, text, decision)})
     return check_again(

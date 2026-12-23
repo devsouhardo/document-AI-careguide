@@ -3,11 +3,11 @@ import type { Page } from "@playwright/test";
 
 import { type Answer, answers, expect, test } from "./person";
 
-const left = (page: Page) => page.getByRole("status").filter({ hasText: "to check" });
+const left = (page: Page) => page.getByRole("status").filter({ hasText: "question" });
 const question = (page: Page) => page.locator("[role=group]");
 
 async function startReview(page: Page) {
-  const start = page.getByRole("link", { name: /^Check \d+ values?$/ });
+  const start = page.getByRole("link", { name: /^Answer \d+ questions?$/ });
   await start.focus();
   await page.keyboard.press("Enter");
   await expect(question(page)).toBeFocused();
@@ -54,6 +54,56 @@ test("the 5-page file is cleared with the keyboard alone", async ({ person, page
 
   await page.reload();
   await expect(page.getByText("Nothing left to check")).toBeVisible();
+});
+
+test("lines without headings are one question, and one value of it can be fixed", async ({
+  person,
+  page,
+}) => {
+  await person.read("sample.pdf");
+  await startReview(page);
+  const joint = page.getByRole("heading", { name: "Lines without column headings" });
+  for (;;) {
+    if (await joint.isVisible()) break;
+    const before = await question(page).getAttribute("aria-labelledby");
+    await page.keyboard.press("s");
+    await expect(question(page)).not.toHaveAttribute("aria-labelledby", before ?? "");
+    await expect(question(page)).toBeFocused();
+  }
+  await person.step("the joint question", async () => {
+    // The amounts don't make the receipt's total, so they are asked about on their own.
+    await expect(question(page)).toContainText("6 values in 2 lines");
+    await expect(page.getByTestId("mark")).toBeInViewport();
+  });
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
+    const beyond = () => document.documentElement.scrollWidth - window.innerWidth;
+    expect(await page.evaluate(beyond)).toBeLessThanOrEqual(0);
+    await person.step(`in ${colorScheme}`, async () => {});
+  }
+
+  const total = await left(page).textContent();
+  await page.getByRole("button", { name: "Line 1, Quantity: 3" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(question(page).getByRole("heading")).toHaveText("Quantity");
+  await expect(question(page)).toBeFocused();
+  await page.keyboard.press("f");
+  await page.keyboard.type("8");
+  await page.keyboard.press("Enter");
+  await expect(joint).toBeVisible();
+  await expect(question(page)).toBeFocused();
+  await expect(question(page)).toContainText("5 values in 2 lines");
+  await expect(left(page)).toHaveText(total ?? "");
+
+  await page.keyboard.press("a");
+  await expect(left(page)).not.toHaveText(total ?? "");
+  await page.reload();
+  await page.getByText("All values").click();
+  const fixed = page.getByRole("button", { name: /Invoice 4, Line 1, Quantity/ });
+  await expect(fixed).toContainText("8");
+  await expect(fixed).toContainText("Confirmed");
 });
 
 /** Where the mark is on the picture, in fractions of it. */

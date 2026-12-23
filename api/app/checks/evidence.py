@@ -9,6 +9,7 @@ import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cached_property
+from itertools import pairwise
 from typing import Any
 
 from app.checks import labels
@@ -163,7 +164,7 @@ class Evidence:
             return True
         height = box.bottom - box.top
         row = [word for word in self.row(box) if word not in here]
-        near = [word for word in row if _gap(word.box, box) <= WORD_GAP * height]
+        near = [word for word in row if gap(word.box, box) <= WORD_GAP * height]
         if any(is_number(word.text) for word in near):
             return True
         # `Total (USD)` says what the amount beside it is in.
@@ -237,12 +238,27 @@ class Evidence:
         best = min(over or table, key=off)
         return best if over or off(best) < 0.06 else None
 
+    def has_headings(self, box: Box) -> bool:
+        """Whether any column headings stand above this row."""
+        return self._table(box) is not None
+
     def _table(self, box: Box) -> Sequence[Label] | None:
         """The nearest row of headings above."""
         height = box.bottom - box.top
         far = [(min(self.places.drop(one.box, box) for one in row), row) for row in self._tables]
         above = [one for one in far if one[0] > height / 2]
         return min(above, key=lambda one: one[0])[1] if above else None
+
+    @staticmethod
+    def is_apart(words: Sequence[Word]) -> bool:
+        """Whether these words stand on several rows, or too far from each other to be one text."""
+        across = sorted(words, key=lambda word: word.box.left)
+        return any(
+            gap(one.box, other.box) > WORD_GAP * (one.box.bottom - one.box.top)
+            or one.box.bottom <= other.box.top
+            or other.box.bottom <= one.box.top
+            for one, other in pairwise(across)
+        )
 
     def _in_a_row(self, label: Label) -> bool:
         """Whether other labels stand beside this one, as they do above a row of values."""
@@ -273,7 +289,7 @@ class Evidence:
                 if (
                     id(other) in left
                     and other.box.left >= last.left
-                    and _gap(last, other.box) <= WORD_GAP * height
+                    and gap(last, other.box) <= WORD_GAP * height
                 ):
                     phrase.append(left.pop(id(other)))
             phrases.append(phrase)
@@ -353,12 +369,12 @@ class Evidence:
         """The label on the same row, directly before the value."""
         words = [word for word in self.row(box) if word.box.right <= box.left + 0.002]
         words.sort(key=lambda word: word.box.right)
-        while words and _is_sign(words[-1].text):
+        while words and is_sign(words[-1].text):
             words.pop()
         phrase: list[Word] = []
         for word in reversed(words):
             height = word.box.bottom - word.box.top
-            if phrase and _gap(word.box, phrase[0].box) > WORD_GAP * height:
+            if phrase and gap(word.box, phrase[0].box) > WORD_GAP * height:
                 break
             phrase.insert(0, word)
         for start in range(len(phrase)):
@@ -416,7 +432,7 @@ class Evidence:
         ]
         below.sort(key=lambda word: (round(word.box.top, 2), word.box.left))
         for words in (right, below):
-            while words and _is_sign(words[0].text):
+            while words and is_sign(words[0].text):
                 words = words[1:]
             for size in range(min(4, len(words)), 0, -1):
                 text = _text(words[:size])
@@ -494,7 +510,7 @@ def _text(words: Sequence[Word]) -> str:
     return " ".join(word.text for word in words)
 
 
-def _gap(one: Box, other: Box) -> float:
+def gap(one: Box, other: Box) -> float:
     return max(0.0, other.left - one.right, one.left - other.right)
 
 
@@ -504,14 +520,14 @@ def _ends(text: str) -> bool:
 
 
 def _starts_value(text: str) -> bool:
-    return _has_digit(text) or text in ("-", "|", ":") or _is_sign(text)
+    return _has_digit(text) or text in ("-", "|", ":") or is_sign(text)
 
 
 def _has_digit(text: str) -> bool:
     return any(letter.isdigit() for letter in text)
 
 
-def _is_sign(text: str) -> bool:
+def is_sign(text: str) -> bool:
     """A currency or a mark between a label and its value."""
     core = text.strip(EDGES + "-|")
     return not core or core in values.CODES or core.upper() in values.SIGNS

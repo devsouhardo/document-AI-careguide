@@ -14,6 +14,12 @@ Made by `make planted SAVE=1`. [README.md](README.md) explains it.
 | dropped line | `line_items` | 77 | 77 |
 | merged invoices | `on one page` | 2 | 2 |
 | merged invoices | `over two pages` | 16 | 16 |
+| receipt, line of the other one | `copied` | 36 | 36 |
+| receipt, line of the other one | `moved` | 36 | 36 |
+| receipt, wrong description | `line_items.description` | 185 | 185 |
+| receipt, wrong quantity | `line_items.quantity` | 56 | 56 |
+| receipt, wrong unit price | `line_items.unit_price` | 53 | 53 |
+| receipt, wrong unit price | `quantity and unit_price` | 30 | 30 |
 | removed value | `currency` | 27 | 27 |
 | removed value | `customer` | 29 | 29 |
 | removed value | `invoice_date` | 35 | 35 |
@@ -57,18 +63,18 @@ Made by `make planted SAVE=1`. [README.md](README.md) explains it.
 | wrong digit in both readings | `tax` | 5 | 5 |
 | wrong digit in both readings | `total` | 6 | 6 |
 
-1895 mistakes in all.
+2291 mistakes in all.
 
 | Right value | Read | Flagged anyway |
 | --- | --- | --- |
 | `currency` | 36 | 9 |
-| `customer` | 34 | 6 |
+| `customer` | 34 | 4 |
 | `invoice_date` | 35 | 7 |
-| `invoice_number` | 36 | 12 |
+| `invoice_number` | 36 | 10 |
 | `line_items.amount` | 206 | 8 |
-| `line_items.description` | 213 | 35 |
-| `line_items.quantity` | 213 | 43 |
-| `line_items.unit_price` | 215 | 37 |
+| `line_items.description` | 213 | 17 |
+| `line_items.quantity` | 213 | 30 |
+| `line_items.unit_price` | 215 | 19 |
 | `subtotal` | 38 | 4 |
 | `supplier` | 35 | 33 |
 | `tax` | 38 | 5 |

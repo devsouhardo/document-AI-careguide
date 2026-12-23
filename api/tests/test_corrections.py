@@ -422,3 +422,86 @@ def test_deleting_a_file_deletes_its_corrections(db: Connection, document: UUID)
     decide(invoices(document)[RECEIPT], "total", value="24.00")
     db.execute("DELETE FROM documents WHERE id = %s", [document])
     assert count(db, "corrections") == 0
+
+
+# --- Several line values with one answer --------------------------------------------------------
+
+
+def unheaded() -> DocumentResult:
+    """The sample, whose receipt has no column headings, with what the layout says about it."""
+    result = known()
+    receipt = result.invoices[RECEIPT]
+    assert isinstance(receipt.line_items, tuple)
+    note = Check(name="layout", result="not_checked", confirms=True, detail="Nothing says so")
+    lines = tuple(
+        line.model_copy(
+            update={
+                name: getattr(line, name).model_copy(update={"checks": (note,)})
+                for name in ("description", "quantity", "unit_price")
+            }
+        )
+        for line in receipt.line_items
+    )
+    changed = sums.check(receipt.model_copy(update={"line_items": lines}))
+    return result.model_copy(update={"invoices": (*result.invoices[:RECEIPT], changed)})
+
+
+def accept(invoice: dict[str, Any], *values: tuple[int, str], status: int = 200) -> Any:
+    body = {
+        "revision": invoice["revision"],
+        "values": [{"line": line, "field": field} for line, field in values],
+    }
+    path = f"/invoices/{invoice['id']}/accept"
+    response = client.post(path, json=body, headers=headers())
+    assert response.status_code == status, response.text
+    return response.json()
+
+
+ALL = [(line, name) for line in (1, 2) for name in ("description", "quantity", "unit_price")]
+
+
+def test_lines_without_headings_are_one_question(db: Connection, document: UUID) -> None:
+    read(db, document, unheaded())
+    waiting = get(f"/documents/{document}")["to_review"]
+    assert waiting == questions(get(f"/documents/{document}/results"))
+    receipt = invoices(document)[RECEIPT]
+
+    # One that is fixed on its own leaves the others in one question.
+    fixed = decide(receipt, "quantity", line=2, value="4")
+    assert get(f"/documents/{document}")["to_review"] == waiting
+    after = accept(fixed, *(one for one in ALL if one != (2, "quantity")))
+
+    assert get(f"/documents/{document}")["to_review"] == waiting - 1
+    for line, name in ALL:
+        value = after["line_items"][line - 1][name]
+        assert value["status"] == "confirmed"
+        assert value["decision"]["by"] == "ana"
+    assert after["line_items"][1]["quantity"]["value"] == "4"
+    # Each was decided on its own, so each survives another reading and can still be changed.
+    assert count(db, "corrections") == len(ALL)
+    read(db, document, unheaded())
+    again = invoices(document)[RECEIPT]
+    assert [again["line_items"][line - 1][name]["status"] for line, name in ALL] == [
+        "confirmed"
+    ] * len(ALL)
+    assert decide(again, "quantity", line=1, value="5")["line_items"][0]["quantity"]["value"] == "5"
+
+
+def test_only_values_that_lack_nothing_but_a_heading_are_accepted_together(
+    db: Connection, document: UUID
+) -> None:
+    read(db, document, unheaded())
+    receipt = invoices(document)[RECEIPT]
+
+    # The amounts don't make the total, so each of them needs a look.
+    accept(receipt, (1, "quantity"), (1, "amount"), status=422)
+    accept(receipt, (9, "quantity"), status=422)
+    accept(receipt, status=422)
+    accept(receipt | {"revision": 7}, (1, "quantity"), status=409)
+    # Nothing was saved by an answer that was refused.
+    assert invoices(document)[RECEIPT] == receipt
+    assert count(db, "corrections") == 0
+
+    # What wasn't named stays open.
+    after = accept(receipt, (1, "quantity"))
+    assert after["line_items"][0]["description"]["status"] == "needs_review"

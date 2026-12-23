@@ -20,9 +20,11 @@ The latest counts are in [`REPORT.md`](REPORT.md).
 | Swapped fields | Two values of one invoice or line |
 | Removed value | A value that is printed is given as not printed |
 | Dropped line, repeated line | One line of an invoice |
+| Receipt, wrong quantity, description or unit price | In lines without column headings: a value of another line, a description with a word too few or with the quantity in it, the quantity or the amount as the unit price |
+| Receipt, line of the other one | A line moved or copied to the other receipt on the page |
 | Merged invoices | Two on one page, or one that loses its heading and joins the page before |
 
-At most two of a kind for each field on each page, and always the same ones.
+At most two of a kind for each field on each page, and always the same ones. Of the receipt mistakes every one is planted, because few files have such lines.
 
 ## What counts as noticed
 

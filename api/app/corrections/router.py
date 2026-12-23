@@ -1,7 +1,7 @@
 """Accepting and changing values."""
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Response
@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from app import results
 from app.auth import Owner, load
-from app.checks import duplicates
+from app.checks import duplicates, layout
 from app.corrections import decide, store
 from app.corrections.spots import value_at
 from app.db import Connection, connect
@@ -53,17 +53,24 @@ class Change(BaseModel):
         return self
 
 
+class LineValue(BaseModel):
+    line: int = Field(ge=1, description="Which line, counted from 1")
+    field: Literal["description", "quantity", "unit_price", "amount"]
+
+
+class Accepted(BaseModel):
+    """The line values that a person saw together and found right."""
+
+    revision: int
+    values: Annotated[list[LineValue], Field(min_length=1)]
+
+
 @router.patch("/invoices/{invoice_id}")
 def decide_value(invoice_id: UUID, change: Change, owner: Owner) -> InvoiceFound:
     """Accept or change one value. Every check runs again, and the answer is the new invoice."""
     with connect() as db:
-        document = load(db, "invoices", invoice_id, owner)["document_id"]
-        # A worker that is saving a new reading holds the same lock.
-        db.execute("SELECT 1 FROM documents WHERE id = %s FOR NO KEY UPDATE", [document])
-        row = load(db, "invoices", invoice_id, owner)
-        if row["revision"] != change.revision:
-            raise HTTPException(409, CHANGED)
-        (invoice,) = results.load(db, document, invoice_id).invoices
+        row, invoice = _locked(db, invoice_id, change.revision, owner)
+        document = row["document_id"]
         line = None if change.line is None else change.line - 1
         old = None if change.field == decide.WHOLE else value_at(invoice, line, change.field)
         if change.field != decide.WHOLE and not hasattr(old, "status"):
@@ -74,6 +81,36 @@ def decide_value(invoice_id: UUID, change: Change, owner: Owner) -> InvoiceFound
         new = store.add(db, row, invoice, line, change.field, text, owner)
         results.replace(db, owner, invoice_id, new)
         return found(db, document, invoice_id)[0]
+
+
+@router.post("/invoices/{invoice_id}/accept")
+def accept_lines(invoice_id: UUID, accepted: Accepted, owner: Owner) -> InvoiceFound:
+    """Accept several line values with one answer. Only those that are open for no other reason
+    than a missing column heading, and only those that are named. Each gets its own decision."""
+    with connect() as db:
+        row, invoice = _locked(db, invoice_id, accepted.revision, owner)
+        for one in accepted.values:
+            value = value_at(invoice, one.line - 1, one.field)
+            if value is None or not layout.asked_together(value):
+                raise HTTPException(422, "One of these values needs an answer of its own")
+            text = decide.shown(value)
+            invoice = store.add(db, row, invoice, one.line - 1, one.field, text, owner)
+        results.replace(db, owner, invoice_id, invoice)
+        return found(db, row["document_id"], invoice_id)[0]
+
+
+def _locked(
+    db: Connection, invoice_id: UUID, revision: int, owner: str
+) -> tuple[dict[str, Any], Invoice]:
+    """The invoice's row and the invoice, if it is still the one that the person saw."""
+    document = load(db, "invoices", invoice_id, owner)["document_id"]
+    # A worker that is saving a new reading holds the same lock.
+    db.execute("SELECT 1 FROM documents WHERE id = %s FOR NO KEY UPDATE", [document])
+    row = load(db, "invoices", invoice_id, owner)
+    if row["revision"] != revision:
+        raise HTTPException(409, CHANGED)
+    (invoice,) = results.load(db, document, invoice_id).invoices
+    return row, invoice
 
 
 def _understood(change: Change) -> str | None:

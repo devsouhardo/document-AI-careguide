@@ -8,7 +8,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
-from app.checks import coverage, readings
+from app.checks import coverage, layout, readings
 from app.checks.evidence import Evidence, Found
 from app.checks.sums import Sum
 from app.extraction import values
@@ -51,10 +51,12 @@ def read_page(reply: PageReply, words: Sequence[Word], page: int) -> tuple[OnPag
     shared = len(reply.invoices) > 1
     readers = [_Reader(invoice, places, page, shared) for invoice in reply.invoices]
     invoices = coverage.apart([reader.invoice() for reader in readers])
+    extras = [reader.extras() for reader in readers]
+    invoices = layout.check(places, invoices, extras)
     checks = coverage.rows(places, invoices, page)
     return tuple(
-        OnPage(invoice, reader.extras(), check)
-        for invoice, reader, check in zip(invoices, readers, checks, strict=True)
+        OnPage(invoice, more, check)
+        for invoice, more, check in zip(invoices, extras, checks, strict=True)
     )
 
 

@@ -58,6 +58,26 @@ A value that stands somewhere on the page proves little: a due date is there too
 
 The labels are in [`labels.py`](../api/app/checks/labels.py), in English only. When a good label is flagged as unknown, add it there with a test.
 
+## Lines without column headings
+
+A till receipt prints `3 Flat white 13.50` with no headings above it, so no label can confirm those values. [`layout.py`](../api/app/checks/layout.py) looks at what else the page proves. Its `layout` check passes only when all of this holds:
+
+- The amounts add up to a printed subtotal or total. So these rows are the lines.
+- Every word in each of those rows was read as one of its values and understood, and no description was put together from words far apart. Only a symbol, or the invoice's own currency beside an amount, may be left over.
+- Nothing unexplained stands between the lines, or between the last line and the first sum, however far away. The row above the first line has a label we know, such as the date.
+- The page has its own text. On a scan, OCR could have overlooked something, so nothing is left over only as far as we know.
+
+| Value | Then confirmed when |
+| --- | --- |
+| Description | It has no digit in it and isn't a label we know. It is all the words of the line |
+| Unit price or quantity that isn't printed | The line has no other number, or only a whole number beside an amount with cents, which is no price |
+| Quantity | The same item stands on the receipt twice, and its amounts differ in just the proportion of these numbers. Otherwise the number could be that of the item. Three digits or more are never taken as a quantity |
+| Invoice number or customer that isn't printed | Every single word on the page was read as something else, no name was put together from two places, and the shop's name is at the top. When several receipts share the page, none of them may print a number or a customer |
+
+**A known limit:** pack sizes under 100 that cost in proportion, such as 2 and 4 litres of the same milk, look just like quantities and are confirmed as such.
+
+Everything else is `not_checked` with the reason. When a person [changes a value](corrections.md#making-one) that a proof rested on, the proof is taken back. A person is then asked [once for each receipt](review.md), and sees every value that the answer covers.
+
 ## Which pages make one invoice
 
 Each page is read alone. [`grouping.py`](../api/app/extraction/grouping.py) then joins them, without asking an AI:
