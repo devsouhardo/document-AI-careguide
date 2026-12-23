@@ -30,7 +30,7 @@ The website is at <http://localhost:3000> and the API at <http://localhost:8000/
 | `make check` | Everything CI runs |
 | `make migrate` | Update the local database to the latest schema |
 | `make db-diagram` | Redraw the schema in `docs/database.md` |
-| `make db-stop` | Stop the database and keep its data |
+| `make db-stop` | Stop the database and storage, and keep their data |
 
 CI runs these same commands on every push and pull request.
 
@@ -42,6 +42,7 @@ CI runs these same commands on every push and pull request.
 | `web/` | Website (Next.js, exported as static files) |
 | `evals/` | Accuracy measurements with live AI |
 | `fixtures/` | Test files with known answers |
+| `infra/` | Sets up Google Cloud |
 | `docs/` | How each part works |
 
 ## Secrets
@@ -59,10 +60,19 @@ doppler secrets set GEMINI_API_KEY  # prompts, so the value stays out of your sh
 | --- | --- |
 | `dev` | Local work |
 | `stg` | Not used yet |
-| `prd` | The live site, filled in by the deployment work (#10) |
+| `prd` | The live site. [`docs/deploy.md`](docs/deploy.md) says how it gets there |
 
 | Name | What it is | Where it is set |
 | --- | --- | --- |
-| `DATABASE_URL` | Postgres connection | `.env.example`, Doppler `dev` |
+| `DATABASE_URL` | Postgres connection | `.env.example`, Doppler `dev` and `prd`, Secret Manager |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Deploy the website | GitHub Actions secrets |
+
+Settings that aren't secret:
+
+| Name | What it is | Where it is set |
+| --- | --- | --- |
+| `BUCKET` | Bucket that holds uploaded files | `.env.example`, GitHub Actions variables |
+| `SITE_ORIGIN` | The website allowed to call the API | `.env.example`, GitHub Actions variables |
+| `STORAGE_EMULATOR_URL` | Local stand-in for the bucket | `.env.example` only |
 
 To add one: set it in Doppler, add its name to this table and to `api/app/settings.py`, and put a harmless local default in `.env.example` if one exists. Never commit a real value: only `.env.example` is tracked, and CI scans every commit.

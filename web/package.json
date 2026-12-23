@@ -28,6 +28,7 @@
     "eslint-config-next": "16.5.3",
     "jsdom": "^31.3.0",
     "typescript": "~6.0.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.2"
   }
 }

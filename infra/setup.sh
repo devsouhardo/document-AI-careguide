@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# Creates everything the live site needs on Google Cloud. Safe to run again: it only adds what is
+# missing and resets settings to what is written here. docs/deploy.md explains the parts.
+#
+#   PROJECT=... BUCKET=... SITE_ORIGIN=... GITHUB_REPO=owner/name infra/setup.sh
+set -euo pipefail
+
+: "${PROJECT:?}" "${BUCKET:?}" "${SITE_ORIGIN:?}" "${GITHUB_REPO:?}"
+REGION=${REGION:-us-east1}
+SECRETS=(DATABASE_URL)
+FOLDER=$(cd "$(dirname "$0")" && pwd)
+NUMBER=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
+APP=careguide-app@$PROJECT.iam.gserviceaccount.com
+DEPLOY=careguide-deploy@$PROJECT.iam.gserviceaccount.com
+POOL=projects/$NUMBER/locations/global/workloadIdentityPools/github
+
+g() { gcloud --project "$PROJECT" --quiet "$@"; }
+have() { g "$@" >/dev/null 2>&1; }
+# A new service account can take a few seconds to be accepted by other services.
+retry() { for _ in 1 2 3 4 5 6; do "$@" >/dev/null && return; sleep 5; done; return 1; }
+
+g services enable run.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com \
+	storage.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
+
+for name in careguide-app careguide-deploy; do
+	have iam service-accounts describe "$name@$PROJECT.iam.gserviceaccount.com" ||
+		g iam service-accounts create "$name"
+done
+
+# Files. No one can make this bucket public, and only the site may upload from a browser.
+have storage buckets describe "gs://$BUCKET" ||
+	g storage buckets create "gs://$BUCKET" --location="$REGION" \
+		--uniform-bucket-level-access --public-access-prevention
+cors=$(mktemp)
+trap 'rm -f "$cors"' EXIT
+sed "s|SITE_ORIGIN|$SITE_ORIGIN|" "$FOLDER/cors.json" >"$cors"
+g storage buckets update "gs://$BUCKET" --cors-file="$cors" --public-access-prevention \
+	--uniform-bucket-level-access --clear-soft-delete
+retry g storage buckets add-iam-policy-binding "gs://$BUCKET" \
+	--member="serviceAccount:$APP" --role=roles/storage.objectUser
+# Lets the API see that the bucket exists.
+retry g storage buckets add-iam-policy-binding "gs://$BUCKET" \
+	--member="serviceAccount:$APP" --role=roles/storage.legacyBucketReader
+
+# Images. Old ones are deleted, so they stay inside the free 0.5 GB.
+have artifacts repositories describe careguide --location="$REGION" ||
+	g artifacts repositories create careguide --location="$REGION" --repository-format=docker
+g artifacts repositories set-cleanup-policies careguide --location="$REGION" \
+	--policy="$FOLDER/image-cleanup.json" --no-dry-run >/dev/null
+retry g artifacts repositories add-iam-policy-binding careguide --location="$REGION" \
+	--member="serviceAccount:$DEPLOY" --role=roles/artifactregistry.writer
+
+# Secrets start empty. Fill them from Doppler as docs/deploy.md shows.
+for name in "${SECRETS[@]}"; do
+	have secrets describe "$name" || g secrets create "$name" --replication-policy=automatic
+	retry g secrets add-iam-policy-binding "$name" \
+		--member="serviceAccount:$APP" --role=roles/secretmanager.secretAccessor
+done
+
+# Lets the app sign upload links as itself, without a key file.
+retry g iam service-accounts add-iam-policy-binding "$APP" \
+	--member="serviceAccount:$APP" --role=roles/iam.serviceAccountTokenCreator
+
+# Placeholders, so permissions exist before the first deployment replaces them.
+have run services describe careguide-api --region="$REGION" ||
+	g run deploy careguide-api --region="$REGION" --service-account="$APP" --max-instances=1 \
+		--image=us-docker.pkg.dev/cloudrun/container/hello
+have run jobs describe careguide-worker --region="$REGION" ||
+	g run jobs create careguide-worker --region="$REGION" --service-account="$APP" \
+		--image=us-docker.pkg.dev/cloudrun/container/job
+g run services add-iam-policy-binding careguide-api --region="$REGION" \
+	--member=allUsers --role=roles/run.invoker >/dev/null
+retry g run jobs add-iam-policy-binding careguide-worker --region="$REGION" \
+	--member="serviceAccount:$APP" --role=roles/run.invoker
+
+# GitHub signs in with a short-lived token, and only from main of this repo.
+have iam workload-identity-pools describe github --location=global ||
+	g iam workload-identity-pools create github --location=global
+condition="assertion.repository == '$GITHUB_REPO' && assertion.ref == 'refs/heads/main'"
+verb=update-oidc
+have iam workload-identity-pools providers describe github --location=global \
+	--workload-identity-pool=github || verb=create-oidc
+g iam workload-identity-pools providers "$verb" github --location=global \
+	--workload-identity-pool=github --issuer-uri=https://token.actions.githubusercontent.com \
+	--attribute-mapping=google.subject=assertion.sub,attribute.repository=assertion.repository \
+	--attribute-condition="$condition"
+retry g iam service-accounts add-iam-policy-binding "$DEPLOY" \
+	--member="principalSet://iam.googleapis.com/$POOL/attribute.repository/$GITHUB_REPO" \
+	--role=roles/iam.workloadIdentityUser
+retry g iam service-accounts add-iam-policy-binding "$APP" \
+	--member="serviceAccount:$DEPLOY" --role=roles/iam.serviceAccountUser
+retry g projects add-iam-policy-binding "$PROJECT" --condition=None \
+	--member="serviceAccount:$DEPLOY" --role=roles/run.developer
+
+cat <<DONE
+
+Set these as GitHub Actions variables:
+  GCP_PROJECT=$PROJECT
+  GCP_REGION=$REGION
+  GCP_IDENTITY_PROVIDER=$POOL/providers/github
+  BUCKET=$BUCKET
+  SITE_ORIGIN=$SITE_ORIGIN
+  API_URL=$(g run services describe careguide-api --region="$REGION" --format='value(status.url)')
+DONE

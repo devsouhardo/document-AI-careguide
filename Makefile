@@ -26,7 +26,7 @@ dev-web:
 worker: migrate ## Run the background worker once
 	cd api && uv run python -m app.worker
 
-db: ## Start the local database
+db: ## Start the local database and file storage
 	docker compose up --detach --wait
 
 migrate: db ## Update the local database to the latest schema
@@ -35,7 +35,7 @@ migrate: db ## Update the local database to the latest schema
 db-diagram: migrate ## Redraw the schema in docs/database.md
 	cd api && uv run python -m app.db.diagram
 
-db-stop: ## Stop the local database and keep its data
+db-stop: ## Stop the local database and storage, and keep their data
 	docker compose down
 
 lint: lint-api lint-web ## Lint and check formatting
