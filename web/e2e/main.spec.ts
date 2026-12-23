@@ -5,7 +5,12 @@ import { expect, Person, test } from "./person";
 /** The main paths, as a person would take them. Each step leaves a screenshot in the report. */
 
 const progress = (page: Page) => page.getByRole("region", { name: "Progress" }).getByRole("listitem");
-const row = (page: Page, name: string) => page.getByRole("listitem").filter({ hasText: name });
+// Not among the uploads, where a file that has just arrived is still shown for a moment.
+const row = (page: Page, name: string) =>
+  page
+    .getByRole("list", { name: "Your files" })
+    .getByRole("listitem")
+    .filter({ hasText: name });
 const invoice = (page: Page, number: number) =>
   page.getByRole("region", { name: `Invoice ${number}`, exact: true });
 
