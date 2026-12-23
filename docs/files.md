@@ -14,6 +14,22 @@ Two steps do it: `open_file` counts the pages and queues `read_page` for each. W
 
 A spreadsheet has no pages. See [Spreadsheets](#spreadsheets).
 
+## Files that can't be read
+
+[`app/files/inspect.py`](../api/app/files/inspect.py) looks at a file before anything is read from it. What it finds is final, so it isn't tried again.
+
+| Problem | What the person sees |
+| --- | --- |
+| Empty | "This file is empty" |
+| Locked | "This file is locked with a password" |
+| Damaged | "This file is damaged" |
+| Something else than its name says | "This file isn't really an Excel file" |
+| Too large | The limit it passed: 1,000 pages, 75 million dots in a picture, or a [spreadsheet's limits](#spreadsheets) |
+
+A few of these are already found when the [upload](uploads.md) finishes.
+
+**Files are opened in a second process** ([`app/files/apart.py`](../api/app/files/apart.py)), because a bad file can hang or crash the library that reads it. It gets 90 seconds and 600 MB. When it takes too long it is killed, and when it crashes only it is gone. The worker carries on with a new one, and the file fails after its [usual tries](jobs.md).
+
 ## Digital PDFs
 
 [`app/files/pdf.py`](../api/app/files/pdf.py) uses PDFium, the PDF engine in Chrome.
@@ -22,7 +38,7 @@ A spreadsheet has no pages. See [Spreadsheets](#spreadsheets).
 - **Rotation and cropping.** PDFium itself maps each letter to its displayed place, so a rotated page needs no special case.
 - **What isn't visible isn't read.** Text outside the cropped page is dropped.
 - **Huge pages are safe.** The picture is at most 2,200 pixels on its longest side, whatever size the page claims.
-- **Limits.** A file can have at most 1,000 pages. A locked or damaged file fails with a plain reason and isn't retried.
+- **Limits.** A file can have at most 1,000 pages.
 
 Text that nobody can see, such as an old reading behind a scan, is dropped.
 

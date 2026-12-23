@@ -12,7 +12,7 @@ from reportlab.pdfgen.canvas import Canvas
 
 from app import worker
 from app.db import Connection
-from app.files import pdf, steps
+from app.files import inspect, pdf, steps
 from app.files.page import WORDS, PageContent, UnreadableFile
 from app.jobs import Step, add
 from app.settings import ROOT
@@ -194,7 +194,7 @@ def test_an_uploaded_file_becomes_pages(db: Connection, tmp_path: Path) -> None:
     ("data", "reason"),
     [
         (b"not a pdf", "This file is damaged, or isn't a PDF"),
-        (b"", "This file is damaged, or isn't a PDF"),
+        (b"", "This file is empty"),
         (None, "The uploaded file is missing"),
     ],
 )
@@ -216,9 +216,9 @@ def test_a_bad_file_fails_once_with_a_reason(
 def test_a_file_with_too_many_pages_is_refused(
     db: Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(steps, "MOST_PAGES", 2)
+    monkeypatch.setattr(inspect, "MOST_PAGES", 2)
     upload(db, add_document(db), make(tmp_path / "a.pdf", pages=3).read_bytes())
 
     assert worker.run() == 0
     row = db.execute("SELECT error FROM documents").fetchone()
-    assert row == {"error": "This file has more than 2 pages"}
+    assert row == {"error": "This file is too large. The most is 2 pages"}

@@ -154,6 +154,24 @@ def test_a_photo_is_turned_the_right_way_up(tmp_path: Path) -> None:
     assert not dark(found.image, 0.1, 0.1)
 
 
+@pytest.mark.parametrize("kind", ["JPEG", "PNG"])
+def test_a_large_photo_is_made_smaller_and_still_turned(tmp_path: Path, kind: str) -> None:
+    turned = Image.Exif()
+    turned[0x0112] = 6
+    large = Image.new("RGB", (4000, 6000), "white")
+    large.paste("black", (0, 0, 1000, 1000))
+    file = io.BytesIO()
+    large.save(file, kind, exif=turned)
+
+    found = pictures.read_page(saved(tmp_path, file.getvalue()), 1)
+
+    width, height = Image.open(io.BytesIO(found.image)).size
+    assert pictures.MOST_DOTS * 0.98 < width * height <= pictures.MOST_DOTS
+    assert width / height == pytest.approx(1.5, abs=0.01)
+    assert dark(found.image, 0.95, 0.05)
+    assert not dark(found.image, 0.05, 0.05)
+
+
 def test_every_page_of_a_tiff_is_read(tmp_path: Path) -> None:
     file = io.BytesIO()
     sizes = [(300, 200), (200, 300), (100, 100)]

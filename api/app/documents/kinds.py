@@ -18,6 +18,12 @@ def _is_text(head: bytes) -> bool:
 
 
 PDF = "application/pdf"
+OLD_OFFICE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+# How programs begin on Windows, Linux and a Mac, and scripts anywhere.
+PROGRAMS = (
+    *(b"MZ", b"\x7fELF", b"#!"),
+    *(b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe"),
+)
 
 # The type each ending stands for, and how to recognise its first bytes.
 KINDS: dict[str, tuple[str, Callable[[bytes], bool]]] = {
@@ -30,9 +36,10 @@ KINDS: dict[str, tuple[str, Callable[[bytes], bool]]] = {
     ".tiff": ("image/tiff", _starts(b"II*\0", b"MM\0*")),
     ".xlsx": (
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        _starts(b"PK\x03\x04"),
+        # A locked workbook begins like an old one. The worker looks further and says so.
+        _starts(b"PK\x03\x04", OLD_OFFICE),
     ),
-    ".xls": ("application/vnd.ms-excel", _starts(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1")),
+    ".xls": ("application/vnd.ms-excel", _starts(OLD_OFFICE)),
     ".csv": ("text/csv", _is_text),
 }
 
@@ -56,5 +63,11 @@ def content_type(filename: str) -> str:
     return KINDS[ending(filename)][0]
 
 
-def looks_right(filename: str, head: bytes) -> bool:
-    return KINDS[ending(filename)][1](head)
+def mismatch(filename: str, head: bytes) -> str | None:
+    """Why the first bytes don't fit the name, in words for the person."""
+    named = ending(filename)
+    if head.startswith(PROGRAMS):
+        return f"This file is a program, not a {named[1:].upper()} file"
+    if not KINDS[named][1](head):
+        return f"This file isn't really a {named[1:].upper()} file"
+    return None

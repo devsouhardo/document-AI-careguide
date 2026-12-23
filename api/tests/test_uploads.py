@@ -138,7 +138,8 @@ def test_another_person_cannot_complete_it(db: Connection, workers: list[bool]) 
     [
         (PDF, PDF[:-1], "a.pdf", "different size"),
         (PDF, b"%PDF-" + b"x" * (len(PDF) - 5), "a.pdf", "isn't the one you chose"),
-        (b"MZ pretending", b"MZ pretending", "a.pdf", "isn't really a PDF"),
+        (b"MZ pretending", b"MZ pretending", "a.pdf", "is a program, not a PDF"),
+        (b"x" * 9, b"x" * 9, "a.pdf", "isn't really a PDF"),
         (PDF, PDF, "a.xlsx", "isn't really a XLSX"),
         (b"a\0b", b"a\0b", "a.csv", "isn't really a CSV"),
     ],
