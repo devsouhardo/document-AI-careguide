@@ -5,7 +5,8 @@ from typing import Any
 import pytest
 
 from app.checks import labels
-from app.extraction.interpret import interpret
+from app.checks.sums import Sum
+from app.extraction.interpret import interpret, with_extras
 from app.extraction.reply import PageReply
 from app.files.page import Word
 from app.schema.result import HEADER, LINE, Box, EmptyValue, Invoice, PagePlace, PrintedValue
@@ -63,23 +64,32 @@ def swapped(old: str, new: str) -> tuple[Row, ...]:
     return tuple(tuple((at, new if text == old else text) for at, text in row) for row in PAGE)
 
 
-def read(
-    page: tuple[Row, ...] = PAGE, rows: Any = ROWS, labelled: str | None = None, **copied: Any
-) -> Invoice:
-    """What we make of the AI's reading. It claims a perfect label for each value, true or not."""
+def copied(rows: Any, labelled: str | None, header: Any) -> PageReply:
+    """The AI's reading. It claims a perfect label for each value, true or not."""
     claims = dict(zip(HEADER, map(str.title, HEADER), strict=True))
     whole = {
         name: cell(text, labelled or claims[name] if text else None)
-        for name, text in (RIGHT | copied).items()
+        for name, text in header.items()
     }
     lines = [{name: cell(text) for name, text in zip(LINE, row, strict=True)} for row in rows]
     for line in lines:
         for one in line.values():
             del one["label"]
     columns = dict(zip(LINE, ("Description", "Qty", "Unit price", "Amount"), strict=True))
-    reply = {"invoices": [whole | {"columns": columns, "lines": lines}]}
-    (invoice,) = interpret(PageReply.model_validate(reply), printed(page), 1)
+    return PageReply.model_validate({"invoices": [whole | {"columns": columns, "lines": lines}]})
+
+
+def read(
+    page: tuple[Row, ...] = PAGE, rows: Any = ROWS, labelled: str | None = None, **header: Any
+) -> Invoice:
+    (invoice,) = interpret(copied(rows, labelled, RIGHT | header), printed(page), 1)
     return invoice
+
+
+def extras_of(page: tuple[Row, ...], rows: Any) -> tuple[Sum, ...]:
+    """The charges and discounts found on the page."""
+    ((_, extras),) = with_extras(copied(rows, None, RIGHT), printed(page), 1)
+    return extras
 
 
 def problem(value: Any, name: str = "label") -> str | None:

@@ -183,7 +183,7 @@ def test_a_scan_is_sent_as_a_picture_and_never_with_the_ocr_text(
 
     total: Any = results.load(db, document).invoices[0].total
     assert (total.printed, total.status) == ("8,150.00", "needs_review")
-    assert [check.detail for check in total.checks] == [
+    assert [check.detail for check in total.checks if check.name == readings.NAME] == [
         "The AI read 8,150.00, but OCR read 3,150.00"
     ]
     call = db.execute("SELECT prompt_version FROM ai_calls").fetchone()

@@ -70,6 +70,13 @@ export function Result({ documentId }: { documentId: string }) {
         onChoose={pages.choose}
       />
       {pages.problem && <p role="alert">{pages.problem}</p>}
+      {invoice.checks
+        .filter((check) => check.result === "fail")
+        .map((check) => (
+          <p key={check.detail} className="bad">
+            {check.detail}
+          </p>
+        ))}
       <dl>
         {entries(FIELDS).map(([field, name]) => (
           <div key={field}>
@@ -104,33 +111,20 @@ function Pages({
   const [first, ...others] = invoice.pages;
   if (first === undefined) return null;
   const follows = before?.pages.at(-1) === first - 1;
-  const doubts = invoice.checks.filter((check) => check.result === "fail");
   return (
-    <>
-      <p className="pages">
-        <span>{others.length > 0 ? `Pages ${invoice.pages.join(", ")}` : `Page ${first}`}</span>
-        {follows && (
-          <button type="button" disabled={busy} onClick={() => onChoose(first, "join")}>
-            Join with page {first - 1}
-          </button>
-        )}
-        {others.map((page) => (
-          <button
-            key={page}
-            type="button"
-            disabled={busy}
-            onClick={() => onChoose(page, "split")}
-          >
-            Split before page {page}
-          </button>
-        ))}
-      </p>
-      {doubts.map((check) => (
-        <p key={check.detail} className="bad">
-          {check.detail}
-        </p>
+    <p className="pages">
+      <span>{others.length > 0 ? `Pages ${invoice.pages.join(", ")}` : `Page ${first}`}</span>
+      {follows && (
+        <button type="button" disabled={busy} onClick={() => onChoose(first, "join")}>
+          Join with page {first - 1}
+        </button>
+      )}
+      {others.map((page) => (
+        <button key={page} type="button" disabled={busy} onClick={() => onChoose(page, "split")}>
+          Split before page {page}
+        </button>
       ))}
-    </>
+    </p>
   );
 }
 

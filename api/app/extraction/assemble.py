@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from app.extraction.grouping import Choice, Part, group
-from app.extraction.interpret import interpret
+from app.extraction.interpret import with_extras
 from app.extraction.reply import PageReply
 from app.files.page import Word
 from app.schema.result import DocumentResult
@@ -24,10 +24,10 @@ def assemble(
     pages: Sequence[ReadPage], choices: Mapping[int, Choice] | None = None
 ) -> DocumentResult:
     parts = [
-        Part(page.number, invoice, copied.columns, page.text)
+        Part(page.number, invoice, copied.columns, page.text, extras)
         for page in pages
-        for copied, invoice in zip(
-            page.reply.invoices, interpret(page.reply, page.words, page.number), strict=True
+        for copied, (invoice, extras) in zip(
+            page.reply.invoices, with_extras(page.reply, page.words, page.number), strict=True
         )
     ]
     return DocumentResult(schema_version=1, invoices=tuple(group(parts, choices)))

@@ -12,6 +12,7 @@ from functools import cached_property
 from typing import Any
 
 from app.checks import labels
+from app.checks.sums import Sum
 from app.extraction import values
 from app.extraction.places import EDGES, Places, around, overlap
 from app.files.page import Word
@@ -95,6 +96,21 @@ class Evidence:
                 "label_absent", f"The page has the label {_quote(named[0].text)}, but no value"
             )
         return _pass("label_absent", "The page has no label for it")
+
+    def extras(self, convert: Convert, tax: str | None, lines: Sequence[Box]) -> tuple[Sum, ...]:
+        """Charges, discounts and further taxes. `Delivery` as a line of its own isn't one."""
+        found = []
+        for label in self._labels:
+            kind = labels.extra_kind(label.text)
+            if not kind or any(overlap(label.box, line) for line in lines):
+                continue
+            if beside := self._value_of(label, convert, needs_digit=True):
+                found.append(Sum(kind, beside[0]))
+        known = _try(convert, tax) if tax else None
+        for _, value, _ in self._values("tax", convert):
+            if known is not None and value != known:
+                found.append(Sum("charge", value))
+        return tuple(found)
 
     def _judge(self, field: str, box: Box, claimed: str | None) -> tuple[str | None, Check]:
         left, above = self._left(box), self._above(box)
