@@ -338,7 +338,7 @@ def test_when_the_service_is_down_only_its_page_fails(
     worker.run(READING)
 
     assert len(tries) == 4
-    assert documents(db) == [{"status": "done", "error": "1 of 5 pages could not be read"}]
+    assert documents(db) == [{"status": "done", "error": "Partly done. Page 4 could not be read"}]
 
 
 @pytest.mark.parametrize(("status", "retry"), [(503, True), (429, True), (400, False)])

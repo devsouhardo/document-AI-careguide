@@ -43,6 +43,7 @@ PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
     ("POST", "/documents/{document_id}/complete"): add_finished_document,
     ("GET", "/documents/{document_id}/result"): add_finished_document,
     ("GET", "/documents/{document_id}/sheets"): add_document,
+    ("GET", "/documents/{document_id}/pages"): add_document,
     ("PUT", "/documents/{document_id}/pages/{page}/start"): add_finished_document,
 }
 

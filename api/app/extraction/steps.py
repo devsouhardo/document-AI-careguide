@@ -7,6 +7,7 @@ from psycopg.types.json import Json
 from pydantic import BaseModel
 
 from app import results
+from app.checks import coverage
 from app.db import Connection, connect
 from app.extraction import gemini, headings, tables
 from app.extraction.assemble import ReadPage, assemble
@@ -156,6 +157,19 @@ def build_result(job: Job) -> Save:
             "SELECT page_number, choice FROM page_choices WHERE document_id = %s",
             [job.document_id],
         ).fetchall()
+        count = db.execute(
+            "SELECT page_count FROM documents WHERE id = %s", [job.document_id]
+        ).fetchone()
+        sources = db.execute(
+            "SELECT page_number, text_source, text ~ '\\S' AS has_text FROM pages "
+            "WHERE document_id = %s",
+            [job.document_id],
+        ).fetchall()
+        failures = db.execute(
+            "SELECT page_number, min(error) AS error FROM jobs WHERE document_id = %s "
+            "AND status = 'failed' AND page_number IS NOT NULL GROUP BY page_number",
+            [job.document_id],
+        ).fetchall()
     pages = [
         ReadPage(
             number=row["page_number"],
@@ -165,10 +179,32 @@ def build_result(job: Job) -> Save:
         )
         for row in replies
     ]
+    failed = {row["page_number"]: row["error"] for row in failures}
     result = assemble(pages, {row["page_number"]: row["choice"] for row in choices})
+    result = coverage.beside_failed(result, failed)
+    words = {page.number: page.words for page in pages}
+    seen = {
+        row["page_number"]: coverage.SeenPage(
+            words=words.get(row["page_number"], ()),
+            is_scan=row["text_source"] == "ocr",
+            has_text=row["has_text"],
+        )
+        for row in sources
+    }
+    outcomes = coverage.pages((count or {}).get("page_count") or 0, seen, failed, result)
 
     def save(db: Connection) -> None:
         results.save(db, job.owner_id, job.document_id, result)
+        db.execute("DELETE FROM page_outcomes WHERE document_id = %s", [job.document_id])
+        with db.cursor() as cursor:
+            cursor.executemany(
+                "INSERT INTO page_outcomes (owner_id, document_id, page_number, outcome, detail) "
+                "VALUES (%s, %s, %s, %s, %s)",
+                [
+                    (job.owner_id, job.document_id, one.page, one.state, one.detail)
+                    for one in outcomes
+                ],
+            )
 
     return save
 

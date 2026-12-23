@@ -2,6 +2,7 @@
 
 import { useLoaded } from "@/lib/use-loaded";
 
+import { PageNotes } from "./page-notes";
 import { type PageChoice, usePageChoice } from "./use-page-choice";
 
 interface Check {
@@ -59,41 +60,49 @@ export function Result({ documentId }: { documentId: string }) {
   if (problem) return <p role="alert">{problem}</p>;
   if (!data) return <p className="quiet">Loading…</p>;
   const { invoices } = data;
-  if (invoices.length === 0) return <p>No invoices found in this file.</p>;
-  return invoices.map((invoice, index) => (
-    <section key={index} className="invoice" aria-label={`Invoice ${index + 1}`}>
-      {invoices.length > 1 && <h2>Invoice {index + 1}</h2>}
-      <Pages
-        invoice={invoice}
-        before={invoices[index - 1]}
-        busy={pages.busy}
-        onChoose={pages.choose}
+  return (
+    <>
+      {invoices.length === 0 && <p>No invoices found in this file.</p>}
+      {invoices.map((invoice, index) => (
+        <section key={index} className="invoice" aria-label={`Invoice ${index + 1}`}>
+          {invoices.length > 1 && <h2>Invoice {index + 1}</h2>}
+          <Pages
+            invoice={invoice}
+            before={invoices[index - 1]}
+            busy={pages.busy}
+            onChoose={pages.choose}
+          />
+          {pages.problem && <p role="alert">{pages.problem}</p>}
+          {invoice.checks
+            .filter((check) => check.result === "fail")
+            .map((check) => (
+              <p key={check.detail} className="bad">
+                {check.detail}
+              </p>
+            ))}
+          <dl>
+            {entries(FIELDS).map(([field, name]) => (
+              <div key={field}>
+                <dt>{name}</dt>
+                <dd>
+                  <Shown value={invoice[field]} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {Array.isArray(invoice.line_items) ? (
+            <Lines lines={invoice.line_items} />
+          ) : (
+            <p className="quiet">No lines: {empty(invoice.line_items)}</p>
+          )}
+        </section>
+      ))}
+      <PageNotes
+        documentId={documentId}
+        shown={new Set(invoices.flatMap((invoice) => invoice.pages))}
       />
-      {pages.problem && <p role="alert">{pages.problem}</p>}
-      {invoice.checks
-        .filter((check) => check.result === "fail")
-        .map((check) => (
-          <p key={check.detail} className="bad">
-            {check.detail}
-          </p>
-        ))}
-      <dl>
-        {entries(FIELDS).map(([field, name]) => (
-          <div key={field}>
-            <dt>{name}</dt>
-            <dd>
-              <Shown value={invoice[field]} />
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {Array.isArray(invoice.line_items) ? (
-        <Lines lines={invoice.line_items} />
-      ) : (
-        <p className="quiet">No lines: {empty(invoice.line_items)}</p>
-      )}
-    </section>
-  ));
+    </>
+  );
 }
 
 /** Which pages the invoice is on, and a way to change where it begins. */

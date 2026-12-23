@@ -191,7 +191,7 @@ def test_a_page_that_always_fails_stops_and_the_others_continue(
     page = job_row(db, 2)
     assert (page["status"], page["attempts"]) == ("failed", jobs.TRIES)
     row = document_row(db, document)
-    assert (row["status"], row["error"]) == ("done", "1 of 3 pages could not be read")
+    assert (row["status"], row["error"]) == ("done", "Partly done. Page 2 could not be read")
     assert "ValueError" in caplog.text
     assert "the text on page two" not in caplog.text
 

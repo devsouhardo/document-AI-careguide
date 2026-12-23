@@ -91,7 +91,7 @@ class Evidence:
             return _fail("label_absent", f"The page has {_short(shown)} beside {_quote(label)}")
         if field not in ALWAYS_LABELLED:
             return _not_checked("label_absent", "It could be printed without a label")
-        if named := [one for one in self._labels if labels.fit(field, one.text) == "yes"]:
+        if named := [one for one in self.known if labels.fit(field, one.text) == "yes"]:
             return _not_checked(
                 "label_absent", f"The page has the label {_quote(named[0].text)}, but no value"
             )
@@ -100,7 +100,7 @@ class Evidence:
     def extras(self, convert: Convert, tax: str | None, lines: Sequence[Box]) -> tuple[Sum, ...]:
         """Charges, discounts and further taxes. `Delivery` as a line of its own isn't one."""
         found = []
-        for label in self._labels:
+        for label in self.known:
             kind = labels.extra_kind(label.text)
             if not kind or any(overlap(label.box, line) for line in lines):
                 continue
@@ -119,7 +119,7 @@ class Evidence:
             above = None
         known = [one for one in (left, above) if one and labels.is_known(one.text)]
         for one in known:
-            in_table = one is above and self._is_heading(one) and field not in ONLY_LINES
+            in_table = one is above and self.is_heading(one) and field not in ONLY_LINES
             if in_table or labels.fit(field, one.text) != "yes":
                 where = "under the column heading" if in_table else "beside"
                 return one.text, _fail(
@@ -159,12 +159,12 @@ class Evidence:
 
     def _beside_amount(self, box: Box) -> bool:
         here = self.places.within(box)
-        if any(_is_number(word.text) for word in here):
+        if any(is_number(word.text) for word in here):
             return True
         height = box.bottom - box.top
-        row = [word for word in self._row(box) if word not in here]
+        row = [word for word in self.row(box) if word not in here]
         near = [word for word in row if _gap(word.box, box) <= WORD_GAP * height]
-        if any(_is_number(word.text) for word in near):
+        if any(is_number(word.text) for word in near):
             return True
         # `Total (USD)` says what the amount beside it is in.
         text = self._phrase(box).text
@@ -178,7 +178,7 @@ class Evidence:
             return Found(None, None, ())
         judged = []
         for box in sorted(options, key=lambda box: box != usual):
-            heading = self._heading(box)
+            heading = self.heading(box)
             if heading is None:
                 check = _not_checked("label", "There is no column heading above this value")
             elif (fits := labels.fit(field, heading.text)) == "yes":
@@ -200,10 +200,10 @@ class Evidence:
         if not row or not table:
             return _not_checked("label_absent", "The lines have no column headings")
         fitting = [one for one in table if labels.fit(field, one.text) == "yes"]
-        for word in self._row(row):
-            heading = self._heading(word.box)
+        for word in self.row(row):
+            heading = self.heading(word.box)
             if heading in fitting and any(letter.isalnum() for letter in word.text):
-                if field == "description" or _is_number(word.text):
+                if field == "description" or is_number(word.text):
                     assert heading  # noqa: S101 - it is in the list
                     return _fail(
                         "label_absent",
@@ -219,7 +219,7 @@ class Evidence:
             "The line has nothing in this column" if fitting else "There is no such column",
         )
 
-    def _heading(self, box: Box) -> Label | None:
+    def heading(self, box: Box) -> Label | None:
         table = self._table(box)
         if not table:
             return None
@@ -241,9 +241,9 @@ class Evidence:
 
     def _in_a_row(self, label: Label) -> bool:
         """Whether other labels stand beside this one, as they do above a row of values."""
-        return any(one.box != label.box and self._level(label.box, one.box) for one in self._labels)
+        return any(one.box != label.box and self._level(label.box, one.box) for one in self.known)
 
-    def _is_heading(self, label: Label) -> bool:
+    def is_heading(self, label: Label) -> bool:
         return any(overlap(one.box, label.box) for row in self._tables for one in row)
 
     # --- What the page shows -------------------------------------------------------------------
@@ -262,7 +262,7 @@ class Evidence:
             if id(word) not in left:
                 continue
             phrase = [left.pop(id(word))]
-            for other in sorted(self._row(word.box), key=lambda word: word.box.left):
+            for other in sorted(self.row(word.box), key=lambda word: word.box.left):
                 last = phrase[-1].box
                 height = last.bottom - last.top
                 if (
@@ -275,7 +275,7 @@ class Evidence:
         return phrases
 
     @cached_property
-    def _labels(self) -> list[Label]:
+    def known(self) -> list[Label]:
         """Every label we know that stands in this invoice's part of the page."""
         found = []
         for phrase in self._phrases:
@@ -333,7 +333,7 @@ class Evidence:
                 return Label(text, around([one.box, other.box]))
         return one
 
-    def _row(self, box: Box) -> list[Word]:
+    def row(self, box: Box) -> list[Word]:
         return [word for word in self.places.words if self.places.same_row(box, word.box)]
 
     def _phrase(self, box: Box) -> Label:
@@ -346,7 +346,7 @@ class Evidence:
 
     def _left(self, box: Box) -> Label | None:
         """The label on the same row, directly before the value."""
-        words = [word for word in self._row(box) if word.box.right <= box.left + 0.002]
+        words = [word for word in self.row(box) if word.box.right <= box.left + 0.002]
         words.sort(key=lambda word: word.box.right)
         while words and _is_sign(words[-1].text):
             words.pop()
@@ -383,8 +383,8 @@ class Evidence:
     def _values(self, field: str, convert: Convert) -> list[tuple[str, Any, str]]:
         """Every value the page gives this field, with its label and its own text."""
         found = []
-        for label in self._labels:
-            if labels.fit(field, label.text) != "yes" or self._is_heading(label):
+        for label in self.known:
+            if labels.fit(field, label.text) != "yes" or self.is_heading(label):
                 continue
             # `Invoice` and `No` alone are too common to say that a number follows.
             if field == "invoice_number" and len(labels.tidy(label.text).split()) < 2:
@@ -399,7 +399,7 @@ class Evidence:
         self, label: Label, convert: Convert, needs_digit: bool
     ) -> tuple[Any, str] | None:
         """What stands to the right of a label, or below it when nothing does."""
-        right = [word for word in self._row(label.box) if word.box.left >= label.box.right - 0.002]
+        right = [word for word in self.row(label.box) if word.box.left >= label.box.right - 0.002]
         right.sort(key=lambda word: word.box.left)
         height = label.box.bottom - label.box.top
         below = [
@@ -428,10 +428,10 @@ class Evidence:
         """Whether the whole of what stands here was read, and not a part of a longer number."""
         words = self.places.within(box)
         text = _text(words)
-        if _is_number(printed):
+        if is_number(printed):
             if text.strip().startswith("(") and text.strip().endswith(")") and "(" not in printed:
                 return _fail("position", f"The page shows {_short(text)}, which is less than zero")
-            for word in self._row(box):
+            for word in self.row(box):
                 if word in words or not self._adjoins(word, box, printed):
                     continue
                 return _fail("position", f"It is part of a longer number, with {word.text}")
@@ -512,7 +512,7 @@ def _is_sign(text: str) -> bool:
     return not core or core in values.CODES or core.upper() in values.SIGNS
 
 
-def _is_number(text: str) -> bool:
+def is_number(text: str) -> bool:
     return bool(re.fullmatch(rf"{values.SIGN}?[-(]*[$€£¥₹]?\s*\d[\d.,' ]*[)\-]*\D?", text.strip()))
 
 

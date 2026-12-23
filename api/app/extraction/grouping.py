@@ -45,6 +45,8 @@ class Part:
     text: str
     # Charges and discounts printed on it.
     extras: tuple[Sum, ...] = ()
+    # What is known about the page's part of the invoice as a whole.
+    checks: tuple[Check, ...] = ()
 
 
 def group(parts: Sequence[Part], choices: Mapping[int, Choice] | None = None) -> list[Invoice]:
@@ -209,13 +211,18 @@ def _whole(parts: Sequence[Part], notes: tuple[Check, ...]) -> Invoice:
         | {
             "line_items": _all_lines(parts),
             "pages": tuple(dict.fromkeys(part.page for part in parts)),
-            "checks": notes,
+            "checks": (*notes, *_combined([check for part in parts for check in part.checks])),
         }
     )
     kind = required.kind_of(whole, " ".join(part.text for part in parts))
     return sums.check(
         required.check(whole, kind), [extra for part in parts for extra in part.extras]
     )
+
+
+def _combined(checks: Sequence[Check]) -> list[Check]:
+    """Every page's doubts, or one check when all of them passed."""
+    return [check for check in checks if check.result != "pass"] or list(checks[:1])
 
 
 def _merged(parts: Sequence[Part], name: str) -> Any:

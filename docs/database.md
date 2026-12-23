@@ -18,6 +18,7 @@ Tests use their own databases, named `careguide_test_...`, which are rebuilt on 
 | `documents` | One uploaded file and how far it has got |
 | `pages` | The full text of each page |
 | `invoices`, `line_items` | The values, typed, for searching and comparing |
+| `page_outcomes` | How each page ended, also one that couldn't be read |
 | `evidence` | One row for each value: its printed text and place, or why it is empty |
 | `check_results` | The checks on each value |
 | `corrections` | What a person changed |
@@ -51,6 +52,7 @@ erDiagram
     documents ||--o{ jobs : document_id
     documents ||--o{ ocr_results : document_id
     documents ||--o{ page_choices : document_id
+    documents ||--o{ page_outcomes : document_id
     documents ||--o{ pages : document_id
     documents ||--o{ processing_history : document_id
     documents ||--o{ sheets : document_id
@@ -212,6 +214,14 @@ erDiagram
         integer page_number
         text choice
         timestamp_with_time_zone created_at
+    }
+    page_outcomes {
+        uuid id
+        text owner_id
+        uuid document_id
+        integer page_number
+        text outcome
+        text detail
     }
     pages {
         uuid id

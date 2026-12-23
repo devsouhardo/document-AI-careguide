@@ -361,7 +361,7 @@ def test_an_unusable_reply_is_kept_and_the_page_fails(
     worker.run()
 
     row = db.execute("SELECT status, error FROM documents").fetchone()
-    assert row == {"status": "failed", "error": "1 of 1 pages could not be read"}
+    assert row == {"status": "failed", "error": "No page could be read"}
     call = db.execute("SELECT outcome, reply FROM ai_calls").fetchone()
     assert call == {"outcome": "cut_off", "reply": answer("cut-off").text}
 
@@ -375,7 +375,7 @@ def test_a_scan_that_ocr_cannot_read_is_not_sent(
 
     assert len(asked) == 4
     row = db.execute("SELECT status, error FROM documents").fetchone()
-    assert row == {"status": "done", "error": "1 of 5 pages could not be read"}
+    assert row == {"status": "done", "error": "Partly done. Page 4 could not be read"}
 
 
 def test_every_result_loads_back_exactly_as_saved(db: Connection) -> None:

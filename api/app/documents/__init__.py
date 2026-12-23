@@ -103,6 +103,25 @@ def get_sheets(document_id: UUID, owner: Owner) -> list[SheetReport]:
     return [SheetReport.model_validate(row) for row in rows]
 
 
+class PageOutcome(BaseModel):
+    page: int
+    outcome: Literal["used", "irrelevant", "flagged", "failed"]
+    detail: str | None
+
+
+@router.get("/{document_id}/pages")
+def get_pages(document_id: UUID, owner: Owner) -> list[PageOutcome]:
+    """What became of each page, once the file has been read. Empty for a spreadsheet."""
+    with connect() as db:
+        load(db, "documents", document_id, owner)
+        rows = db.execute(
+            "SELECT page_number AS page, outcome, detail FROM page_outcomes "
+            "WHERE document_id = %s ORDER BY page_number",
+            [document_id],
+        ).fetchall()
+    return [PageOutcome.model_validate(row) for row in rows]
+
+
 class PageChoice(BaseModel):
     choice: Literal["join", "split"]
 
