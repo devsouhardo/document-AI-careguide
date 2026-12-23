@@ -26,22 +26,26 @@ class ReadPage:
 def assemble(
     pages: Sequence[ReadPage], choices: Mapping[int, Choice] | None = None
 ) -> DocumentResult:
-    parts = []
-    for page in pages:
-        settled = reread.settle(page.reply, page.others, page.words, page.number)
-        found = read_page(settled.reply, page.words, page.number)
-        parts += [
-            Part(
-                page=page.number,
-                invoice=one.invoice,
-                columns=copied.columns,
-                text=page.text,
-                extras=one.extras,
-                checks=(one.rows,),
-                agreed=agreed,
-            )
-            for copied, one, agreed in zip(
-                settled.reply.invoices, found, settled.agreed, strict=True
-            )
-        ]
+    return join([part for page in pages for part in parts_of(page)], choices)
+
+
+def parts_of(page: ReadPage) -> list[Part]:
+    """The invoices, or parts of one, that stand on this page. Each value is checked on it."""
+    settled = reread.settle(page.reply, page.others, page.words, page.number)
+    found = read_page(settled.reply, page.words, page.number)
+    return [
+        Part(
+            page=page.number,
+            invoice=one.invoice,
+            columns=copied.columns,
+            text=page.text,
+            extras=one.extras,
+            checks=(one.rows,),
+            agreed=agreed,
+        )
+        for copied, one, agreed in zip(settled.reply.invoices, found, settled.agreed, strict=True)
+    ]
+
+
+def join(parts: Sequence[Part], choices: Mapping[int, Choice] | None = None) -> DocumentResult:
     return DocumentResult(schema_version=1, invoices=tuple(group(parts, choices)))

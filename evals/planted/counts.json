@@ -1,0 +1,283 @@
+{
+ "kinds": {
+  "another date": {
+   "invoice_date": [
+    18,
+    18
+   ]
+  },
+  "another number": {
+   "invoice_number": [
+    72,
+    72
+   ],
+   "line_items.amount": [
+    77,
+    77
+   ],
+   "line_items.unit_price": [
+    63,
+    63
+   ],
+   "subtotal": [
+    60,
+    60
+   ],
+   "tax": [
+    50,
+    50
+   ],
+   "total": [
+    73,
+    73
+   ]
+  },
+  "dropped line": {
+   "line_items": [
+    77,
+    77
+   ]
+  },
+  "merged invoices": {
+   "on one page": [
+    2,
+    2
+   ],
+   "over two pages": [
+    16,
+    16
+   ]
+  },
+  "removed value": {
+   "currency": [
+    27,
+    27
+   ],
+   "customer": [
+    29,
+    29
+   ],
+   "invoice_date": [
+    35,
+    35
+   ],
+   "invoice_number": [
+    27,
+    27
+   ],
+   "line_items.amount": [
+    70,
+    70
+   ],
+   "line_items.description": [
+    79,
+    79
+   ],
+   "line_items.quantity": [
+    71,
+    71
+   ],
+   "line_items.unit_price": [
+    63,
+    63
+   ],
+   "subtotal": [
+    28,
+    28
+   ],
+   "supplier": [
+    31,
+    31
+   ],
+   "tax": [
+    24,
+    24
+   ],
+   "total": [
+    36,
+    36
+   ]
+  },
+  "repeated line": {
+   "line_items": [
+    77,
+    77
+   ]
+  },
+  "swapped fields": {
+   "quantity and amount": [
+    75,
+    75
+   ],
+   "quantity and unit_price": [
+    75,
+    75
+   ],
+   "subtotal and tax": [
+    30,
+    30
+   ],
+   "subtotal and total": [
+    31,
+    31
+   ],
+   "supplier and customer": [
+    35,
+    35
+   ],
+   "tax and total": [
+    36,
+    36
+   ],
+   "unit_price and amount": [
+    66,
+    66
+   ]
+  },
+  "wrong digit": {
+   "invoice_date": [
+    35,
+    35
+   ],
+   "invoice_number": [
+    36,
+    36
+   ],
+   "line_items.amount": [
+    70,
+    70
+   ],
+   "line_items.quantity": [
+    71,
+    71
+   ],
+   "line_items.unit_price": [
+    63,
+    63
+   ],
+   "subtotal": [
+    28,
+    28
+   ],
+   "tax": [
+    24,
+    24
+   ],
+   "total": [
+    36,
+    36
+   ]
+  },
+  "wrong digit in OCR": {
+   "line_items.amount": [
+    6,
+    6
+   ],
+   "line_items.quantity": [
+    10,
+    10
+   ],
+   "line_items.unit_price": [
+    4,
+    4
+   ],
+   "subtotal": [
+    2,
+    2
+   ],
+   "tax": [
+    2,
+    2
+   ],
+   "total": [
+    3,
+    3
+   ]
+  },
+  "wrong digit in both readings": {
+   "invoice_date": [
+    4,
+    4
+   ],
+   "invoice_number": [
+    7,
+    7
+   ],
+   "line_items.amount": [
+    7,
+    7
+   ],
+   "line_items.quantity": [
+    12,
+    12
+   ],
+   "line_items.unit_price": [
+    6,
+    6
+   ],
+   "subtotal": [
+    5,
+    5
+   ],
+   "tax": [
+    5,
+    5
+   ],
+   "total": [
+    6,
+    6
+   ]
+  }
+ },
+ "false_alarms": {
+  "currency": [
+   9,
+   36
+  ],
+  "customer": [
+   6,
+   34
+  ],
+  "invoice_date": [
+   7,
+   35
+  ],
+  "invoice_number": [
+   12,
+   36
+  ],
+  "line_items.amount": [
+   8,
+   206
+  ],
+  "line_items.description": [
+   35,
+   213
+  ],
+  "line_items.quantity": [
+   43,
+   213
+  ],
+  "line_items.unit_price": [
+   37,
+   215
+  ],
+  "subtotal": [
+   4,
+   38
+  ],
+  "supplier": [
+   33,
+   35
+  ],
+  "tax": [
+   5,
+   38
+  ],
+  "total": [
+   7,
+   36
+  ]
+ },
+ "missed": []
+}

@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from difflib import SequenceMatcher
+from functools import cache
 from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, model_validator
@@ -203,7 +204,7 @@ def _score_invoice(
         return
     flagged = isinstance(found, EmptyValue) and found.status == "needs_review"
     found_lines = found if isinstance(found, tuple) else ()
-    for right_line, line in _pair(right_lines, found_lines, _line_likeness):
+    for right_line, line in _pair(right_lines, found_lines, _line_likeness, last=True):
         for name in LINE:
             field = f"line_items.{name}"
             if field not in label.not_labelled:
@@ -224,9 +225,13 @@ def _pair_invoices(
 
 
 def _pair[L, F](
-    labels: Sequence[L], found: Sequence[F], likeness: Callable[[L, F], float]
+    labels: Sequence[L],
+    found: Sequence[F],
+    likeness: Callable[[L, F], float],
+    last: bool = False,
 ) -> list[tuple[L | None, F | None]]:
-    """Match by content, most alike first. Order only settles ties."""
+    """Match by content, most alike first. Order only settles ties. With `last`, the only ones
+    left on each side are the same one, however badly it was read."""
     options = sorted(
         (
             (likeness(right, item), -abs(i - j), -i, -j)
@@ -241,6 +246,11 @@ def _pair[L, F](
         if alike > 0 and -i not in matched and -j not in used:
             matched[-i] = -j
             used.add(-j)
+    left = [i for i in range(len(labels)) if i not in matched]
+    over = [j for j in range(len(found)) if j not in used]
+    if last and len(left) == len(over) == 1:
+        matched[left[0]] = over[0]
+        used.add(over[0])
     pairs: list[tuple[L | None, F | None]] = [
         (right, found[matched[i]] if i in matched else None) for i, right in enumerate(labels)
     ]
@@ -266,11 +276,16 @@ def _invoice_likeness(label: InvoiceLabel, found: Invoice) -> float:
     return alike + min(len(pairs), 3)
 
 
+@cache
+def _closeness(one: str, two: str) -> float:
+    return SequenceMatcher(None, loose(one), loose(two)).ratio()
+
+
 def _line_likeness(label: LineLabel, found: LineItem) -> float:
     alike = 0.0
     words = read(found.description)
     if label.description and isinstance(words, str):
-        close = SequenceMatcher(None, loose(label.description), loose(words)).ratio()
+        close = _closeness(label.description, words)
         alike += 4 * close if close >= 0.6 else 0
     for name, weight in (("amount", 2), ("unit_price", 1), ("quantity", 0.5)):
         alike += weight if _agree(name, getattr(label, name), getattr(found, name)) else 0

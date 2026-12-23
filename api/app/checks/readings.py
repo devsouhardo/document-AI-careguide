@@ -3,7 +3,7 @@
 The AI never sees the OCR text, so a digit that one of them misreads shows up as a difference.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 from app.files.page import Word
 from app.schema.result import Check
@@ -11,6 +11,9 @@ from app.schema.result import Check
 NAME = "two_readings"
 # Below this, OCR is wrong often enough that agreeing with it proves little.
 LEAST_SURE = 0.8
+# Sums prove the digits of an amount. Nothing on the page proves the digits of these, and both
+# readings can make the same mistake. So on a scan they always go to a person.
+UNPROVEN = ("invoice_number", "invoice_date")
 
 
 def agree(printed: str, words: Sequence[Word]) -> Check:
@@ -20,6 +23,11 @@ def agree(printed: str, words: Sequence[Word]) -> Check:
         return _fail(f"The AI and OCR both read {_short(printed)}, but OCR is only {sure:.0%} sure")
     # It says that the text was read right, not that it is the right text for this field.
     return Check(name=NAME, result="pass", confirms=False, detail=None)
+
+
+def unproven(checks: Iterable[Check]) -> tuple[Check, ...]:
+    """A label shows that this is the right place. It doesn't show that the digits are right."""
+    return tuple(check.model_copy(update={"confirms": False}) for check in checks)
 
 
 def differ(printed: str, seen: str | None) -> Check:

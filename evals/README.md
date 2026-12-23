@@ -19,6 +19,10 @@ make eval-compare BEFORE=evals/runs/one.json AFTER=evals/runs/two.json
 - When the AI's limit runs out, or it stays busy, the run stops without a score. Run the same command later, and it goes on from there.
 - A run on the unseen set never shows or saves which values were wrong, only the counts.
 
+## Without any AI
+
+[`planted/`](planted/README.md) plants mistakes in correct readings and counts what the checks notice. It runs in CI.
+
 ## What is scored
 
 [`score.py`](score.py) compares every labelled value of a file with what the system found: the eight fields of each invoice, and the four of each line.
