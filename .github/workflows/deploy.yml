@@ -23,7 +23,7 @@ jobs:
       IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT }}/careguide/api:${{ github.sha }}
       CLOUDSDK_CORE_PROJECT: ${{ vars.GCP_PROJECT }}
       CLOUDSDK_RUN_REGION: ${{ vars.GCP_REGION }}
-      SETTINGS: BUCKET=${{ vars.BUCKET }},SITE_ORIGIN=${{ vars.SITE_ORIGIN }},CLERK_ISSUER=${{ vars.CLERK_ISSUER }},WORKER_JOB=projects/${{ vars.GCP_PROJECT }}/locations/${{ vars.GCP_REGION }}/jobs/careguide-worker
+      SETTINGS: BUCKET=${{ vars.BUCKET }},SITE_ORIGIN=${{ vars.SITE_ORIGIN }},CLERK_ISSUER=${{ vars.CLERK_ISSUER }},WORKER_JOB=projects/${{ vars.GCP_PROJECT }}/locations/${{ vars.GCP_REGION }}/jobs/careguide-worker,OCR_PROCESSOR=${{ vars.OCR_PROCESSOR }}
       SECRETS: DATABASE_URL=DATABASE_URL:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,6 +45,9 @@ jobs:
       - name: Migrate the database
         run: >
           gcloud run jobs execute careguide-worker --args=-m,app.db.migrate --task-timeout 5m --wait
+      - name: Read one scan
+        run: >
+          gcloud run jobs execute careguide-worker --args=-m,app.files.live_check --task-timeout 5m --wait
       - name: Deploy the API
         run: >
           gcloud run deploy careguide-api --image "$IMAGE"

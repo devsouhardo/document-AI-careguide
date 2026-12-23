@@ -77,6 +77,7 @@ Settings that aren't secret:
 | `BUCKET` | Bucket that holds uploaded files | `.env.example`, GitHub Actions variables |
 | `SITE_ORIGIN` | The website allowed to call the API | `.env.example`, GitHub Actions variables |
 | `WORKER_JOB` | What to start when there is work: a Cloud Run job, or `local` | `.env.example`, `deploy.yml` |
+| `OCR_PROCESSOR` | The Document AI processor that reads scans. Without it, only pages with their own text are read | GitHub Actions variables |
 | `CLERK_ISSUER` | The Clerk app whose tokens the API accepts | `.env.example`, GitHub Actions variables |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | The same Clerk app, for the website | `.env.example`, GitHub Actions variable `CLERK_PUBLISHABLE_KEY` |
 | `STORAGE_EMULATOR_URL` | Local stand-in for the bucket | `.env.example` only |

@@ -25,10 +25,12 @@ Tests use their own databases, named `careguide_test_...`, which are rebuilt on 
 | `processing_history` | What happened to a file, in order |
 | `comparisons` | Two documents compared |
 | `ai_calls` | Every AI request, and the replies that can be reused |
+| `ocr_results` | Which pictures were already read, and by which document |
+| `usage_counts` | How much of each free allowance is used. Shared by everyone, so it has no owner |
 
 ## Rules
 
-- **Every row has an owner.** Foreign keys include `owner_id`, so the database refuses a row whose parent belongs to someone else.
+- **Every row has an owner**, except in `usage_counts`. Foreign keys include `owner_id`, so the database refuses a row whose parent belongs to someone else.
 - **Money is `exact_decimal`**: `numeric` without `NaN` or infinity. It keeps every digit, including trailing zeros. The only floating-point columns are positions and page sizes.
 - **An empty value is `NULL`** in `invoices` or `line_items`, and its `evidence` row says why. It is never `0`.
 - **Files, page images and word positions stay in storage.** The free database holds 1 GB; page text and results are all it keeps.
@@ -46,6 +48,7 @@ erDiagram
     documents ||--o{ corrections : document_id
     documents ||--o{ invoices : document_id
     documents ||--o{ jobs : document_id
+    documents ||--o{ ocr_results : document_id
     documents ||--o{ pages : document_id
     documents ||--o{ processing_history : document_id
     evidence ||--o{ check_results : evidence_id
@@ -180,6 +183,13 @@ erDiagram
         exact_decimal unit_price
         exact_decimal amount
     }
+    ocr_results {
+        uuid id
+        text owner_id
+        uuid document_id
+        text content_hash
+        timestamp_with_time_zone created_at
+    }
     pages {
         uuid id
         text owner_id
@@ -190,6 +200,7 @@ erDiagram
         double_precision width
         double_precision height
         timestamp_with_time_zone created_at
+        double_precision quality
     }
     processing_history {
         bigint id
@@ -199,5 +210,10 @@ erDiagram
         text event
         text detail
         timestamp_with_time_zone created_at
+    }
+    usage_counts {
+        text name
+        text period
+        integer used
     }
 ```

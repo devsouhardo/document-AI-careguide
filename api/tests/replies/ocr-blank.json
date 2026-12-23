@@ -1,0 +1,50 @@
+{
+ "document": {
+  "pages": [
+   {
+    "dimension": {
+     "width": 850,
+     "height": 1100,
+     "unit": "pixels"
+    },
+    "imageQualityScores": {
+     "qualityScore": 0.000121593475,
+     "detectedDefects": [
+      {
+       "type": "quality/defect_document_cutoff",
+       "confidence": 1
+      },
+      {
+       "type": "quality/defect_text_too_small",
+       "confidence": 0.9660538
+      },
+      {
+       "type": "quality/defect_blurry",
+       "confidence": 0.956033
+      },
+      {
+       "type": "quality/defect_faint",
+       "confidence": 0.7756791
+      },
+      {
+       "type": "quality/defect_text_cutoff",
+       "confidence": 0.5
+      },
+      {
+       "type": "quality/defect_glare",
+       "confidence": 0.42481658
+      },
+      {
+       "type": "quality/defect_noisy",
+       "confidence": 0.19516751
+      },
+      {
+       "type": "quality/defect_dark",
+       "confidence": 0.06714758
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

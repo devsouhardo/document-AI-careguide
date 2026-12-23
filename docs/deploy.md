@@ -10,7 +10,7 @@ A push to `main` runs every check, then deploys. If any check fails, the deploy 
 | Files | A private Cloud Storage bucket | [`infra/setup.sh`](../infra/setup.sh) |
 | Database | Neon, Postgres 17, in the same area as the API | Neon console |
 
-The order is: build one image, update the job, migrate the database, deploy the API, ask `/ready` whether the database and bucket answer, then deploy the website. A failed migration stops everything after it, and the old API keeps running. A migration must therefore also work with the API version before it.
+The order is: build one image, update the job, migrate the database, read one drawn page with Document AI, deploy the API, ask `/ready` whether the database and bucket answer, then deploy the website. A failed migration stops everything after it, and the old API keeps running. A migration must therefore also work with the API version before it.
 
 ## Limits on cost
 
@@ -20,6 +20,7 @@ The order is: build one image, update the job, migrate the database, deploy the 
 | Alert for the whole billing account | $10 a month, alerts only | The same page: "$10 Monthly Budget Alert" |
 | API | At most 2 instances, none when idle | `deploy.yml` |
 | Background job | 1 task, 30 minutes, 1 retry | `deploy.yml` |
+| Reading scans | 900 pages a month, counted by the app. The first 1,000 are free, and this service can't have a spend cap | `ocr_pages_a_month` in [`settings.py`](../api/app/settings.py) |
 | Images | Deleted after a day, except the latest 3 | [`infra/image-cleanup.json`](../infra/image-cleanup.json) |
 
 Neon sleeps after 5 idle minutes. Nothing polls it: the job starts on upload and exits when no work is left, and `/health` never touches it.
@@ -28,7 +29,7 @@ Neon sleeps after 5 idle minutes. Nothing polls it: the job starts on upload and
 
 - **GitHub Actions** has no Google key. It trades a short-lived GitHub token for access, which Google accepts only from `main` of this repo.
 - **`careguide-deploy`** can push images and deploy. It can't read secrets or files.
-- **`careguide-app`** runs the API and the job. It can read its own secrets, use the one bucket and start the job.
+- **`careguide-app`** runs the API and the job. It can read its own secrets, use the one bucket, read scans with Document AI and start the job.
 - **The bucket** refuses every request that isn't signed, and can't be made public. Browsers may upload to it only from the website.
 
 ## Setting it up from nothing
