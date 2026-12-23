@@ -6,13 +6,14 @@ import traceback
 from collections.abc import Mapping
 from datetime import timedelta
 
+from app.files import steps
 from app.jobs import Job, JobError, Step, start_worker
 from app.jobs.queue import TRIES, claim, fail, finish, next_due
 
 log = logging.getLogger("worker")
 
 # Every kind of task, and the function that does it.
-STEPS: Mapping[str, Step] = {}
+STEPS: Mapping[str, Step] = {steps.OPEN: steps.open_file, steps.READ: steps.read_page}
 
 # Cloud Run stops a job after 30 minutes. Hand over before that, never in the middle of a task.
 SHIFT = timedelta(minutes=20)
@@ -20,7 +21,7 @@ SHIFT = timedelta(minutes=20)
 NAP = timedelta(seconds=10)
 
 
-def run(steps: Mapping[str, Step] = STEPS, shift: timedelta = SHIFT) -> int:
+def run(known: Mapping[str, Step] = STEPS, shift: timedelta = SHIFT) -> int:
     """Return how many tasks were done."""
     done = 0
     ends = time.monotonic() + shift.total_seconds()
@@ -36,10 +37,10 @@ def run(steps: Mapping[str, Step] = STEPS, shift: timedelta = SHIFT) -> int:
         if wait > timedelta(0):
             time.sleep(min(wait, NAP).total_seconds())
         elif job := claim():
-            done += _do(job, steps)
+            done += _do(job, known)
 
 
-def _do(job: Job, steps: Mapping[str, Step]) -> bool:
+def _do(job: Job, known: Mapping[str, Step]) -> bool:
     name = f"{job.kind} {job.document_id} page {job.page_number} try {job.attempts}"
     if job.attempts > TRIES:
         # Each try ended without a word, so the worker itself died: most likely out of memory.
@@ -47,9 +48,9 @@ def _do(job: Job, steps: Mapping[str, Step]) -> bool:
         log.error("%s: gave up, its workers died", name)
         return False
     try:
-        if job.kind not in steps:
+        if job.kind not in known:
             raise JobError("This version can't do this step", retry=False)
-        saved = finish(job, steps[job.kind](job))
+        saved = finish(job, known[job.kind](job))
     except JobError as error:
         log.warning("%s: %s", name, error)
         fail(job, str(error), retry=error.retry)
