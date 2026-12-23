@@ -35,7 +35,7 @@ The reply is streamed. Google's free tier is sometimes busy: requests are refuse
 | Fails, "The AI read 8,150, but OCR read 3,150" | They differ, or OCR has nothing there. The AI's reading is kept, because either may be wrong |
 | Fails, "both read 3,150, but OCR is only 61% sure" | They could be making the same mistake |
 
-A pass says the text was read right, not that it is the right text for the field, so it doesn't confirm a value alone. On a tilted scan, rows are followed at the angle that OCR's words show.
+A pass says the text was read right, not that it is the right text for the field, so it doesn't confirm a value alone. Both can still misread the same digit. Sums show that in an amount, but nothing shows it in an **invoice number or date, so on a scan those two always go to a person**. On a tilted scan, rows are followed at the angle that OCR's words show.
 
 ## Does the label fit
 
@@ -46,9 +46,10 @@ A value that stands somewhere on the page proves little: a due date is there too
 | `label` | The label beside or above the value, or its column heading, fits the field | It fits something else, such as "Due date" for the invoice date, or we don't know it | There is no label |
 | `position` | The whole text stands here. This finds faults only, so it confirms nothing | It is part of a longer number | |
 | `one_value` | | The page shows another value with a fitting label | |
-| `label_absent` | An empty tax or subtotal has no label on the page. An empty cell has nothing under its heading | Something does stand there | It could be printed without a label, like most names |
+| `label_absent` | An empty tax or subtotal has no label on the page. An empty cell has nothing under its heading | Something does stand there, or the line shows a number that nobody read | It could be printed without a label, like most names |
 
 - When a value stands in several places, one with a fitting label is enough.
+- A date, number or sum that two invoices on one page both claim fails `position` in both.
 - A currency is also confirmed by an amount beside it.
 - A supplier is often printed without a label, so it usually needs a person.
 - In a spreadsheet, the cell's own heading is the label.
@@ -77,7 +78,7 @@ Pages in a mixed-up order aren't sorted. Their pieces are flagged.
 
 ## Does it add up
 
-[`sums.py`](../api/app/checks/sums.py) uses printed numbers only, allows a difference of one cent, and never corrects anything.
+[`sums.py`](../api/app/checks/sums.py) uses printed numbers only and never corrects anything. It allows a difference of one cent, except between the lines and their sum when every amount is exactly quantity times price, because then nothing was rounded.
 
 | Check | Compares |
 | --- | --- |

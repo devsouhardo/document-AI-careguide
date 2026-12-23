@@ -2,7 +2,7 @@
 .DEFAULT_GOAL := help
 .PHONY: help install dev dev-api dev-web worker db migrate db-diagram db-stop fixtures \
 	lint lint-api lint-web typecheck typecheck-api typecheck-web \
-	eval eval-compare evals-lock \
+	eval eval-compare evals-lock planted \
 	test test-api test-web build secrets check
 
 GITLEAKS := ghcr.io/gitleaks/gitleaks:v8.30.1
@@ -46,6 +46,9 @@ eval: ## Score the labelled files with live AI (SET=tuning or unseen)
 
 eval-compare: ## Compare two saved runs (BEFORE=evals/runs/... AFTER=evals/runs/...)
 	cd api && PYTHONPATH=.:.. uv run python -m evals.run compare "$(abspath $(BEFORE))" "$(abspath $(AFTER))"
+
+planted: ## Plant mistakes in correct readings and count what the checks notice (SAVE=1 keeps it)
+	cd api && PYTHONPATH=.:.. uv run python -m evals.planted.plant $(if $(SAVE),--save)
 
 evals-lock: ## Accept a corrected label in the unseen set
 	cd api && PYTHONPATH=.:.. uv run python -c "from evals.files import DATA, lock; (DATA / 'unseen.lock').write_text(lock())"

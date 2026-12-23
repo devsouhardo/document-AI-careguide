@@ -5,6 +5,7 @@ we returned stands on, and no label explains, is flagged for a person.
 """
 
 import re
+from collections import Counter
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -25,6 +26,7 @@ from app.schema.result import (
 
 type State = Literal["used", "irrelevant", "flagged", "failed"]
 NAME = "every_row_used"
+ONE_OWNER = ("invoice_number", "invoice_date", "subtotal", "tax", "total")
 # `1,250.00`, `€12,50` and `25.000`, but not `8%`, `14.03.2026` or an item number.
 MONEY = re.compile(
     r"[^\w\s]{0,2}[A-Za-z]{0,3}[^\w\s%]{0,2}\d[\d.,']*(?:[.,]\d{2}|[.,]\d{3})[^\w%]?[A-Z]{0,3}"
@@ -67,6 +69,34 @@ def rows(places: Places, invoices: Sequence[Invoice], page: int) -> list[Check]:
         target = max(above, key=lambda one: min(b.top for b in boxes[one])) if above else 0
         left[target].append(_text(row))
     return [_checked(texts, page, bool(places.words)) for texts in left]
+
+
+def apart(invoices: Sequence[Invoice]) -> list[Invoice]:
+    """One printed date, number or sum can't belong to two invoices on a page. Which of them it
+    is, a person must say."""
+    taken = Counter(
+        (name, value.place.box)
+        for invoice in invoices
+        for name in ONE_OWNER
+        if (value := getattr(invoice, name)).kind == "printed" and value.place.box
+    )
+    note = Check(
+        name="position",
+        result="fail",
+        confirms=False,
+        detail="Another invoice on this page has the very same one",
+    )
+    checked = []
+    for invoice in invoices:
+        double = {
+            name: value.model_copy(update={"checks": (*value.checks, note)})
+            for name in ONE_OWNER
+            if (value := getattr(invoice, name)).kind == "printed"
+            and value.place.box
+            and taken[name, value.place.box] > 1
+        }
+        checked.append(invoice.model_copy(update=double))
+    return checked
 
 
 def _checked(texts: Sequence[str], page: int, readable: bool) -> Check:

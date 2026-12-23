@@ -50,7 +50,7 @@ def read_page(reply: PageReply, words: Sequence[Word], page: int) -> tuple[OnPag
     places = Places(words)
     shared = len(reply.invoices) > 1
     readers = [_Reader(invoice, places, page, shared) for invoice in reply.invoices]
-    invoices = [reader.invoice() for reader in readers]
+    invoices = coverage.apart([reader.invoice() for reader in readers])
     checks = coverage.rows(places, invoices, page)
     return tuple(
         OnPage(invoice, reader.extras(), check)
@@ -65,7 +65,10 @@ class _Reader:
         numbers: list[Cell] = [copied.subtotal, copied.tax, copied.total]
         for line in copied.lines:
             numbers += [line.quantity, line.unit_price, line.amount]
-        self.mark = values.decimal_mark(cell.printed for cell in numbers if cell.printed)
+        # A number that isn't on the page says nothing about how the page writes its numbers.
+        self.mark = values.decimal_mark(
+            cell.printed for cell in numbers if cell.printed and places.find(cell.printed)
+        )
         self.area = self._area() if shared else None
         self.evidence = Evidence(places, self.area)
 
@@ -118,6 +121,8 @@ class _Reader:
             seen = (self.evidence.absent(name, convert),) if reason == "not_printed" else ()
             return self._empty(reason, cell.label, *seen)
         found = self.evidence.header(name, cell.printed, options, usual, cell.label, convert)
+        if self.is_scan and name in readings.UNPROVEN:
+            found = replace(found, checks=readings.unproven(found.checks))
         return self._field(cell.printed, found, convert, bool(options), labels)
 
     def _lines(self) -> tuple[LineItem, ...]:
@@ -129,12 +134,15 @@ class _Reader:
             row = self._row(line, below)
             below = row.bottom if row else below
             found: dict[str, Field] = {}
+            used = [text for name in LINE if (text := getattr(line, name).printed)]
             for name in LINE:
                 cell, label = getattr(line, name), getattr(columns, name)
                 if cell.printed is None:
                     reason = cell.why_empty or "unreadable"
                     seen = (
-                        (self.evidence.absent_cell(name, row),) if reason == "not_printed" else ()
+                        (self.evidence.absent_cell(name, row, used),)
+                        if reason == "not_printed"
+                        else ()
                     )
                     found[name] = self._empty(reason, label, *seen)
                     continue

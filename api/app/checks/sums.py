@@ -78,13 +78,14 @@ def _lines(invoice: Invoice, changes: Sequence[Decimal]) -> Invoice:
         return invoice.model_copy(update={name: _with(goal, note)})
     amounts = [_number(line.amount) for line in lines]
     added = sum((one for one in amounts if one is not None), Decimal(0))
+    slack = _slack(lines)
     if subtotal is not None:
         # Lines may show prices with tax, and then come to the total instead.
-        fits = _any_near(added, changes, subtotal) or (
+        fits = _any_near(added, changes, subtotal, slack) or (
             total is not None and _any_near(added, changes, total)
         )
     else:
-        fits = _any_near(added, changes, goal.value) or (
+        fits = _any_near(added, changes, goal.value, slack) or (
             tax is not None and _any_near(added + tax, changes, goal.value)
         )
     if any(isinstance(line.amount, EmptyValue) and _is_lost(line.amount) for line in lines) or (
@@ -161,8 +162,22 @@ def _near(one: Decimal, other: Decimal) -> bool:
     return abs(one - other) <= CENT
 
 
-def _any_near(base: Decimal, changes: Sequence[Decimal], goal: Decimal) -> bool:
-    return any(_near(base + change, goal) for change in changes)
+def _any_near(
+    base: Decimal, changes: Sequence[Decimal], goal: Decimal, slack: Decimal = CENT
+) -> bool:
+    return any(abs(base + change - goal) <= slack for change in changes)
+
+
+def _slack(lines: Sequence[LineItem]) -> Decimal:
+    """How far the sum of the lines may be off. When every amount is exactly quantity times
+    price, nothing was rounded, and a cent too much is a wrong digit."""
+    for line in lines:
+        quantity, price, amount = (
+            _number(one) for one in (line.quantity, line.unit_price, line.amount)
+        )
+        if quantity is None or price is None or quantity * price != amount:
+            return CENT
+    return Decimal(0)
 
 
 def _noted(invoice: Invoice, notes: dict[str, Check], lines: Check | None = None) -> Invoice:

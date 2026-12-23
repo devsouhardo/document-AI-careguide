@@ -194,8 +194,8 @@ class Evidence:
         box, label, check = min(judged, key=lambda one: order.index(one[2].result))
         return Found(box, label, (self._position(printed, box), check))
 
-    def absent_cell(self, field: str, row: Box | None) -> Check:
-        """Whether the line really has nothing in this column."""
+    def absent_cell(self, field: str, row: Box | None, used: Sequence[str] = ()) -> Check:
+        """Whether the line really has nothing in this column. `used` is what was read from it."""
         table = self._table(row) if row else None
         if not row or not table:
             return _not_checked("label_absent", "The lines have no column headings")
@@ -209,6 +209,11 @@ class Evidence:
                         "label_absent",
                         f"The line has {_short(word.text)} under {_quote(heading.text)}",
                     )
+            # `Amount` can head the quantities. Then a number stands there that nobody read.
+            told = heading and labels.meanings(heading.text) & {*labels.LINE} - {"description"}
+            if told and field != "description" and is_number(word.text) and "%" not in word.text:
+                if not any(word.text.strip(EDGES) in text for text in used):
+                    return _fail("label_absent", f"The line also shows {_short(word.text)}")
         unknown = [one for one in table if not labels.is_known(one.text)]
         if not fitting and unknown:
             return _not_checked(

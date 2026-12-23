@@ -26,6 +26,7 @@ The website is at <http://localhost:3000> and the API at <http://localhost:8000/
 | `make typecheck` | Check types |
 | `make test` | Run the tests (starts the database) |
 | `make build` | Build the static website into `web/out` |
+| `make planted` | Plant mistakes and count what the checks notice |
 | `make secrets` | Scan the git history for secrets |
 | `make check` | Everything CI runs |
 | `make migrate` | Update the local database to the latest schema |
