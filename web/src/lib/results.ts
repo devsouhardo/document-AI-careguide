@@ -21,7 +21,7 @@ export type Place =
 export interface Value {
   kind: "printed" | "empty" | "calculated";
   value?: string;
-  reason?: "not_printed" | "unreadable" | "unclear" | "not_read";
+  reason?: "not_printed" | "unreadable" | "unclear" | "not_read" | null;
   printed?: string | null;
   label?: string | null;
   place?: Place | null;
@@ -77,6 +77,8 @@ export const COLUMNS = {
   unit_price: "Unit price",
   amount: "Amount",
 };
+/** What any field is called. */
+export const NAMES: Record<string, string> = { ...FIELDS, ...COLUMNS, line_items: "Lines" };
 const REASONS = {
   not_printed: "Not printed",
   unreadable: "Can’t be read",
@@ -85,7 +87,7 @@ const REASONS = {
 };
 
 /** Why there is no value, with the text that couldn't be understood. */
-export function empty(value: Value): string {
+export function empty(value: Pick<Value, "reason" | "printed">): string {
   const reason = REASONS[value.reason ?? "not_read"];
   return value.printed ? `${reason}: ${value.printed}` : reason;
 }

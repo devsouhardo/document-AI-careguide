@@ -1,30 +1,16 @@
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
-import { type Answer, answers, expect, test } from "./person";
-
-const left = (page: Page) => page.getByRole("status").filter({ hasText: "question" });
-const question = (page: Page) => page.locator("[role=group]");
-
-async function startReview(page: Page) {
-  const start = page.getByRole("link", { name: /^Answer \d+ questions?$/ });
-  await start.focus();
-  await page.keyboard.press("Enter");
-  await expect(question(page)).toBeFocused();
-}
-
-/** Answers with one key until nothing is left, looking at every question on the way. */
-async function clear(page: Page) {
-  for (;;) {
-    const before = await left(page).textContent();
-    const [open] = before?.match(/\d+/) ?? ["0"];
-    await expect(question(page)).toBeFocused();
-    await page.keyboard.press("a");
-    if (open === "1") break;
-    await expect(left(page)).not.toHaveText(before ?? "");
-  }
-  await expect(page.getByRole("heading", { name: "Everything is checked" })).toBeFocused();
-}
+import {
+  type Answer,
+  answers,
+  clear,
+  expect,
+  isUsable,
+  left,
+  question,
+  startReview,
+  test,
+} from "./person";
 
 test("the 5-page file is cleared with the keyboard alone", async ({ person, page }) => {
   await person.read("sample.pdf");
@@ -68,8 +54,7 @@ test("a review that is opened too early waits, and begins by itself", async ({ p
     await expect(waits).toBeFocused();
     await expect(page.getByRole("status")).toHaveText("The file is still being read");
     await expect(question(page)).toHaveCount(0);
-    const { violations } = await new AxeBuilder({ page }).analyze();
-    expect(violations.map(({ id }) => id)).toEqual([]);
+    await isUsable(page);
   });
   await page.emulateMedia({ colorScheme: "dark" });
   await person.step("in dark", async () => {});
@@ -102,10 +87,7 @@ test("lines without headings are one question, and one value of it can be fixed"
   });
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
-    const { violations } = await new AxeBuilder({ page }).analyze();
-    expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
-    const beyond = () => document.documentElement.scrollWidth - window.innerWidth;
-    expect(await page.evaluate(beyond)).toBeLessThanOrEqual(0);
+    await isUsable(page);
     await person.step(`in ${colorScheme}`, async () => {});
   }
 
@@ -200,21 +182,52 @@ for (const colorScheme of ["light", "dark"] as const) {
   test(`every page can be used by everyone, ${colorScheme}`, async ({ person, page }) => {
     await page.emulateMedia({ colorScheme });
     await person.orders({ fail: [2] });
-    const check = async () => {
-      const { violations } = await new AxeBuilder({ page }).analyze();
-      expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
-      const beyond = () => document.documentElement.scrollWidth - window.innerWidth;
-      expect(await page.evaluate(beyond)).toBeLessThanOrEqual(0);
-    };
     await person.read("sample.pdf");
     await expect(page.getByRole("region", { name: "Invoice 1", exact: true })).toBeVisible();
-    await check();
+    await isUsable(page);
     await startReview(page);
     await expect(page.getByRole("img", { name: /^Page/ })).toBeVisible();
     await page.getByText("All values").click();
-    await check();
+    await isUsable(page);
     await page.goto("/");
     await expect(page.getByRole("link", { name: "sample.pdf" })).toBeVisible();
-    await check();
+    await isUsable(page);
   });
 }
+
+test("nothing moves when the picture of the page arrives", async ({ person, page }) => {
+  await person.read("sample.pdf");
+  let arrive = () => {};
+  const arrived = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route("**/pages/*/image", async (route) => {
+    await arrived;
+    await route.continue();
+  });
+  await page.goto(page.url().replace("/documents", "/review"));
+  const all = page.getByText("All values");
+  const picture = page.getByRole("img", { name: /^Page \d+ of the file/ });
+  const top = async () => Math.round((await all.boundingBox())?.y ?? 0);
+
+  await expect(page.getByText("Loading the page…")).toBeVisible();
+  const before = await top();
+  arrive();
+  await expect(picture).toBeVisible();
+  expect(await top()).toBe(before);
+
+  // The same for a whole page, which is as high as it needs to be.
+  await page.unroute("**/pages/*/image");
+  let next = () => {};
+  const second = new Promise<void>((resolve) => (next = resolve));
+  await page.route("**/pages/*/image", async (route) => {
+    await second;
+    await route.continue();
+  });
+  await all.click();
+  await page.getByRole("button", { name: /Invoice 4, Customer/ }).click();
+  await expect(page.getByText(/There is no exact spot for this/)).toBeVisible();
+  await expect(page.getByText("Loading the page…")).toBeVisible();
+  const whole = await top();
+  next();
+  await expect(picture).toBeVisible();
+  expect(await top()).toBe(whole);
+});

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { DocumentStatus } from "@/lib/documents";
 import type { Invoice, Line, LostCorrection, Results, Value } from "@/lib/results";
 
-import { itemsOf } from "./questions";
+import { itemsOf, sameValue } from "./questions";
 import { ReviewView } from "./review-view";
 
 const auth = vi.hoisted(() => ({ getToken: async () => "their-token" }));
@@ -51,6 +51,7 @@ const invoice: Invoice = {
 
 let found: Partial<Results>;
 let state: Partial<DocumentStatus>;
+let lost: number;
 let reply: (body: Record<string, unknown>) => Response;
 const sent: [method: string, path: string, body: unknown][] = [];
 
@@ -58,6 +59,7 @@ beforeEach(() => {
   sent.length = 0;
   found = { invoices: [invoice] };
   state = {};
+  lost = 0;
   // Accepts, as the API does: the value is confirmed and the revision goes up.
   reply = (body) => {
     const field = body.field as "tax" | "total";
@@ -79,6 +81,10 @@ beforeEach(() => {
     }
     if (pathname.endsWith("/image")) {
       return Response.json({ url: "https://storage/1", width: 612, height: 792 });
+    }
+    if (lost > 0) {
+      lost -= 1;
+      throw new TypeError("Failed to fetch");
     }
     return Response.json({ status: "done", complete: true, next: null, lost_corrections: [], ...found });
   });
@@ -390,4 +396,98 @@ test("stops asking when the file is read again, also when the answer still works
   };
   await press("a");
   await screen.findByRole("heading", { name: /^Questions come/ });
+});
+
+test("begins by itself also when the connection drops at that moment", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  found = { invoices: [invoice], status: "processing", complete: false };
+  state = { status: "processing" };
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: /^Questions come/ });
+  found = { invoices: [invoice] };
+  state = {};
+  lost = 2;
+  await lookAgain();
+  // What was there stays.
+  expect(screen.getByRole("heading", { name: /^Questions come/ })).toBeDefined();
+  expect(screen.getByRole("status").textContent).toMatch(/Reconnecting…$/);
+  expect(screen.queryByRole("alert")).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(3100));
+  expect(await screen.findByRole("heading", { name: "Tax" })).toBeDefined();
+  expect(screen.getByRole("status").textContent).toBe("2 questions left");
+});
+
+const at = (page: number, value: Value, top = 0.2): Value => ({
+  ...value,
+  place: { kind: "page", page, box: { ...box, top } },
+});
+const onPage = (id: string, page: number, total: Value): Invoice => ({
+  ...invoice,
+  id,
+  pages: [page],
+  tax: at(page, good("1.00"), 0.1),
+  total: at(page, total),
+});
+
+/** Begins to fix the total of page 2 while the file is being read. */
+async function fixing(...pages: Invoice[]) {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  found = { invoices: pages, status: "processing", complete: false };
+  state = { status: "processing" };
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: /^Questions come/ });
+  fireEvent.click(screen.getByRole("button", { name: /Invoice 2, Total/, hidden: true }));
+  await press("f");
+  const input = screen.getByLabelText<HTMLInputElement>("The right value");
+  fireEvent.change(input, { target: { value: "95" } });
+  return input;
+}
+
+test("a half-typed fix follows its value into the invoice it is joined with", async () => {
+  const [first, second] = [onPage("a", 1, missing), onPage("b", 2, doubtful("950.00"))];
+  const input = await fixing(first, second);
+  found = { invoices: [{ ...first, id: "whole", revision: 7, pages: [1, 2], total: second.total }] };
+  state = {};
+  await lookAgain();
+  await screen.findByText("1 question left");
+  expect(screen.getByLabelText("The right value")).toBe(input);
+  expect([input.value, document.activeElement]).toEqual(["95", input]);
+  await act(async () => void fireEvent.submit(input));
+  expect(sent).toEqual([
+    [
+      "PATCH",
+      "/invoices/whole",
+      { revision: 7, field: "total", line: null, action: "change", value: "95" },
+    ],
+  ]);
+});
+
+test("a half-typed fix never ends up on the value that took its place", async () => {
+  const [first, second] = [onPage("a", 1, missing), onPage("b", 2, doubtful("950.00"))];
+  await fixing(first, second);
+  // The first one on page 2 is another invoice now, so it has the same key as before.
+  const other = { ...second, id: "c", total: at(2, doubtful("12.00"), 0.7) };
+  found = { invoices: [{ ...first, id: "whole", pages: [1] }, other] };
+  state = {};
+  await lookAgain();
+  await screen.findByText("2 questions left");
+  expect(screen.queryByLabelText("The right value")).toBeNull();
+  await press("f");
+  expect(screen.getByLabelText<HTMLInputElement>("The right value").value).toBe("12.00");
+});
+
+test("a value is only the same one when nothing else could be it", () => {
+  const items = (...invoices: Invoice[]) =>
+    itemsOf({ status: "done", complete: true, next: null, lost_corrections: [], invoices });
+  const total = (list: ReturnType<typeof items>) => list.find((one) => one.field === "total")!;
+  const before = total(items(onPage("a", 2, doubtful("950.00"))));
+
+  const same = items(onPage("b", 2, good("950.00")));
+  expect(sameValue(same, before)).toBe(total(same));
+  // Another reading, another spot, two that fit, and one without a spot.
+  expect(sameValue(items(onPage("b", 2, good("960.00"))), before)).toBeNull();
+  expect(sameValue(items(onPage("b", 3, good("950.00"))), before)).toBeNull();
+  expect(sameValue([...same, ...same], before)).toBeNull();
+  const nowhere = (id: string) => items({ ...onPage(id, 2, missing), total: missing });
+  expect(sameValue(nowhere("b"), total(nowhere("a")))).toBeNull();
 });

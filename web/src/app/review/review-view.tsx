@@ -19,9 +19,9 @@ import type { Invoice } from "@/lib/results";
 import { RECONNECTING, usePolled } from "@/lib/use-polled";
 
 import { useResults } from "../result/use-results";
+import { Spot } from "../spot";
 import { Question } from "./question";
-import { type Item, itemsOf, nextOpen } from "./questions";
-import { Spot } from "./spot";
+import { type Item, itemsOf, nextOpen, sameValue } from "./questions";
 
 const newsIn = (data: DocumentStatus) => nextLook([data]);
 
@@ -84,14 +84,27 @@ function Questions({
     return () => clearTimeout(timer);
   }, [behind, results.data, reload, again]);
 
+  // A half-typed fix stays with its value when the file is put together again, and is dropped when
+  // that value can't be told for certain. `as` is new for every other value.
+  const [shown, setShown] = useState<{ item: Item; as: number } | null>(null);
+  const wanted = waits && !waited ? null : chosen;
+  const kept = shown && shown.item.key === wanted ? sameValue(items, shown.item) : null;
+
   // Without a choice, or when the chosen one is gone, the first open question.
-  const item = items.find((one) => one.key === chosen) ?? nextOpen(items, null, skipped);
+  const item =
+    kept ?? items.find((one) => one.key === wanted) ?? nextOpen(items, null, skipped);
   const open = items.filter((one) => one.open && !one.askedIn).length;
   // Remembered, so that the question stays when another one before it opens.
-  if (item && item.key !== chosen) setChosen(item.key);
+  if (item && item.key !== wanted) setChosen(item.key);
+  if (item !== (shown?.item ?? null)) {
+    const before = shown?.as ?? 0;
+    setShown(item && { item, as: kept ? before : before + 1 });
+  }
 
   if (results.problem) return <p role="alert">{results.problem}</p>;
-  if (!results.data) return <p className="quiet">Loading…</p>;
+  if (!results.data) {
+    return <p className="quiet">{results.reconnecting ? RECONNECTING : "Loading…"}</p>;
+  }
 
   const go = (from: Item[], after: string, skip: Set<string>) => {
     setProblem(null);
@@ -158,7 +171,7 @@ function Questions({
           {[
             open > 0 ? `${count(open, "question")} left` : !waits && "Nothing left to check",
             waits && (file.paused_until ? describe(file) : "The file is still being read"),
-            reconnecting && RECONNECTING,
+            (reconnecting || results.reconnecting) && RECONNECTING,
           ]
             .filter(Boolean)
             .join(". ")}
@@ -167,7 +180,7 @@ function Questions({
       {item ? (
         <div className="review">
           <Question
-            key={item.key}
+            key={shown?.as}
             item={item}
             busy={busy}
             problem={problem}
@@ -179,7 +192,7 @@ function Questions({
               setChosen(one.key);
             }}
           />
-          <Spot item={item} documentId={file.id} />
+          <Spot of={item} documentId={file.id} />
         </div>
       ) : (
         <End

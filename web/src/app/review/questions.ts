@@ -7,6 +7,7 @@ import {
   FIELDS,
   type Invoice,
   type LostCorrection,
+  NAMES,
   type Place,
   type Results,
   type Value,
@@ -184,8 +185,6 @@ function details(checks: Check[]): string[] {
   return [...new Set(checks.flatMap((check) => check.detail ?? []))];
 }
 
-const NAMES: Record<string, string> = { ...FIELDS, ...COLUMNS, line_items: "Lines" };
-
 function gone(one: LostCorrection): Item {
   const said = (value: string | null) => value ?? "nothing";
   return {
@@ -207,6 +206,28 @@ function gone(one: LostCorrection): Item {
     pages: one.page ? [one.page] : [],
     lost: one,
   };
+}
+
+/**
+ * The same value after the file was put together again, or null when that isn't certain. Its key
+ * says little then: an invoice that is joined into an earlier one leaves its key to the next. So it
+ * must be the same text of the same field, at the same spot, and only one may fit.
+ */
+export function sameValue(items: Item[], before: Item): Item | null {
+  const known = items.find((one) => one.key === before.key && one.invoice?.id === before.invoice?.id);
+  if (known) return known;
+  const spot = spotOf(before);
+  const found = spot === null ? [] : items.filter((one) => spotOf(one) === spot);
+  return found.length === 1 ? (found[0] ?? null) : null;
+}
+
+function spotOf({ value, field, line, place }: Item): string | null {
+  if (!value || !place || (place.kind === "page" && !place.box)) return null;
+  const where =
+    place.kind === "page"
+      ? [place.page, place.box?.left, place.box?.top, place.box?.right, place.box?.bottom]
+      : [place.sheet, place.cell];
+  return JSON.stringify([field, line !== undefined, value.printed, ...where]);
 }
 
 /** The next open one after this, then from the start. Skipped ones come only when asked for. */

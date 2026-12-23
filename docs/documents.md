@@ -61,5 +61,5 @@ A file that was refused when it arrived wasn't kept, so the answer is `409` and 
 The first page lists the files, and `/documents?id=…` shows one. The website is static files, so the id is in the query.
 
 - [`usePolled`](../web/src/lib/use-polled.ts) asks every 2 seconds while a file is being read, every 30 minutes while it is paused, and not at all when there is nothing to wait for. Everything shown comes from the API, so a reload or a closed tab loses nothing.
-- When the connection drops, the last known state stays, with a note that it is reconnecting. It tries again after 1 second, then more slowly up to 30, and at once when the browser says it is back.
+- When the connection drops, the last known state stays, with a note that it is reconnecting. It tries again after 1 second, then more slowly up to 30, and at once when the browser says it is back. The results are fetched the same way.
 - Finished pages are shown while others are being read. Questions, and joining and splitting pages, wait until the whole file has been read, and the page says so.

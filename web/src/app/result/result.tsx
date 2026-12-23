@@ -2,6 +2,7 @@
 
 import type { PageProgress } from "@/lib/documents";
 import { COLUMNS, empty, entries, FIELDS, type Invoice, type Line, type Value } from "@/lib/results";
+import { RECONNECTING } from "@/lib/use-polled";
 
 import { PageNotes } from "./page-notes";
 import { type PageChoice, usePageChoice } from "./use-page-choice";
@@ -19,11 +20,11 @@ export function Result({
   version: string;
   reading: boolean;
 }) {
-  const { data, problem, reload } = useResults(documentId, version);
+  const { data, problem, reconnecting, reload } = useResults(documentId, version);
   const pages = usePageChoice(documentId, reload);
 
   if (problem) return <p role="alert">{problem}</p>;
-  if (!data) return <p className="quiet">Loading…</p>;
+  if (!data) return <p className="quiet">{reconnecting ? RECONNECTING : "Loading…"}</p>;
   const { invoices, complete } = data;
   return (
     <>
