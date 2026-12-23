@@ -1,0 +1,12 @@
+{
+ "model": "gemini-3.1-flash-lite",
+ "prompt": "read-invoice-v1",
+ "outcome": "ok",
+ "text": "{\n  \"invoices\": [\n    {\n      \"invoice_number\": {\n        \"printed\": \"F30-0006\",\n        \"why_empty\": null,\n        \"label\": \"Reference\"\n      },\n      \"invoice_date\": {\n        \"printed\": \"2026-05-28\",\n        \"why_empty\": null,\n        \"label\": \"Date of issue\"\n      },\n      \"supplier\": {\n        \"printed\": \"Alder Stationery Ltd\",\n        \"why_empty\": null,\n        \"label\": null\n      },\n      \"customer\": {\n        \"printed\": \"Example Clinic\",\n        \"why_empty\": null,\n        \"label\": \"Customer\"\n      },\n      \"currency\": {\n        \"printed\": \"EUR\",\n        \"why_empty\": null,\n        \"label\": \"Currency\"\n      },\n      \"subtotal\": {\n        \"printed\": \"760.00\",\n        \"why_empty\": null,\n        \"label\": \"Net amount\"\n      },\n      \"tax\": {\n        \"printed\": \"60.80\",\n        \"why_empty\": null,\n        \"label\": \"Tax\"\n      },\n      \"total\": {\n        \"printed\": \"820.80\",\n        \"why_empty\": null,\n        \"label\": \"Amount payable\"\n      },\n      \"columns\": {\n        \"description\": \"Description\",\n        \"quantity\": \"Qty\",\n        \"unit_price\": \"Unit price\",\n        \"amount\": \"Amount\"\n      },\n      \"lines\": [\n        {\n          \"description\": {\n            \"printed\": \"Desk lamp\",\n            \"why_empty\": null\n          },\n          \"quantity\": {\n            \"printed\": \"8\",\n            \"why_empty\": null\n          },\n          \"unit_price\": {\n            \"printed\": \"35.00\",\n            \"why_empty\": null\n          },\n          \"amount\": {\n            \"printed\": \"280.00\",\n            \"why_empty\": null\n          }\n        },\n        {\n          \"description\": {\n            \"printed\": \"Weekly clean\",\n            \"why_empty\": null\n          },\n          \"quantity\": {\n            \"printed\": \"4\",\n            \"why_empty\": null\n          },\n          \"unit_price\": {\n            \"printed\": \"120.00\",\n            \"why_empty\": null\n          },\n          \"amount\": {\n            \"printed\": \"480.00\",\n            \"why_empty\": null\n          }\n        }\n      ]\n    }\n  ]\n}",
+ "problem": null,
+ "retry": false,
+ "limit": null,
+ "input_tokens": 1898,
+ "output_tokens": 621,
+ "milliseconds": 4200
+}

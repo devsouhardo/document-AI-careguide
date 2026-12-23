@@ -25,6 +25,10 @@ make eval-compare BEFORE=evals/runs/one.json AFTER=evals/runs/two.json
 
 [`grouping/`](grouping/README.md) combines known invoices into mixed files and counts how their pages are grouped. It runs in CI too.
 
+## One question, answered
+
+[`readings/`](readings/README.md) compares reading a scan from the picture alone with also showing the AI what OCR read.
+
 ## What is scored
 
 [`score.py`](score.py) compares every labelled value of a file with what the system found: the eight fields of each invoice, and the four of each line.
