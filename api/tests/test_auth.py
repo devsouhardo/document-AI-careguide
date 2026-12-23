@@ -1,0 +1,137 @@
+"""Every endpoint refuses strangers, and hides one person's records from another."""
+
+import base64
+import json
+import time
+from collections.abc import Callable
+from uuid import UUID, uuid4
+
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.routing import iter_route_contexts
+from fastapi.testclient import TestClient
+
+from app.db import Connection
+from app.main import app
+from tests.auth import headers, token
+from tests.test_database import add_document
+
+client = TestClient(app)
+
+# Open to anyone, on purpose.
+PUBLIC = {
+    ("GET", "/health"),
+    ("GET", "/openapi.json"),
+    ("GET", "/docs"),
+    ("GET", "/docs/oauth2-redirect"),
+    ("GET", "/redoc"),
+}
+
+# Every other endpoint, and how to make the record it loads. None when it loads no record.
+PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
+    ("GET", "/ready"): None,
+    ("GET", "/documents/{document_id}"): add_document,
+}
+
+
+def forged() -> str:
+    """A token with a changed owner that keeps the real signature."""
+    head, body, signature = token("ben").split(".")
+    claims = json.loads(base64.urlsafe_b64decode(body + "=="))
+    changed = base64.urlsafe_b64encode(json.dumps(claims | {"sub": "ana"}).encode())
+    return f"{head}.{changed.decode().rstrip('=')}.{signature}"
+
+
+def bad_tokens() -> dict[str, str | None]:
+    now = int(time.time())
+    stranger = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    return {
+        "missing": None,
+        "not a token": "hello",
+        "expired": token(exp=now - 60),
+        "not valid yet": token(nbf=now + 60),
+        "signed by someone else": token(key=stranger),
+        "changed after signing": forged(),
+        "unsigned": jwt.encode({"sub": "ana", "exp": now + 60}, "", "none"),
+        "another Clerk app": token(iss="https://other.clerk.accounts.dev"),
+        "another website": token(azp="https://evil.example"),
+        "no website": token(azp=None),
+        "no expiry": token(exp=None),
+        "no person": token(sub=None),
+        "blank person": token(sub=""),
+    }
+
+
+def endpoints() -> set[tuple[str, str]]:
+    return {
+        (method, str(route.path))
+        for route in iter_route_contexts(app.routes)
+        for method in (route.methods or {"ANY"}) - {"HEAD"}
+    }
+
+
+def test_every_endpoint_is_listed_here() -> None:
+    listed = PUBLIC | PRIVATE.keys()
+
+    assert endpoints() == listed, "Add new endpoints to PRIVATE, with the record they load"
+    unproved = [key for key in PRIVATE if "{" in key[1] and PRIVATE[key] is None]
+    assert unproved == [], "An endpoint with an ID needs a record to test against"
+
+
+@pytest.mark.parametrize("endpoint", PRIVATE, ids=" ".join)
+@pytest.mark.parametrize("kind", bad_tokens())
+def test_every_endpoint_refuses_a_bad_token(endpoint: tuple[str, str], kind: str) -> None:
+    method, path = endpoint
+    bad = bad_tokens()[kind]
+    response = client.request(
+        method,
+        path.replace("{document_id}", str(uuid4())),
+        headers={"Authorization": f"Bearer {bad}"} if bad else {},
+    )
+
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Sign in first"}
+
+
+@pytest.mark.parametrize("endpoint", [key for key in PRIVATE if PRIVATE[key]], ids=" ".join)
+def test_a_second_person_finds_nothing(db: Connection, endpoint: tuple[str, str]) -> None:
+    method, path = endpoint
+    make = PRIVATE[endpoint]
+    assert make
+    mine = path.replace(path[path.index("{") : path.index("}") + 1], str(make(db, "ana")))
+    none = path.replace(path[path.index("{") : path.index("}") + 1], str(uuid4()))
+
+    stranger = client.request(method, mine, headers=headers("ben"))
+    missing = client.request(method, none, headers=headers("ben"))
+
+    assert stranger.status_code == missing.status_code == 404
+    assert stranger.json() == missing.json()
+    assert client.request(method, mine, headers=headers("ana")).status_code < 300
+
+
+def test_an_owner_in_the_request_changes_nothing(db: Connection) -> None:
+    document = add_document(db, "ana")
+    response = client.get(
+        f"/documents/{document}",
+        params={"owner": "ana", "owner_id": "ana"},
+        headers=headers("ben") | {"X-Owner": "ana"},
+    )
+
+    assert response.status_code == 404
+
+
+def test_a_document_never_shows_its_owner_or_where_it_is_stored(db: Connection) -> None:
+    body = client.get(f"/documents/{add_document(db)}", headers=headers()).json()
+
+    assert body.keys() == {"id", "filename", "status", "page_count", "error", "created_at"}
+
+
+def test_sign_in_that_cannot_be_checked_is_not_a_pass(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Down:
+        def get_signing_key_from_jwt(self, token: str) -> None:
+            raise jwt.PyJWKClientConnectionError("no answer")
+
+    monkeypatch.setattr("app.auth.token.signing_keys", Down)
+
+    assert client.get("/ready", headers=headers()).status_code == 503

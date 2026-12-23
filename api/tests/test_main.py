@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.settings import get_settings
 from app.storage import bucket
+from tests.auth import headers
 
 client = TestClient(app)
 
@@ -16,7 +17,7 @@ def test_health() -> None:
 
 
 def test_ready_reaches_the_database_and_the_bucket() -> None:
-    response = client.get("/ready")
+    response = client.get("/ready", headers=headers())
 
     assert response.status_code == 200
     assert response.json() == {"database": True, "storage": True}
@@ -37,7 +38,7 @@ def test_ready_names_the_part_that_is_down(
         patch.setenv(name, value)
         get_settings.cache_clear()
         bucket.cache_clear()
-        response = client.get("/ready")
+        response = client.get("/ready", headers=headers())
     get_settings.cache_clear()
     bucket.cache_clear()
 

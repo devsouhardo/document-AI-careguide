@@ -7,3 +7,4 @@ One page per subject, added by the issue that builds it:
 | [`result-format.md`](result-format.md) | #8 |
 | [`database.md`](database.md) | #9 |
 | [`deploy.md`](deploy.md) | #10 |
+| [`auth.md`](auth.md) | #11 |
