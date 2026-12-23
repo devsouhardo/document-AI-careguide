@@ -1,0 +1,33 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "{\n  \"invoices\": [\n    {\n      \"invoice_number\": {\n        \"printed\": \"NW-1042\",\n        \"why_empty\": null,\n        \"label\": \"Invoice no.\"\n      },\n      \"invoice_date\": {\n        \"printed\": \"14 March 2026\",\n        \"why_empty\": null,\n        \"label\": \"Invoice date\"\n      },\n      \"supplier\": {\n        \"printed\": \"Northwind Paper Co.\",\n        \"why_empty\": null,\n        \"label\": null\n      },\n      \"customer\": {\n        \"printed\": \"Example Clinic\",\n        \"why_empty\": null,\n        \"label\": \"Bill to\"\n      },\n      \"currency\": {\n        \"printed\": \"USD\",\n        "
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "MAX_TOKENS",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 1897,
+    "candidatesTokenCount": 184,
+    "totalTokenCount": 2081,
+    "promptTokensDetails": [
+      {
+        "modality": "IMAGE",
+        "tokenCount": 1102
+      },
+      {
+        "modality": "TEXT",
+        "tokenCount": 795
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.1-flash-lite"
+}

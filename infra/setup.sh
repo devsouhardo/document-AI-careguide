@@ -7,7 +7,7 @@ set -euo pipefail
 
 : "${PROJECT:?}" "${BUCKET:?}" "${SITE_ORIGIN:?}" "${GITHUB_REPO:?}"
 REGION=${REGION:-us-east1}
-SECRETS=(DATABASE_URL)
+SECRETS=(DATABASE_URL GEMINI_API_KEY)
 FOLDER=$(cd "$(dirname "$0")" && pwd)
 NUMBER=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
 APP=careguide-app@$PROJECT.iam.gserviceaccount.com

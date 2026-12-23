@@ -1,0 +1,158 @@
+"""Turns printed text into a value, or says that it could mean more than one thing."""
+
+import re
+import unicodedata
+from collections.abc import Iterable
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+
+type Mark = Literal[".", ","]
+
+
+class Unclear(Exception):
+    """The text can be read, but doesn't have exactly one meaning."""
+
+
+SIGN = r"(?:[A-Z]{3}|US\$|[A-Z]{1,2}\$|Rs\.?|RM|Rp\.?|kr\.?|zł|[$€£¥₹₩₺₫฿])"
+NUMBER = re.compile(rf"^(?:{SIGN}\s*)?(-?)\s*(?:{SIGN}\s*)?([\d.,' ]*\d)\s*(-?)\s*(?:{SIGN})?$")
+GROUPED = {
+    ".": re.compile(r"^[1-9]\d{0,2}(?:,\d{2,3})*,\d{3}(?:\.\d+)?$|^\d+(?:\.\d+)?$"),
+    ",": re.compile(r"^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?$|^\d+(?:,\d+)?$"),
+}
+
+
+def _digits(text: str) -> tuple[bool, str] | None:
+    """Take off the sign and currency. None when this isn't a single number."""
+    plain = unicodedata.normalize("NFKC", text).replace("\u2212", "-").strip()
+    negative = plain.startswith("(") and plain.endswith(")")
+    found = NUMBER.match(plain[1:-1].strip() if negative else plain)
+    if not found:
+        return None
+    before, digits, after = found.groups()
+    # A space or apostrophe can only separate thousands: `1 234,50`, `1'234.50`.
+    if re.search(r"[' ]", digits) and not re.fullmatch(
+        r"\d{1,3}(?:[' ]\d{3})+(?:[.,]\d+)?", digits
+    ):
+        return None
+    return negative or bool(before or after), re.sub(r"[' ]", "", digits)
+
+
+def _readings(digits: str) -> dict[Mark, Decimal]:
+    """What the digits mean with a point, and with a comma, as the decimal mark."""
+    found: dict[Mark, Decimal] = {}
+    if GROUPED["."].match(digits):
+        found["."] = Decimal(digits.replace(",", ""))
+    if GROUPED[","].match(digits):
+        found[","] = Decimal(digits.replace(".", "").replace(",", "."))
+    return found
+
+
+def decimal_mark(texts: Iterable[str]) -> Mark | None:
+    """The mark a document uses, when its unambiguous numbers all agree."""
+    marks: set[Mark] = set()
+    for text in texts:
+        number = _digits(text)
+        readings = _readings(number[1]) if number else {}
+        if len(readings) == 1:
+            marks |= readings.keys()
+    return marks.pop() if len(marks) == 1 else None
+
+
+def amount(text: str, mark: Mark | None = None) -> Decimal:
+    """`1.234` is 1,234 or 1.234. Only the document's other numbers can say which."""
+    number = _digits(text)
+    readings = _readings(number[1]) if number else {}
+    if mark in readings:
+        value = readings[mark]
+    elif len(set(readings.values())) == 1:
+        value = next(iter(readings.values()))
+    else:
+        raise Unclear
+    return -value if number and number[0] else value
+
+
+MONTHS = {
+    name: number
+    for number, names in enumerate(
+        (
+            ("january", "jan"),
+            ("february", "feb"),
+            ("march", "mar"),
+            ("april", "apr"),
+            ("may",),
+            ("june", "jun"),
+            ("july", "jul"),
+            ("august", "aug"),
+            ("september", "sep", "sept"),
+            ("october", "oct"),
+            ("november", "nov"),
+            ("december", "dec"),
+        ),
+        start=1,
+    )
+    for name in names
+}
+WEEKDAY = re.compile(r"^(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?\b[\s,.]*")
+TIME = re.compile(
+    r"[\s,T]+(?:at\s+)?\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?\s*$", re.IGNORECASE
+)
+
+
+def day(text: str) -> date:
+    """`14/03/2026` can only be March. `03/04/2026` is March or April, so it is unclear."""
+    plain = TIME.sub("", unicodedata.normalize("NFKC", text).strip()).lower()
+    parts = re.split(r"[\s./,\-]+", WEEKDAY.sub("", plain).strip(" .,"))
+    parts = [re.sub(r"^(\d{1,2})(?:st|nd|rd|th)$", r"\1", part) for part in parts if part != "of"]
+    if len(parts) == 1:
+        # 14Mar2026
+        parts = re.findall(r"\d+|[a-z]+", parts[0]) if re.search("[a-z]", parts[0]) else parts
+    if len(parts) != 3:
+        raise Unclear
+    possible = {found for order in ("dmy", "mdy", "ymd") if (found := _in_order(parts, order))}
+    if len(possible) != 1:
+        raise Unclear
+    return possible.pop()
+
+
+def _in_order(parts: list[str], order: str) -> date | None:
+    named = dict(zip(order, parts, strict=True))
+    year, month, number = named["y"], named["m"], named["d"]
+    if order == "ymd" and len(year) != 4:
+        return None
+    if not (year.isdecimal() and len(year) in (2, 4) and number.isdecimal() and len(number) <= 2):
+        return None
+    if not (month in MONTHS or (month.isdecimal() and len(month) <= 2)):
+        return None
+    try:
+        full = int(year) if len(year) == 4 else 2000 + int(year)
+        return date(full, MONTHS.get(month) or int(month), int(number))
+    except ValueError:
+        return None
+
+
+# Signs that stand for one currency. `$`, `¥` and `kr` are used by several, so they are unclear.
+SIGNS = {
+    "€": "EUR", "£": "GBP", "₹": "INR", "₩": "KRW", "₺": "TRY", "₫": "VND", "฿": "THB",
+    "US$": "USD", "A$": "AUD", "C$": "CAD", "CA$": "CAD", "AU$": "AUD", "NZ$": "NZD", "HK$": "HKD",
+    "S$": "SGD", "R$": "BRL", "RM": "MYR", "ZŁ": "PLN", "RP": "IDR",
+}  # fmt: skip
+CODES = frozenset(
+    "AED ARS AUD BDT BGN BHD BRL CAD CHF CLP CNY COP CZK DKK EGP EUR GBP GHS HKD HUF IDR ILS INR "
+    "ISK JOD JPY KES KRW KWD LKR MAD MXN MYR NGN NOK NPR NZD OMR PEN PHP PKR PLN QAR RON RSD RUB "
+    "SAR SEK SGD THB TND TRY TWD UAH UGX USD UYU VND ZAR".split()
+)
+
+
+def currency(text: str) -> str:
+    plain = unicodedata.normalize("NFKC", text).upper().strip(" .:()")
+    codes: set[str] = set(re.findall(r"[A-Z]{3}", plain)) & CODES
+    if len(codes) == 1:
+        return codes.pop()
+    if plain in SIGNS:
+        return SIGNS[plain]
+    raise Unclear
+
+
+def words(text: str) -> str:
+    return " ".join(text.split())

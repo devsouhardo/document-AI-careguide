@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     clerk_issuer: str
     # The Cloud Run job to start when there is work, or `local` for a process on this machine.
     worker_job: str
+    # Without it everything works except reading values from a page.
+    gemini_api_key: str = ""
     # Set only for local work and tests, where a stand-in replaces Google Cloud Storage.
     storage_emulator_url: str | None = None
 

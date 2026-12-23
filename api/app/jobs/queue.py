@@ -13,6 +13,14 @@ CLAIM = timedelta(minutes=3)
 WAITS = (timedelta(seconds=2), timedelta(seconds=15), timedelta(seconds=60))
 TRIES = len(WAITS) + 1
 
+# The task that puts a file together. It waits until the file has no other task left.
+LAST = "build_result"
+READY = f"""
+    (kind <> '{LAST}' OR NOT EXISTS (
+        SELECT 1 FROM jobs other WHERE other.document_id = jobs.document_id
+            AND other.id <> jobs.id AND other.status IN ('waiting', 'running')))
+"""  # noqa: S608 - LAST is the fixed text above
+
 
 @dataclass(frozen=True)
 class Job:
@@ -60,18 +68,18 @@ def claim() -> Job | None:
     """Take the next task that is due. SKIP LOCKED means two workers never take the same one."""
     with connect() as db:
         row = db.execute(
-            """
+            f"""
             UPDATE jobs SET status = 'running', attempts = attempts + 1,
                 claim_id = %(claim)s, claimed_until = now() + %(lasts)s
             WHERE id = (
                 SELECT id FROM jobs
-                WHERE (status = 'waiting' AND run_after <= now())
-                    OR (status = 'running' AND claimed_until < now())
+                WHERE ((status = 'waiting' AND run_after <= now())
+                    OR (status = 'running' AND claimed_until < now())) AND {READY}
                 ORDER BY run_after, page_number NULLS FIRST
                 LIMIT 1 FOR UPDATE SKIP LOCKED
             )
             RETURNING id, claim_id, owner_id, document_id, page_number, kind, attempts
-            """,
+            """,  # noqa: S608 - READY is the fixed text above
             {"claim": uuid4(), "lasts": CLAIM},
         ).fetchone()
     return Job(**row) if row else None
@@ -81,8 +89,11 @@ def next_due() -> timedelta | None:
     """How long until a task can be taken, or None when no work is left."""
     with connect() as db:
         row = db.execute(
-            "SELECT min(CASE status WHEN 'waiting' THEN run_after ELSE claimed_until END) - now() "
-            "AS wait FROM jobs WHERE status IN ('waiting', 'running')"
+            f"""
+            SELECT min(CASE status WHEN 'waiting' THEN run_after ELSE claimed_until END) - now()
+                AS wait
+            FROM jobs WHERE status IN ('waiting', 'running') AND {READY}
+            """  # noqa: S608 - READY is the fixed text above
         ).fetchone()
     assert row  # noqa: S101 - an aggregate always returns a row
     wait: timedelta | None = row["wait"]

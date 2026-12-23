@@ -1,0 +1,43 @@
+# Reading values with AI
+
+After a page has been [read](files.md), an AI copies the values from it. It may only copy: our own code turns the text into dates and numbers, finds it on the page, and refuses what isn't there.
+
+| Step | What it does |
+| --- | --- |
+| `extract_page` | Sends one page to the AI and saves the reply |
+| `build_result` | Runs once, after every page. Turns the replies into the [result format](result-format.md) and saves it |
+
+`GET /documents/{id}/result` returns it.
+
+## The request
+
+[`gemini.py`](../api/app/extraction/gemini.py) sends one page at a time to Gemini 3.1 Flash-Lite: the picture, the page's text, and the instructions. The reply must fit [`reply.py`](../api/app/extraction/reply.py), which holds, for each value, the text as printed, the label beside it, and why it is empty. There is no field for a converted or calculated value.
+
+A page can have several invoices, or none.
+
+## What is refused
+
+- **A cut-off reply.** It is a failure, even if the part that arrived looks complete.
+- **A reply in another shape.** It is saved and asked for again.
+- **A number that isn't in the page's own text.** The AI worked it out or made it up. The value becomes empty, with a failed `on_page` check that says what the AI gave.
+- **Text with two meanings.** `03/04/2026`, `$` and `1.234` stay `unclear`, unless the invoice's other numbers show which decimal mark it uses.
+
+A scan has no text to compare with, so its page fails with a plain reason until #21.
+
+## Instructions hidden in a document
+
+The page's text is sent as one JSON string, apart from our instructions, and the prompt says that it is only material to copy. `trap-text-for-the-ai.pdf` tests this. Even if an AI did obey, a total that isn't printed is refused.
+
+## Prompts
+
+[`api/prompts/`](../api/prompts/) has one file per version. **Never edit a version that has been used.** Copy it to the next number and change `PROMPT` in `gemini.py`.
+
+## Saved replies
+
+Every reply goes into `ai_calls`, the unusable ones too, with its prompt version, model and size. A usable one is found again by a fingerprint of the whole request, so the same page, prompt and model never cost a second call.
+
+The tests never call the AI. They use real replies saved in [`api/tests/replies/`](../api/tests/replies/).
+
+## Privacy
+
+Careguide uses Gemini's free tier. Under [Google's terms](https://ai.google.dev/gemini-api/terms#data-use-unpaid), content sent through it may be used to improve Google's products, and people may read it. So **no private invoice should be uploaded** until the key belongs to a paid project, where this doesn't apply.

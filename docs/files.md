@@ -10,7 +10,7 @@ An uploaded file becomes pages. Each page gives three things, whichever way it w
 
 Boxes are fractions of the page as displayed, from its top left corner, as in the [result format](result-format.md).
 
-Two steps do it: `open_file` counts the pages and queues `read_page` for each. See [jobs.md](jobs.md).
+Two steps do it: `open_file` counts the pages and queues `read_page` for each. What the pages say is then read by [extraction](extraction.md). See [jobs.md](jobs.md).
 
 ## Digital PDFs
 

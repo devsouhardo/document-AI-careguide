@@ -11,10 +11,12 @@ from google.api_core.exceptions import NotFound
 from app.db import Connection, connect
 from app.files import pdf
 from app.files.page import WORDS, UnreadableFile
-from app.jobs import Job, JobError, Save, add
+from app.jobs import LAST, Job, JobError, Save, add
 from app.storage import bucket
 
 OPEN, READ = "open_file", "read_page"
+# What follows, in app/extraction/steps.py.
+EXTRACT, BUILD = "extract_page", LAST
 MOST_PAGES = 1000
 
 # The last file used, kept because a worker usually reads many pages of the same one.
@@ -41,6 +43,7 @@ def open_file(job: Job) -> Save:
     def save(db: Connection) -> None:
         db.execute("UPDATE documents SET page_count = %s WHERE id = %s", [pages, job.document_id])
         add(db, job.owner_id, job.document_id, READ, range(1, pages + 1))
+        add(db, job.owner_id, job.document_id, BUILD)
 
     return save
 
@@ -74,6 +77,7 @@ def read_page(job: Job) -> Save:
                 page.height,
             ],
         )
+        add(db, job.owner_id, job.document_id, EXTRACT, [job.page_number or 0])
 
     return save
 
