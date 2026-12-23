@@ -1,0 +1,149 @@
+{
+ "file": "mixed-15.pdf",
+ "read_at": "2026-12-23T18:33:00+00:00",
+ "status": "done",
+ "error": null,
+ "seconds": {
+  "upload": 4.2,
+  "reading": 153.3,
+  "stages": {
+   "open_file": {
+    "tasks": 1,
+    "seconds": 13.9
+   },
+   "read_page": {
+    "tasks": 15,
+    "seconds": 24.2
+   },
+   "extract_page": {
+    "tasks": 15,
+    "seconds": 111.0
+   },
+   "check_result": {
+    "tasks": 1,
+    "seconds": 2.4
+   },
+   "build_result": {
+    "tasks": 1,
+    "seconds": 1.9
+   }
+  }
+ },
+ "failed_tries": 0,
+ "ai_requests": [
+  {
+   "model": "gemini-3.1-flash-lite",
+   "outcome": "ok",
+   "requests": 15,
+   "input_tokens": 29024,
+   "output_tokens": 16838,
+   "average_ms": 5775,
+   "slowest_ms": 12364
+  }
+ ],
+ "scans_sent": 1,
+ "pages": [
+  {
+   "page": 1,
+   "state": "done",
+   "outcome": "used",
+   "detail": null
+  },
+  {
+   "page": 2,
+   "state": "done",
+   "outcome": "used",
+   "detail": null
+  },
+  {
+   "page": 3,
+   "state": "done",
+   "outcome": "used",
+   "detail": null
+  },
+  {
+   "page": 4,
+   "state": "done",
+   "outcome": "used",
+   "detail": null
+  },
+  {
+   "page": 5,
+   "state": "done",
+   "outcome": "used",
+   "detail": null
+  },
+  {
+   "page": 6,
+   "state": "done",
+   "outcome": "used",
+   "detail": null
+  },
+  {
+   "page": 7,
+   "state": "done",
+   "outcome": "irrelevant",
+   "detail": "This page has no invoice"
+  },
+  {
+   "page": 8,
+   "state": "done",
+   "outcome": "used",
+   "detail": null
+  },
+  {
+   "page": 9,
+   "state": "done",
+   "outcome": "used",
+   "detail": null
+  },
+  {
+   "page": 10,
+   "state": "done",
+   "outcome": "used",
+   "detail": null
+  },
+  {
+   "page": 11,
+   "state": "done",
+   "outcome": "used",
+   "detail": null
+  },
+  {
+   "page": 12,
+   "state": "done",
+   "outcome": "used",
+   "detail": null
+  },
+  {
+   "page": 13,
+   "state": "done",
+   "outcome": "used",
+   "detail": null
+  },
+  {
+   "page": 14,
+   "state": "done",
+   "outcome": "irrelevant",
+   "detail": "This page has no invoice"
+  },
+  {
+   "page": 15,
+   "state": "done",
+   "outcome": "used",
+   "detail": null
+  }
+ ],
+ "to_review": 46,
+ "values": 480,
+ "right": 480,
+ "silent_errors": [
+  0,
+  434
+ ],
+ "sent_to_review": [
+  46,
+  480
+ ],
+ "mistakes": []
+}
