@@ -5,5 +5,5 @@ One page per subject, added by the issue that builds it:
 | Page | Issue |
 | --- | --- |
 | [`result-format.md`](result-format.md) | #8 |
-| `database.md` | #9 |
+| [`database.md`](database.md) | #9 |
 | `deploy.md` | #10 |
