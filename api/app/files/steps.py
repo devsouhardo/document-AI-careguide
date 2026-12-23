@@ -12,7 +12,7 @@ from app.db import Connection, connect
 from app.files import apart, inspect, ocr, route
 from app.files.page import WORDS, PageContent, UnreadableFile
 from app.files.route import Route
-from app.jobs import LAST, Job, JobError, Save, add, redo
+from app.jobs import LAST, Job, JobError, Save, add, limits, redo
 from app.storage import bucket
 
 OPEN, READ, SCAN = "open_file", "read_page", "scan_page"
@@ -46,6 +46,9 @@ def open_file(job: Job) -> Save:
 def read_page(job: Job) -> Save:
     """Keep the page's text in the database, and its picture and word positions in storage."""
     assert job.page_number  # noqa: S101 - this step is only queued for pages
+    if job.attempts == 1:
+        # Another try at the same page isn't counted again.
+        limits.take_page(job.owner_id)
     page = open_page(job)
     chosen = route.choose(page)
     if chosen.source == "ocr":

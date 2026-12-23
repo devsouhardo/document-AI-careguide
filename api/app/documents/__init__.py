@@ -1,7 +1,7 @@
 """Uploaded files. See docs/uploads.md."""
 
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -62,6 +62,9 @@ class Document(BaseModel):
     page_count: int | None
     error: str | None
     created_at: datetime
+    # Set while the file waits for a daily limit to reset.
+    paused_until: datetime | None
+    paused_why: str | None
 
 
 @router.post("", status_code=201)
@@ -87,7 +90,11 @@ def complete_upload(document_id: UUID, owner: Owner) -> dict[str, Any]:
 @router.get("/{document_id}", response_model=Document)
 def get_document(document_id: UUID, owner: Owner) -> dict[str, Any]:
     with connect() as db:
-        return load(db, "documents", document_id, owner)
+        document = load(db, "documents", document_id, owner)
+    if document["paused_until"] and document["paused_until"] <= datetime.now(UTC):
+        # It goes on as soon as a worker takes it.
+        document |= {"paused_until": None, "paused_why": None}
+    return document
 
 
 @router.get("/{document_id}/sheets")

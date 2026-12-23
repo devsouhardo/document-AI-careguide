@@ -3,8 +3,9 @@
 import base64
 import hashlib
 import json
+import re
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 from time import monotonic
@@ -43,6 +44,8 @@ class Answer:
     # What went wrong, in words for the person.
     problem: str | None = None
     retry: bool = False
+    # Which of Google's limits was reached, if that is why there is no answer.
+    limit: Literal["minute", "day"] | None = None
     input_tokens: int | None = None
     output_tokens: int | None = None
     milliseconds: int = 0
@@ -115,25 +118,38 @@ def ask(
             timeout=SILENCE,
             stream=True,
         ) as response:
-            pieces = []
+            pieces, other = [], b""
             for line in response.iter_lines():
                 if monotonic() - started > TIMEOUT:
                     raise requests.Timeout
                 if response.ok and line.startswith(b"data:"):
                     pieces.append(json.loads(line[5:]))
+                elif not response.ok and len(other) < 100_000:
+                    other += line
         body = join(pieces)
     except requests.RequestException, ValueError:
         return Answer("error", problem="The AI didn't answer", retry=True)
+    if response.status_code == 429:
+        return refused(other.decode(errors="replace"))
     answer = understand(response.status_code, body, shape)
     usage = body["usageMetadata"]
+    return replace(
+        answer,
+        input_tokens=usage.get("promptTokenCount"),
+        output_tokens=usage.get("candidatesTokenCount"),
+        milliseconds=round((monotonic() - started) * 1000),
+    )
+
+
+def refused(body: str) -> Answer:
+    """Google names the limit in an ID such as `GenerateRequestsPerDayPerProjectPerModel`.
+    Without a name it is taken for the shorter one."""
+    daily = re.search(r"per_?day|daily|quota_exceeded", body, re.IGNORECASE)
     return Answer(
-        answer.outcome,
-        answer.text,
-        answer.problem,
-        answer.retry,
-        usage.get("promptTokenCount"),
-        usage.get("candidatesTokenCount"),
-        round((monotonic() - started) * 1000),
+        "error",
+        problem="The AI's limit was reached",
+        retry=True,
+        limit="day" if daily else "minute",
     )
 
 
@@ -153,8 +169,6 @@ def join(pieces: Iterable[dict[str, Any]]) -> dict[str, Any]:
 
 def understand(status: int, body: Any, shape: type[BaseModel] = PageReply) -> Answer:
     """Sort an answer into usable or not. Anything unexpected is a failure, never a short result."""
-    if status == 429:
-        return Answer("error", problem="The AI's limit was reached", retry=True)
     if status != 200:
         return Answer("error", problem="The AI couldn't answer", retry=status >= 500)
     candidates = body.get("candidates") or [{}]

@@ -107,7 +107,8 @@ def test_only_positions_and_sizes_are_floating_point(db: Connection) -> None:
 def test_every_table_has_a_required_owner(db: Connection) -> None:
     rows = db.execute(
         "SELECT table_name FROM information_schema.tables "
-        "WHERE table_schema = 'public' AND table_name NOT IN ('schema_migrations', 'usage_counts') "
+        "WHERE table_schema = 'public' "
+        "AND table_name NOT IN ('schema_migrations', 'usage_counts', 'ai_limits') "
         "AND table_name NOT IN (SELECT table_name FROM information_schema.columns "
         "WHERE column_name = 'owner_id' AND is_nullable = 'NO')"
     ).fetchall()

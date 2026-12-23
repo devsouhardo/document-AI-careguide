@@ -6,6 +6,7 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 from app.db import Connection, connect
+from app.jobs.limits import SHORT, Paused
 
 # Longer than any step may take. A claim older than this belonged to a worker that died.
 CLAIM = timedelta(minutes=3)
@@ -158,6 +159,41 @@ def fail(job: Job, message: str, *, retry: bool) -> bool:
     return True
 
 
+def pause(job: Job, reason: Paused) -> bool:
+    """Put the task back until a limit resets. This doesn't count as a try, or as a failure."""
+    wait = reason.wait
+    with connect() as db:
+        if not _still_ours(db, job):
+            return False
+        db.execute(
+            "UPDATE jobs SET status = 'waiting', attempts = attempts - 1, claim_id = NULL, "
+            "claimed_until = NULL, error = NULL, run_after = now() + %s WHERE id = %s",
+            [wait, job.id],
+        )
+        if wait > SHORT:
+            record(db, job, "paused", str(reason))
+    # The same task for other pages would only find the same limit. Tasks and files that another
+    # worker holds are skipped, so two workers never wait for each other.
+    others = {"kind": job.kind, "owner": job.owner_id if reason.owner_only else None}
+    with connect() as db:
+        db.execute(
+            "UPDATE jobs SET run_after = now() + %(wait)s WHERE id IN (SELECT id FROM jobs "
+            "WHERE status = 'waiting' AND kind = %(kind)s AND run_after < now() + %(wait)s "
+            "AND owner_id = coalesce(%(owner)s, owner_id) FOR UPDATE SKIP LOCKED)",
+            others | {"wait": wait},
+        )
+        if wait > SHORT:
+            db.execute(
+                "UPDATE documents SET paused_until = %(until)s, paused_why = %(why)s "
+                "WHERE id IN (SELECT id FROM documents WHERE status = 'processing' "
+                "AND paused_until IS DISTINCT FROM %(until)s "
+                "AND owner_id = coalesce(%(owner)s, owner_id) AND id IN (SELECT document_id "
+                "FROM jobs WHERE status = 'waiting' AND kind = %(kind)s) FOR UPDATE SKIP LOCKED)",
+                others | {"until": reason.until, "why": str(reason)},
+            )
+    return True
+
+
 def record(db: Connection, job: Job, event: str, detail: str | None = None) -> None:
     db.execute(
         "INSERT INTO processing_history (owner_id, document_id, page_number, event, detail) "
@@ -192,7 +228,7 @@ def _close_document(db: Connection, job: Job) -> None:
             FROM jobs WHERE document_id = %(document)s
                 AND NOT (status = 'failed' AND kind = ANY(%(optional)s))
         )
-        UPDATE documents SET finished_at = now(),
+        UPDATE documents SET finished_at = now(), paused_until = NULL, paused_why = NULL,
             status = CASE WHEN file_error IS NOT NULL
                 OR (pages > 0 AND cardinality(failed_pages) = pages) THEN 'failed' ELSE 'done' END,
             error = CASE WHEN file_error IS NOT NULL THEN file_error

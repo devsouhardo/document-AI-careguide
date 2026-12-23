@@ -16,7 +16,7 @@ from app.extraction.assemble import ReadPage, assemble
 from app.extraction.reply import PageReply
 from app.jobs import limits
 from app.schema.result import Invoice
-from app.settings import ROOT
+from app.settings import ROOT, get_settings
 from tests.test_database import add_document
 from tests.test_evidence import PAGE, RIGHT, ROWS, copied, printed, problem, swapped
 from tests.test_pdf import upload
@@ -215,8 +215,9 @@ def test_every_reading_is_kept(
 def test_no_readings_left_today_means_a_person_looks(
     db: Connection, document: UUID, asked: Asked, replies: dict[str, Any]
 ) -> None:
-    for _ in range(20):
-        assert limits.reserve(reread.HARDEST, limits.day(), 20)
+    a_day = get_settings().ai_limits[reread.HARDEST][1]
+    for _ in range(a_day):
+        assert limits.reserve(reread.HARDEST, limits.day(), a_day)
     replies[reread.SECOND] = receipt(total="24.00")
     worker.run()
 

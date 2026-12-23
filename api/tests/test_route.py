@@ -152,7 +152,7 @@ def test_when_the_ai_sees_another_total_ocr_settles_it(
     asked: list[dict[str, Any]] = []
 
     def ask(request: dict[str, Any], shape: object, model: str | None = None) -> gemini.Answer:
-        if model is None:
+        if model == gemini.MODEL:
             asked.append(request)
         return seen("840.00")
 

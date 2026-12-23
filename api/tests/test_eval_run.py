@@ -27,7 +27,7 @@ class FakeAI:
 
     def __call__(self, request: dict[str, Any]) -> gemini.Answer:
         self.calls += 1
-        return self.answers.pop(0) if self.answers else gemini.Answer("ok", REPLY, None, False, 9)
+        return self.answers.pop(0) if self.answers else gemini.Answer("ok", REPLY, input_tokens=9)
 
 
 @pytest.fixture(autouse=True)
@@ -88,7 +88,7 @@ def test_a_refused_key_is_never_scored(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_pages_that_gave_nothing_are_named_and_count_as_missed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    use(monkeypatch, gemini.Answer("cut_off", "{", "Too long", False, 9))
+    use(monkeypatch, gemini.Answer("cut_off", "{", "Too long", input_tokens=9))
     monkeypatch.setattr(ocr, "ask", lambda image: BLANK)
     some = pages(WITH_A_SCAN)
     ask(some)
