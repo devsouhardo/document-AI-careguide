@@ -60,7 +60,7 @@ typecheck-web:
 test: test-api test-web ## Run the tests
 
 test-api: db
-	cd api && uv run pytest
+	cd api && uv run pytest --numprocesses 4
 
 test-web:
 	cd web && pnpm test

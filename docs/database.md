@@ -9,7 +9,7 @@ Postgres with pgvector. The tables are plain SQL files in [`api/migrations/`](..
 
 Locally, in CI and when deployed, the same command runs. All waiting files are applied in one transaction, so a failure leaves the database as it was. That also means a migration can't use `CREATE INDEX CONCURRENTLY`.
 
-Tests use their own database, `careguide_test`, which is rebuilt on every run. Your local data is never touched.
+Tests use their own databases, named `careguide_test_...`, which are rebuilt on every run. Your local data is never touched.
 
 ## Tables
 
