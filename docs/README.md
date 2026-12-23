@@ -8,3 +8,4 @@ One page per subject, added by the issue that builds it:
 | [`database.md`](database.md) | #9 |
 | [`deploy.md`](deploy.md) | #10 |
 | [`auth.md`](auth.md) | #11 |
+| [`jobs.md`](jobs.md) | #12 |

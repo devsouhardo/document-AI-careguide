@@ -34,7 +34,7 @@ module = ["google.cloud", "google.cloud.storage"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = ["app.storage"]
+module = ["app.storage", "app.jobs.start"]
 disallow_untyped_calls = false
 
 [tool.pytest.ini_options]

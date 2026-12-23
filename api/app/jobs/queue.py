@@ -1,0 +1,172 @@
+"""The queue: add, claim, save, fail. Every function here is one short transaction."""
+
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from datetime import timedelta
+from uuid import UUID, uuid4
+
+from app.db import Connection, connect
+
+# Longer than any step may take. A claim older than this belonged to a worker that died.
+CLAIM = timedelta(minutes=3)
+# How long to wait after each failed try. When they run out, the task has failed.
+WAITS = (timedelta(seconds=2), timedelta(seconds=15), timedelta(seconds=60))
+TRIES = len(WAITS) + 1
+
+
+@dataclass(frozen=True)
+class Job:
+    id: UUID
+    claim_id: UUID
+    owner_id: str
+    document_id: UUID
+    page_number: int | None
+    kind: str
+    attempts: int
+
+
+class JobError(Exception):
+    """A failure to show the person, in plain words and without any text from the file."""
+
+    def __init__(self, message: str, *, retry: bool) -> None:
+        super().__init__(message)
+        self.retry = retry
+
+
+type Save = Callable[[Connection], None]
+"""Writes a step's result. It runs in the same transaction that marks the task as done."""
+type Step = Callable[[Job], Save]
+"""Does the slow part, with no transaction open, and returns how to save it."""
+
+
+def add(
+    db: Connection,
+    owner_id: str,
+    document_id: UUID,
+    kind: str,
+    pages: Iterable[int] | None = None,
+) -> None:
+    """Queue one task for the whole file, or one for each page. Adding a task twice does nothing."""
+    numbers: list[int | None] = [None] if pages is None else [*pages]
+    with db.cursor() as cursor:
+        cursor.executemany(
+            "INSERT INTO jobs (owner_id, document_id, kind, page_number) VALUES (%s, %s, %s, %s) "
+            "ON CONFLICT (document_id, kind, page_number) DO NOTHING",
+            [(owner_id, document_id, kind, page) for page in numbers],
+        )
+
+
+def claim() -> Job | None:
+    """Take the next task that is due. SKIP LOCKED means two workers never take the same one."""
+    with connect() as db:
+        row = db.execute(
+            """
+            UPDATE jobs SET status = 'running', attempts = attempts + 1,
+                claim_id = %(claim)s, claimed_until = now() + %(lasts)s
+            WHERE id = (
+                SELECT id FROM jobs
+                WHERE (status = 'waiting' AND run_after <= now())
+                    OR (status = 'running' AND claimed_until < now())
+                ORDER BY run_after, page_number NULLS FIRST
+                LIMIT 1 FOR UPDATE SKIP LOCKED
+            )
+            RETURNING id, claim_id, owner_id, document_id, page_number, kind, attempts
+            """,
+            {"claim": uuid4(), "lasts": CLAIM},
+        ).fetchone()
+    return Job(**row) if row else None
+
+
+def next_due() -> timedelta | None:
+    """How long until a task can be taken, or None when no work is left."""
+    with connect() as db:
+        row = db.execute(
+            "SELECT min(CASE status WHEN 'waiting' THEN run_after ELSE claimed_until END) - now() "
+            "AS wait FROM jobs WHERE status IN ('waiting', 'running')"
+        ).fetchone()
+    assert row  # noqa: S101 - an aggregate always returns a row
+    wait: timedelta | None = row["wait"]
+    return wait
+
+
+def finish(job: Job, save: Save) -> bool:
+    """Save the result and mark the task done, together. False if the claim was lost."""
+    with connect() as db:
+        if not _still_ours(db, job):
+            return False
+        save(db)
+        db.execute(
+            "UPDATE jobs SET status = 'done', claim_id = NULL, claimed_until = NULL, error = NULL, "
+            "finished_at = now() WHERE id = %s",
+            [job.id],
+        )
+        record(db, job, f"{job.kind}_done")
+        _close_document(db, job)
+    return True
+
+
+def fail(job: Job, message: str, *, retry: bool) -> bool:
+    """Put the task back to try later, or give up on it. The other pages carry on either way."""
+    again = retry and job.attempts < TRIES
+    with connect() as db:
+        if not _still_ours(db, job):
+            return False
+        db.execute(
+            "UPDATE jobs SET status = %s, claim_id = NULL, claimed_until = NULL, error = %s, "
+            "run_after = now() + %s, finished_at = CASE WHEN %s THEN NULL ELSE now() END "
+            "WHERE id = %s",
+            [
+                "waiting" if again else "failed",
+                message,
+                WAITS[job.attempts - 1] if again else timedelta(0),
+                again,
+                job.id,
+            ],
+        )
+        record(db, job, f"{job.kind}_{'retry' if again else 'failed'}", message)
+        _close_document(db, job)
+    return True
+
+
+def record(db: Connection, job: Job, event: str, detail: str | None = None) -> None:
+    db.execute(
+        "INSERT INTO processing_history (owner_id, document_id, page_number, event, detail) "
+        "VALUES (%s, %s, %s, %s, %s)",
+        [job.owner_id, job.document_id, job.page_number, event, detail],
+    )
+
+
+def _still_ours(db: Connection, job: Job) -> bool:
+    """Lock the document, then the task. A task another worker has taken over is not ours."""
+    # The document's lock lets the last two tasks of a file finish one after the other, so the
+    # second one sees that nothing is left. This kind of lock doesn't block adding pages.
+    db.execute("SELECT 1 FROM documents WHERE id = %s FOR NO KEY UPDATE", [job.document_id])
+    return (
+        db.execute(
+            "SELECT 1 FROM jobs WHERE id = %s AND claim_id = %s FOR UPDATE", [job.id, job.claim_id]
+        ).fetchone()
+        is not None
+    )
+
+
+def _close_document(db: Connection, job: Job) -> None:
+    """When no task is left, say how the file ended. Failed pages are named, never hidden."""
+    db.execute(
+        """
+        WITH tasks AS (
+            SELECT count(*) FILTER (WHERE status IN ('waiting', 'running')) AS left_to_do,
+                count(DISTINCT page_number) FILTER (WHERE status = 'failed') AS failed_pages,
+                count(DISTINCT page_number) AS pages,
+                min(error) FILTER (WHERE status = 'failed' AND page_number IS NULL) AS file_error
+            FROM jobs WHERE document_id = %(document)s
+        )
+        UPDATE documents SET finished_at = now(),
+            status = CASE WHEN file_error IS NOT NULL
+                OR (pages > 0 AND failed_pages = pages) THEN 'failed' ELSE 'done' END,
+            error = CASE WHEN file_error IS NOT NULL THEN file_error
+                WHEN failed_pages > 0
+                THEN format('%%s of %%s pages could not be read', failed_pages, pages) END
+        FROM tasks WHERE id = %(document)s AND left_to_do = 0
+        """,
+        {"document": job.document_id},
+    )
