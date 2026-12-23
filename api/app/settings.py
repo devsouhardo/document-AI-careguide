@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     worker_job: str
     # Without it everything works except reading values from a page.
     gemini_api_key: str = ""
+    # How many tasks one worker does at once. A page takes the AI about 6 seconds and at most about
+    # 12, so 3 requests at a time reach the 15 a minute below even when it is slow. The fourth
+    # task is the one that opens files. More would only wait, and be lost in a crash.
+    tasks_at_once: int = Field(default=4, ge=1)
     # Google's free limits for each model: requests in a minute, and in a day.
     ai_limits: dict[str, tuple[Annotated[int, Field(ge=1)], Annotated[int, Field(ge=0)]]] = {
         "gemini-3.1-flash-lite": (15, 500),

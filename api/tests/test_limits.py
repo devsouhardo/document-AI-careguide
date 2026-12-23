@@ -276,9 +276,22 @@ def test_a_minutes_limit_only_slows_the_work(
     allow(monkeypatch, 4, 100)
     monkeypatch.setattr(limits, "MINUTE", timedelta(seconds=0.3))
     monkeypatch.setattr(limits, "now", lambda: datetime.now(UTC))
+    counted: list[datetime] = []
+    take_call = limits.take_call
+
+    def count(model: str) -> None:
+        at = take_call(model)
+        if model == MODEL:
+            counted.append(at)
+
+    monkeypatch.setattr(limits, "take_call", count)
     start(db, SAMPLE)
 
     worker.run()
+
+    assert len(counted) == len(asked)
+    for begin in counted:
+        assert sum(begin <= at < begin + limits.MINUTE for at in counted) <= 4
 
     row = db.execute("SELECT status, error, paused_why FROM documents").fetchone()
     # Page 9 is a scan, and the tests have no OCR.
@@ -286,3 +299,31 @@ def test_a_minutes_limit_only_slows_the_work(
     assert row == {"status": "done", "error": failed, "paused_why": None}
     assert len(asked) > 4
     assert calls_for_one_page(db) == 1
+
+
+def test_one_worker_has_several_requests_under_way(
+    db: Connection, monkeypatch: pytest.MonkeyPatch, clock: Clock
+) -> None:
+    allow(monkeypatch, 100, 100)
+    together = threading.Barrier(3)
+    sent: list[str] = []
+    lock = threading.Lock()
+
+    def ask(request: dict[str, Any], shape: object, model: str = MODEL) -> gemini.Answer:
+        with lock:
+            sent.append(model)
+            first = len(sent) <= together.parties
+        if first:
+            # Nobody gets an answer until three requests wait for one.
+            together.wait(30)
+        return answer("normal")
+
+    monkeypatch.setattr(gemini, "ask", ask)
+    start(db, SAMPLE)
+
+    worker.run()
+
+    assert not together.broken
+    assert calls_for_one_page(db) == 1
+    rows = db.execute("SELECT name, used FROM usage_counts WHERE name LIKE 'gemini%'").fetchall()
+    assert {row["name"]: row["used"] for row in rows} == Counter(sent)

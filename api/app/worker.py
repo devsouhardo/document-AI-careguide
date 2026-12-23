@@ -1,9 +1,11 @@
 """Background worker: does the waiting work, then exits. See docs/jobs.md."""
 
 import logging
+import threading
 import time
 import traceback
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import timedelta
 
 from app.documents.uploads import remove_unfinished
@@ -12,6 +14,7 @@ from app.files import steps as files
 from app.jobs import Job, JobError, Step, start_worker
 from app.jobs.limits import Paused
 from app.jobs.queue import TRIES, claim, fail, finish, next_due, pause
+from app.settings import get_settings
 
 log = logging.getLogger("worker")
 
@@ -29,6 +32,14 @@ STEPS: Mapping[str, Step] = {
     files.BUILD: extraction.build_result,
 }
 
+# One worker does only one of these at a time, because it has 1 GB of memory. The first four open
+# the file, in the one helper process and from the one local copy. The last three hold the words of
+# every page, which is over 400 MB for 1,000 full pages. The other steps need very little.
+ALONE = frozenset(
+    {files.OPEN, files.READ, files.SCAN, files.SHEETS}
+    | {files.CHECK, extraction.CHECK_AGAIN, files.BUILD}
+)
+
 # Cloud Run stops a job after 30 minutes. Hand over before that, never in the middle of a task.
 SHIFT = timedelta(minutes=20)
 # The longest sleep before looking again, in case another worker finished what was left.
@@ -38,28 +49,91 @@ NAP = timedelta(seconds=10)
 PATIENCE = timedelta(minutes=5)
 
 
-def run(known: Mapping[str, Step] = STEPS, shift: timedelta = SHIFT) -> int:
+def run(
+    known: Mapping[str, Step] = STEPS, shift: timedelta = SHIFT, threads: int | None = None
+) -> int:
     """Return how many tasks were done."""
     if removed := remove_unfinished():
         log.info("Removed unfinished uploads: %d", removed)
+    crew = Crew(time.monotonic() + shift.total_seconds())
+    count = threads or get_settings().tasks_at_once
+    with ThreadPoolExecutor(count, thread_name_prefix="worker") as pool:
+        shifts = [pool.submit(_work, crew, known) for _ in range(count)]
+        try:
+            wait(shifts)
+        finally:
+            # Only Ctrl+C gets here early. The tasks in progress are still finished.
+            crew.send_home("Stopped")
+    if crew.hands_over:
+        start_worker()
+    # Raises what ended a thread early, such as a lost database, so that Cloud Run sees a failure.
+    done = sum(shift.result() for shift in shifts)
+    log.info("%s. Tasks done: %d", crew.why, done)
+    return done
+
+
+def _work(crew: Crew, known: Mapping[str, Step]) -> int:
+    """What each thread does: one task after another, until there is no more to take."""
     done = 0
-    ends = time.monotonic() + shift.total_seconds()
-    while True:
-        wait = next_due()
-        if wait is None:
-            log.info("No work left. Tasks done: %d", done)
-            return done
-        if wait > PATIENCE:
-            log.info("The rest waits for a limit to reset. Tasks done: %d", done)
-            return done
-        if time.monotonic() >= ends:
-            log.info("Handing over to a new worker. Tasks done: %d", done)
-            start_worker()
-            return done
-        if wait > timedelta(0):
-            time.sleep(min(wait, NAP).total_seconds())
-        elif job := claim():
+    while job := crew.take():
+        try:
             done += _do(job, known)
+        finally:
+            crew.put_down(job)
+    return done
+
+
+class Crew:
+    """What the threads of one worker know about each other."""
+
+    def __init__(self, ends: float) -> None:
+        self.ends = ends
+        # Why everyone goes home, once that is decided.
+        self.why: str | None = None
+        self.hands_over = False
+        # The kinds of the tasks in progress. Guarded by `changed`, like everything here.
+        self.busy: list[str] = []
+        self.changed = threading.Condition()
+
+    def take(self) -> Job | None:
+        """The next task, waiting for one if need be. None when it is time to go home."""
+        with self.changed:
+            while self.why is None:
+                late = time.monotonic() >= self.ends
+                skip = ALONE if ALONE.intersection(self.busy) else ()
+                wait = next_due(skip)
+                due = wait is not None and wait <= timedelta(0)
+                if due and not late and (job := claim(skip)):
+                    self.busy.append(job.kind)
+                    return job
+                # A task in progress may add more work, so nobody leaves before it is done.
+                if self.busy:
+                    self.changed.wait(_nap(None if late else wait))
+                elif wait is None:
+                    self.send_home("No work left")
+                elif wait > PATIENCE:
+                    self.send_home("The rest waits for a limit to reset")
+                elif late:
+                    self.hands_over = True
+                    self.send_home("Handing over to a new worker")
+                else:
+                    self.changed.wait(_nap(wait))
+        return None
+
+    def put_down(self, job: Job) -> None:
+        with self.changed:
+            self.busy.remove(job.kind)
+            self.changed.notify_all()
+
+    def send_home(self, why: str) -> None:
+        with self.changed:
+            self.why = self.why or why
+            self.changed.notify_all()
+
+
+def _nap(wait: timedelta | None) -> float:
+    """Seconds to sleep. A thread that finishes a task ends it early."""
+    return NAP.total_seconds() if wait is None else max(0, min(wait, NAP).total_seconds())
 
 
 def _do(job: Job, known: Mapping[str, Step]) -> bool:
