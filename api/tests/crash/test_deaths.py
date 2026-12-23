@@ -53,10 +53,11 @@ def test_a_killed_worker_with_busy_threads_loses_nothing(
 # Page 2 kills its worker every time. The others die with it when they are under way together, and
 # need a moment, so that a worker which starts them together always loses them.
 DEADLY = """
-import os, signal, sys, threading
+import faulthandler, os, signal, sys, threading
 from app import worker
 from app.jobs import queue
 
+faulthandler.dump_traceback_later(55)
 first = sys.argv[1] == "0"
 together, deadly = threading.Barrier(4), threading.Event()
 

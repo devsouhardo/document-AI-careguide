@@ -2,6 +2,7 @@
 
 Run by test_deaths.py in a process of its own."""
 
+import faulthandler
 import os
 import signal
 import threading
@@ -15,6 +16,8 @@ from tests.crash.stage import Point, Stage
 AT_ONCE = 3
 
 if __name__ == "__main__":
+    # Says where each thread is, just before test_deaths.py loses patience.
+    faulthandler.dump_traceback_later(55)
     kill = threading.Barrier(AT_ONCE, lambda: os.kill(os.getpid(), signal.SIGKILL))
 
     def happens(point: Point, job: Job) -> None:
