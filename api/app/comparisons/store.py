@@ -26,8 +26,8 @@ class Source(Model):
 
 
 class Saved(Model):
-    """What `comparisons.result` holds. A person's decisions about a match don't belong in here:
-    they can point at this row and at the positions of both invoices."""
+    """What `comparisons.result` holds. It never changes. What a person decides about a match is in
+    `match_decisions`, and the answer with those decisions in `comparisons.decided`."""
 
     left: Source
     right: Source
@@ -114,3 +114,59 @@ def outdated(db: Connection, saved: Saved, files: dict[Side, dict[str, Any]]) ->
         if source(db, file["id"]) != was:
             return f"The {side} file was read again or corrected since"
     return None
+
+
+def decisions(db: Connection, comparison: UUID) -> list[dict[str, Any]]:
+    """What a person said and hasn't taken back."""
+    return db.execute(
+        "SELECT left_position, right_position, same, created_at FROM match_decisions "
+        "WHERE comparison_id = %s AND undone_at IS NULL ORDER BY left_position, right_position",
+        [comparison],
+    ).fetchall()
+
+
+def decide(
+    db: Connection, comparison: dict[str, Any], left: int, right: int, same: bool | None
+) -> None:
+    """Save whether these two are the same invoice, or take that back, and work out the answer
+    again. The files must be locked and as they were when compared."""
+    if same is None:
+        db.execute(
+            "UPDATE match_decisions SET undone_at = now() WHERE comparison_id = %s "
+            "AND left_position = %s AND right_position = %s AND undone_at IS NULL",
+            [comparison["id"], left, right],
+        )
+    else:
+        db.execute(
+            "INSERT INTO match_decisions (owner_id, comparison_id, left_position, right_position, "
+            "same, created_by) VALUES (%s, %s, %s, %s, %s, %s)",
+            [comparison["owner_id"], comparison["id"], left, right, same, comparison["owner_id"]],
+        )
+    said = {
+        (row["left_position"] - 1, row["right_position"] - 1): row["same"]
+        for row in decisions(db, comparison["id"])
+    }
+    answer = None
+    if said:
+        saved = Saved.model_validate(comparison["result"], strict=False)
+        answer = compare(
+            results.load(db, comparison["left_document_id"]),
+            results.load(db, comparison["right_document_id"]),
+            saved.left.unread,
+            saved.right.unread,
+            said,
+        ).model_dump_json()
+    db.execute("UPDATE comparisons SET decided = %s WHERE id = %s", [answer, comparison["id"]])
+
+
+def is_open(compared: Compared, left: int, right: int) -> bool:
+    """Whether these two are a question: an unsure match, or one of several that fit."""
+    for one in compared.invoices:
+        here, there = one.left and one.left.position, one.right and one.right.position
+        if one.status == "unsure" and (
+            (here, there) == (left, right)
+            or (here == left and right in one.candidates)
+            or (there == right and left in one.candidates)
+        ):
+            return True
+    return False
