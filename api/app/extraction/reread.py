@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.checks import coverage, readings
+from app.checks.sums import NAMES as SUMS
 from app.extraction.interpret import OnPage, read_page
 from app.extraction.reply import Cell, Line, PageInvoice, PageReply
 from app.files.page import Word
@@ -20,7 +21,6 @@ SECOND, HARDEST = "gemini-3.5-flash-lite", "gemini-3.8-flash"
 # So that one bad file can't use up a day's allowance.
 MOST_PAGES = {SECOND: 10, HARDEST: 3}
 
-SUMS = frozenset({"line_adds_up", "lines_add_up", "total_adds_up"})
 # What a wrong reading can cause. Others, such as a duplicate, stay true however often it is read.
 FIXABLE = SUMS | {
     readings.NAME,

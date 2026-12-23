@@ -27,6 +27,10 @@ A result covers one file: a `schema_version` and a list of `invoices`, which is 
 | `unclear` | The text is readable but has more than one meaning, such as `03/04/2026` or `$`. Needs `printed` and `place` |
 | `not_read` | The page or sheet that may hold it couldn't be processed |
 
+## Decision
+
+Any value can have a `decision`, once a person accepted or changed it: `before` is what had been read, `by` and `at` say who decided and when. It is left out when there is none. A value that a person added has a `null` place, because it was never read. See [corrections.md](corrections.md).
+
 ## Place
 
 - **Page:** `{"kind": "page", "page": 1, "box": {...}}`. Pages count from 1. The box is `left`, `top`, `right` and `bottom`, as fractions of the page as displayed (after rotation), from its top left corner. `box` is `null` when the value was read but not found on the page; such a value always needs review.
@@ -49,14 +53,19 @@ Each check has a `name`, a `result`, `confirms`, and a `detail` in plain words, 
 - `confirmed`: at least one confirming check passed and none failed.
 - `needs_review`: everything else, including no checks, or only `not_checked`.
 
-An empty value can be confirmed only when its reason is `not_printed`. A saved result whose `status` doesn't match its checks is rejected.
+A value with a [`decision`](corrections.md) is `confirmed`, whatever its checks say.
+
+Without one, an empty value can be confirmed only when its reason is `not_printed`. A saved result whose `status` doesn't match its checks is rejected.
 
 ## The invoice as a whole
 
 - `pages` lists the pages the invoice was read from, in order. It is empty for a spreadsheet.
 - `checks` holds checks that aren't about one value, such as how its pages were joined. When one fails, a person should look at the whole invoice, even if every value is confirmed.
 
-Both have defaults, so results saved before they existed still load.
+- `extras` lists the discounts, shipping and such that the document prints and that may be part of the total. It is left out when there are none.
+- `decision` is set once a person has looked at the failed checks in `checks`.
+
+All have defaults, so results saved before they existed still load.
 
 ## Versions
 

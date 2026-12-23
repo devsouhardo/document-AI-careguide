@@ -90,7 +90,7 @@ def test_results_saved_before_pages_and_invoice_checks_still_load(example: dict[
     for field in ("pages", "checks"):
         del example["invoices"][0][field]
     (invoice,) = DocumentResult.model_validate(example).invoices
-    assert (invoice.pages, invoice.checks) == ((), ())
+    assert (invoice.pages, invoice.checks, invoice.extras) == ((), (), ())
 
 
 def test_no_lines_needs_a_reason(example: dict[str, Any]) -> None:

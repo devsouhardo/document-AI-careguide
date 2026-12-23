@@ -6,7 +6,7 @@ from uuid import UUID
 from psycopg.types.json import Json
 from pydantic import BaseModel
 
-from app import results
+from app import corrections
 from app.checks import coverage
 from app.db import Connection, connect
 from app.extraction import gemini, headings, reread, tables
@@ -44,7 +44,7 @@ def extract_page(job: Job) -> Save:
             "WHERE document_id = %s AND page_number = %s",
             [gemini.fingerprint(request), job.document_id, number],
         )
-        results.save_page(db, job.owner_id, job.document_id, number, alone)
+        corrections.save_page(db, job.owner_id, job.document_id, number, alone)
         if doubtful:
             add(db, job.owner_id, job.document_id, SCAN, [number])
 
@@ -221,7 +221,7 @@ def read_sheets(job: Job) -> Save:
     result, reports = tables.read(book, helped)
 
     def save(db: Connection) -> None:
-        results.save(db, job.owner_id, job.document_id, result)
+        corrections.save_result(db, job.owner_id, job.document_id, result)
         db.execute("DELETE FROM sheets WHERE document_id = %s", [job.document_id])
         for position, report in enumerate(reports, start=1):
             db.execute(
@@ -273,7 +273,7 @@ def build_result(job: Job) -> Save:
     outcomes = coverage.pages((count or {}).get("page_count") or 0, seen, failed, result)
 
     def save(db: Connection) -> None:
-        results.save(db, job.owner_id, job.document_id, result)
+        corrections.save_result(db, job.owner_id, job.document_id, result)
         db.execute("DELETE FROM page_outcomes WHERE document_id = %s", [job.document_id])
         with db.cursor() as cursor:
             cursor.executemany(

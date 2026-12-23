@@ -12,8 +12,11 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 
+from app import results
 from app.db import Connection
 from app.main import app
+from app.schema.result import DocumentResult
+from app.settings import ROOT
 from tests.auth import headers, token
 from tests.test_database import add_document
 
@@ -24,6 +27,23 @@ def add_finished_document(db: Connection, owner: str) -> UUID:
     document = add_document(db, owner)
     db.execute("UPDATE documents SET status = 'done', page_count = 2 WHERE id = %s", [document])
     return document
+
+
+def add_invoice(db: Connection, owner: str) -> UUID:
+    known = (ROOT / "fixtures" / "trap-missing-tax.pdf.answers.json").read_bytes()
+    document = add_finished_document(db, owner)
+    results.save(db, owner, document, DocumentResult.model_validate_json(known))
+    return results.revisions(db, document)[0][0]
+
+
+def add_lost_correction(db: Connection, owner: str) -> UUID:
+    row = db.execute(
+        "INSERT INTO corrections (owner_id, document_id, field, created_by, placed) "
+        "VALUES (%s, %s, 'total', %s, false) RETURNING id",
+        [owner, add_document(db, owner), owner],
+    ).fetchone()
+    assert row
+    return UUID(str(row["id"]))
 
 
 # Open to anyone, on purpose.
@@ -46,11 +66,16 @@ PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
     ("GET", "/documents/{document_id}/results"): add_document,
     ("GET", "/documents/{document_id}/sheets"): add_document,
     ("PUT", "/documents/{document_id}/pages/{page}/start"): add_finished_document,
+    ("PATCH", "/invoices/{invoice_id}"): add_invoice,
+    ("DELETE", "/corrections/{correction_id}"): add_lost_correction,
 }
 
 
 # What an endpoint needs besides the record, so that only the record can be missing.
-BODIES = {("PUT", "/documents/{document_id}/pages/{page}/start"): {"choice": "join"}}
+BODIES = {
+    ("PUT", "/documents/{document_id}/pages/{page}/start"): {"choice": "join"},
+    ("PATCH", "/invoices/{invoice_id}"): {"revision": 1, "field": "total", "action": "accept"},
+}
 
 
 @pytest.fixture(autouse=True)

@@ -14,7 +14,7 @@ All need a [token](auth.md), and someone else's file is `404`.
 
 `limit` is at most 100. When `next` isn't null, send it as `before` for older files. A file whose upload never finished isn't listed.
 
-`to_review` counts what a person should still check: every value that is `needs_review`, and every invoice with a failed check about the invoice as a whole. A possible duplicate is shown with the result, but isn't counted.
+`to_review` counts what a person should still check: every value that is `needs_review`, every invoice with a failed check about the invoice as a whole, and every correction that no longer fits. A possible duplicate is shown with the result, but isn't counted.
 
 ## Status
 
@@ -37,4 +37,6 @@ While a file is still being read, `complete` is false and the results hold the p
 
 `limit` is at most 100 invoices. When `next` isn't null, send it as `skip`.
 
-An invoice's `id` changes whenever its file is read or put together again.
+An invoice's `id` changes whenever its file is read or put together again. Its `revision` goes up with every [correction](corrections.md).
+
+`lost_corrections` lists decisions about values that are gone since the file was read again.
