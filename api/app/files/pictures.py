@@ -14,13 +14,21 @@ from app.files.page import PageContent, UnreadableFile
 POINTS_PER_DOT = 72 / 200
 # About a page at 230 dots per inch. An area, not a side, so that a long receipt stays readable.
 MOST_DOTS = 5_000_000
+# Opening a picture takes 3 bytes for each dot, however small the file is. This is A3 at 600 dots
+# per inch. Ours replaces Pillow's own limit, which calls such a picture an attack.
+MOST_TO_OPEN = 75_000_000
+Image.MAX_IMAGE_PIXELS = None
 # WebP can't hold more on one side.
 LONGEST_SIDE = 16_000
 
 
 def count_pages(path: Path) -> int:
     with _open(path) as picture:
-        return getattr(picture, "n_frames", 1)
+        pages: int = getattr(picture, "n_frames", 1)
+        if pages == 1:
+            # A picture cut short still opens. Find out now, while the whole file can say so.
+            _load(picture, "This file is damaged")
+        return pages
 
 
 def read_page(path: Path, number: int) -> PageContent:
@@ -28,8 +36,9 @@ def read_page(path: Path, number: int) -> PageContent:
     with _open(path) as picture:
         try:
             picture.seek(number - 1)
+            _load(picture, "This page is damaged")
             # A phone saves a turned photo as it is, with a note that says how to turn it.
-            upright = plain(ImageOps.exif_transpose(picture))
+            upright = plain(ImageOps.exif_transpose(_smaller(picture)))
         except (EOFError, OSError, SyntaxError, ValueError) as error:
             raise UnreadableFile("This page is damaged") from error
     scale = min(1, math.sqrt(MOST_DOTS / math.prod(upright.size)), LONGEST_SIDE / max(upright.size))
@@ -45,6 +54,30 @@ def read_page(path: Path, number: int) -> PageContent:
     )
 
 
+def _load(picture: Image.Image, damaged: str) -> None:
+    if math.prod(picture.size) > MOST_TO_OPEN:
+        most = MOST_TO_OPEN // 1_000_000
+        raise UnreadableFile(f"This picture is too large. The most is {most} million dots")
+    try:
+        # A JPEG can be opened at a half, quarter or eighth of its size, which saves most of it.
+        scale = min(1, math.sqrt(MOST_DOTS / math.prod(picture.size)))
+        picture.draft(None, (int(picture.width * scale), int(picture.height * scale)))
+        picture.load()
+    except (EOFError, OSError, SyntaxError, ValueError) as error:
+        raise UnreadableFile(damaged) from error
+
+
+def _smaller(picture: Image.Image) -> Image.Image:
+    """A large picture at a half or a third of its size and so on, still larger than we need, so
+    that what follows doesn't copy all of it."""
+    times = int(math.sqrt(math.prod(picture.size) / MOST_DOTS))
+    if times < 2 or picture.mode not in ("L", "LA", "RGB", "RGBA", "CMYK"):
+        return picture
+    small = picture.reduce(times)
+    small.getexif().update(picture.getexif())
+    return small
+
+
 def plain(picture: Image.Image) -> Image.Image:
     """Colours only. Anything see-through is shown on white, as a viewer does."""
     if picture.mode.startswith("I"):
@@ -54,7 +87,7 @@ def plain(picture: Image.Image) -> Image.Image:
         picture = picture.convert("RGBA")
         paper = Image.new("RGBA", picture.size, "white")
         picture = Image.alpha_composite(paper, picture)
-    return picture.convert("RGB")
+    return picture if picture.mode == "RGB" else picture.convert("RGB")
 
 
 def webp(picture: Image.Image) -> bytes:
@@ -67,7 +100,7 @@ def webp(picture: Image.Image) -> bytes:
 def _open(path: Path) -> Iterator[Image.Image]:
     try:
         picture = Image.open(path, formats=("JPEG", "PNG", "TIFF"))
-    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as error:
+    except (OSError, SyntaxError, ValueError) as error:
         raise UnreadableFile("This file is damaged, or isn't a picture") from error
     with picture:
         yield picture

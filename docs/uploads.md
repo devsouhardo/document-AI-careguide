@@ -21,7 +21,7 @@ The browser's word is never enough. `complete` reads the stored file and compare
 | --- | --- |
 | Size | "The stored file has a different size" |
 | SHA-256 | "The stored file isn't the one you chose" |
-| First bytes against the file's ending | "This file isn't really a PDF file" |
+| First bytes against the file's ending | "This file isn't really a PDF file", or "This file is a program" |
 
 A file that fails is deleted from storage, and its document is `failed` with that reason.
 

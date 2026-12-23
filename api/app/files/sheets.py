@@ -6,7 +6,7 @@ import io
 import re
 import zipfile
 from collections import Counter
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
@@ -25,9 +25,13 @@ MOST_CELLS = 400_000
 MOST_UNPACKED = 80 * 1024 * 1024
 TOO_LARGE = f"This spreadsheet is too large. The most is {MOST_ROWS:,} rows"
 DAMAGED = "This spreadsheet is damaged"
+NOT_EXCEL = "This file isn't really an Excel file"
+# How every older Office file begins, and where a newer one lists its parts.
+OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+CONTENTS = "[Content_Types].xml"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Cell:
     row: int
     column: int
@@ -83,7 +87,43 @@ CSV = "text/csv"
 
 
 def read(path: Path, content_type: str) -> list[Sheet]:
-    return {XLSX: _xlsx, XLS: _xls, CSV: _csv}[content_type](path)
+    check(path, content_type)
+    sheets = READERS[content_type](path)
+    if not any(sheet.cells for sheet in sheets):
+        raise UnreadableFile("This file is empty. It has no filled cells")
+    return sheets
+
+
+def check(path: Path, content_type: str) -> None:
+    """Refuse a locked file, or one that only looks like a spreadsheet, without reading it."""
+    if content_type == CSV:
+        return
+    data = path.read_bytes()
+    old = data.startswith(OLE)
+    # Office locks a workbook by wrapping it in the older kind of file.
+    if old and "EncryptedPackage".encode("utf-16-le") in data:
+        raise UnreadableFile("This file is locked with a password")
+    if old != (content_type == XLS):
+        raise UnreadableFile(NOT_EXCEL)
+    if old:
+        # Word and PowerPoint files are this kind of file too.
+        if any(name.encode("utf-16-le") in data for name in ("WordDocument", "PowerPoint")):
+            raise UnreadableFile(NOT_EXCEL)
+        return
+    try:
+        with zipfile.ZipFile(path) as packed:
+            parts = {part.filename: part.file_size for part in packed.infolist()}
+            # What the file says about itself is checked again by Python while unpacking.
+            if sum(parts.values()) > MOST_UNPACKED:
+                raise UnreadableFile(TOO_LARGE)
+            kinds = packed.read(CONTENTS) if CONTENTS in parts else b""
+    except UnreadableFile:
+        raise
+    except Exception as error:
+        raise UnreadableFile(DAMAGED) from error
+    # Word files, Android apps and many others are zip files too.
+    if b"spreadsheetml" not in kinds:
+        raise UnreadableFile(NOT_EXCEL)
 
 
 # --- XLSX --------------------------------------------------------------------------------------
@@ -91,16 +131,12 @@ def read(path: Path, content_type: str) -> list[Sheet]:
 
 def _xlsx(path: Path) -> list[Sheet]:
     try:
-        with zipfile.ZipFile(path) as packed:
-            # What the file says about itself is checked again by Python while unpacking.
-            if sum(part.file_size for part in packed.infolist()) > MOST_UNPACKED:
-                raise UnreadableFile(TOO_LARGE)
         # Opened here, because the library refuses a path without `.xlsx` at its end.
         with path.open("rb") as file:
-            shown = openpyxl.load_workbook(file, data_only=True)
+            formulas = _formulas(openpyxl.load_workbook(file, read_only=True))
         with path.open("rb") as file:
-            written = openpyxl.load_workbook(file)
-    except UnreadableFile:
+            shown = openpyxl.load_workbook(file, data_only=True)
+    except MemoryError:
         raise
     except Exception as error:
         # The library raises many kinds of error for a damaged file.
@@ -108,12 +144,10 @@ def _xlsx(path: Path) -> list[Sheet]:
     budget = _Budget()
     sheets = []
     for sheet in shown.worksheets:
-        formulas = written[sheet.title]
         cells = {}
         # `_cells` holds only what exists. The sheet's own size may claim a million empty rows.
         for (row, column), found in sorted(sheet._cells.items()):
-            formula = formulas._cells.get((row, column))
-            cell = _xlsx_cell(row, column, found, bool(formula and formula.data_type == "f"))
+            cell = _xlsx_cell(row, column, found, (sheet.title, row, column) in formulas)
             if cell:
                 budget.spend(row, sheet.title)
                 cells[row, column] = cell
@@ -132,6 +166,17 @@ def _xlsx(path: Path) -> list[Sheet]:
             )
         )
     return sheets
+
+
+def _formulas(book: Any) -> set[tuple[str, int, int]]:
+    """Where the formulas are. Read row by row, because the whole workbook twice is too much."""
+    return {
+        (sheet.title, cell.row, cell.column)
+        for sheet in book.worksheets
+        for row in sheet.iter_rows()
+        for cell in row
+        if cell.data_type == "f"
+    }
 
 
 def _tall(look: Any) -> bool:
@@ -163,6 +208,8 @@ def _xlsx_cell(row: int, column: int, found: Any, formula: bool) -> Cell | None:
 def _xls(path: Path) -> list[Sheet]:
     try:
         book = xlrd.open_workbook(path, formatting_info=True, logfile=io.StringIO())
+    except MemoryError:
+        raise
     except Exception as error:
         if "encrypted" in str(error):
             raise UnreadableFile("This file is locked with a password") from error
@@ -268,6 +315,9 @@ def _separator(text: str) -> str:
         return max(SEPARATORS, key=agreement)
     except csv.Error as error:
         raise UnreadableFile("This CSV file is damaged") from error
+
+
+READERS: Mapping[str, Callable[[Path], list[Sheet]]] = {XLSX: _xlsx, XLS: _xls, CSV: _csv}
 
 
 # --- Shared ------------------------------------------------------------------------------------

@@ -12,7 +12,7 @@ from app.extraction import gemini, headings, tables
 from app.extraction.interpret import interpret
 from app.extraction.places import Places
 from app.extraction.reply import PageReply
-from app.files import sheets
+from app.files import apart, sheets
 from app.files.page import WORDS, UnreadableFile, Word
 from app.files.steps import SCAN, download, image_key, kind_of, words_key
 from app.jobs import Job, JobError, Save, add
@@ -107,7 +107,7 @@ def _reply[R: BaseModel](job: Job, request: dict[str, Any], prompt: str, shape: 
 def read_sheets(job: Job) -> Save:
     """Read a whole spreadsheet. The AI is only asked about headings that nobody knows."""
     try:
-        book = sheets.read(download(job.document_id), kind_of(job.document_id))
+        book = apart.run(sheets.read, download(job.document_id), kind_of(job.document_id))
     except UnreadableFile as error:
         raise JobError(str(error), retry=False) from error
     helped: dict[str | None, dict[int, str]] = {}

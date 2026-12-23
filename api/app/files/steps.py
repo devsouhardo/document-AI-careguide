@@ -3,15 +3,13 @@
 import os
 import shutil
 import tempfile
-from collections.abc import Mapping
 from pathlib import Path
-from typing import Protocol
 from uuid import UUID
 
 from google.api_core.exceptions import NotFound
 
 from app.db import Connection, connect
-from app.files import ocr, pdf, pictures, route, sheets
+from app.files import apart, inspect, ocr, route
 from app.files.page import WORDS, PageContent, UnreadableFile
 from app.files.route import Route
 from app.jobs import LAST, Job, JobError, Save, add, redo
@@ -20,7 +18,6 @@ from app.storage import bucket
 OPEN, READ, SCAN = "open_file", "read_page", "scan_page"
 # What follows, in app/extraction/steps.py.
 EXTRACT, BUILD, SHEETS = "extract_page", LAST, "read_sheets"
-MOST_PAGES = 1000
 
 # The last file used, kept because a worker usually reads many pages of the same one.
 _folder = Path(tempfile.gettempdir()) / f"careguide-worker-{os.getpid()}"
@@ -28,17 +25,14 @@ _folder = Path(tempfile.gettempdir()) / f"careguide-worker-{os.getpid()}"
 
 def open_file(job: Job) -> Save:
     """Check that the file opens, count its pages and queue one task for each."""
-    if kind_of(job.document_id) in (sheets.XLSX, sheets.XLS, sheets.CSV):
-        # A spreadsheet has no pages. It is read in one go.
-        return lambda db: add(db, job.owner_id, job.document_id, SHEETS)
     try:
-        pages = _reader(job.document_id).count_pages(download(job.document_id))
+        path, kind = download(job.document_id), kind_of(job.document_id)
+        pages = apart.run(inspect.inspect, path, kind, inspect.MOST_PAGES)
     except UnreadableFile as error:
         raise JobError(str(error), retry=False) from error
-    if pages == 0:
-        raise JobError("This file has no pages", retry=False)
-    if pages > MOST_PAGES:
-        raise JobError(f"This file has more than {MOST_PAGES:,} pages", retry=False)
+    if pages is None:
+        # A spreadsheet has no pages. It is read in one go.
+        return lambda db: add(db, job.owner_id, job.document_id, SHEETS)
 
     def save(db: Connection) -> None:
         db.execute("UPDATE documents SET page_count = %s WHERE id = %s", [pages, job.document_id])
@@ -93,7 +87,8 @@ def open_page(job: Job) -> PageContent:
     """The page as the file itself gives it."""
     assert job.page_number  # noqa: S101 - only called for pages
     try:
-        return _reader(job.document_id).read_page(download(job.document_id), job.page_number)
+        path, kind = download(job.document_id), kind_of(job.document_id)
+        return apart.run(inspect.read_page, path, kind, job.page_number)
     except UnreadableFile as error:
         raise JobError(str(error), retry=False) from error
 
@@ -129,27 +124,6 @@ def keep_page(job: Job, page: PageContent, chosen: Route) -> Save:
         )
 
     return save
-
-
-class Reader(Protocol):
-    def count_pages(self, path: Path) -> int: ...
-    def read_page(self, path: Path, number: int) -> PageContent: ...
-
-
-# Each kind of file, and the module that opens it.
-READERS: Mapping[str, Reader] = {
-    "application/pdf": pdf,
-    "image/jpeg": pictures,
-    "image/png": pictures,
-    "image/tiff": pictures,
-}
-
-
-def _reader(document_id: UUID) -> Reader:
-    kind = kind_of(document_id)
-    if kind not in READERS:
-        raise JobError("This kind of file can't be read", retry=False)
-    return READERS[kind]
 
 
 def kind_of(document_id: UUID) -> str:

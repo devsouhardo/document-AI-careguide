@@ -108,10 +108,7 @@ def _problem(document: dict[str, Any]) -> str | None:
             digest.update(part)
     if digest.hexdigest() != document["sha256"]:
         return "The stored file isn't the one you chose. Upload it again"
-    if not kinds.looks_right(document["filename"], head):
-        name = kinds.ending(document["filename"])[1:].upper()
-        return f"This file isn't really a {name} file"
-    return None
+    return kinds.mismatch(document["filename"], head)
 
 
 def remove_unfinished() -> int:

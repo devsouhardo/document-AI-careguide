@@ -399,10 +399,10 @@ def test_rows_are_limited_and_empty_ones_are_free(
         read_csv(tmp_path, "a\n" * 4)
 
 
-@pytest.mark.parametrize("kind", [XLSX, XLS])
-def test_a_damaged_spreadsheet_says_so(tmp_path: Path, kind: str) -> None:
+@pytest.mark.parametrize(("start", "kind"), [(b"PK\x03\x04", XLSX), (sheets.OLE, XLS)])
+def test_a_damaged_spreadsheet_says_so(tmp_path: Path, start: bytes, kind: str) -> None:
     with pytest.raises(UnreadableFile, match="damaged"):
-        opened(tmp_path, b"PK\x03\x04 nothing", kind)
+        opened(tmp_path, start + b" nothing", kind)
 
 
 # --- Labels ------------------------------------------------------------------------------------
