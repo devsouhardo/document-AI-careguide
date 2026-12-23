@@ -37,7 +37,10 @@ export function Question({
   const { field, value, lost } = item;
   const canFix = Boolean(value) && field !== "line_items";
 
-  useEffect(() => group.current?.focus(), []);
+  useEffect(() => {
+    // Someone who is going through "All values" when the file finishes keeps their place.
+    if (!document.activeElement?.closest(".everything")) group.current?.focus();
+  }, []);
   useEffect(() => {
     if (!fixing) return;
     input.current?.focus();

@@ -138,6 +138,8 @@ function Questions({
       setProblem(moved ? "This invoice was changed in the meantime. Look at it again" : sayWhy(error));
     } finally {
       setBusy(false);
+      // Someone else may have had the file read again, and the old values still take answers.
+      reload();
     }
   };
   const skip = (of: Item) => {
@@ -257,7 +259,11 @@ function Everything({
             <button
               type="button"
               aria-current={item.key === current?.key}
-              onClick={() => onChoose(item.key)}
+              onClick={(event) => {
+                // Lets go of the focus, so that the chosen question takes it.
+                if (item.key !== current?.key) event.currentTarget.blur();
+                onChoose(item.key);
+              }}
             >
               <span>{[item.where, item.name].filter(Boolean).join(", ")}</span>
               <strong>{item.shown}</strong>

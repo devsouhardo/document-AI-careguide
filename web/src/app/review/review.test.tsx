@@ -355,3 +355,39 @@ test("stops asking when someone reads the file again, and goes on afterwards", a
   await lookAgain();
   expect(await screen.findByRole("heading", { name: "Tax" })).toBeDefined();
 });
+
+test("begins by itself without taking the focus from All values", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  found = { invoices: [invoice], status: "processing", complete: false };
+  state = { status: "processing" };
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: /^Questions come/ });
+  const total = screen.getByRole("button", { name: /Total/, hidden: true });
+  document.querySelector("details")!.open = true;
+  const other = screen.getByRole("button", { name: /Tax/ });
+  other.focus();
+  found = { invoices: [invoice] };
+  state = {};
+  await lookAgain();
+  await screen.findByRole("heading", { name: "Tax" });
+  expect(document.activeElement).toBe(other);
+  // Choosing a value there still moves to its question.
+  total.focus();
+  fireEvent.click(total);
+  expect(document.activeElement).toBe(group());
+});
+
+test("stops asking when the file is read again, also when the answer still works", async () => {
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: "Tax" });
+  const accept = reply;
+  reply = (body) => {
+    const response = accept(body);
+    // The old invoices stay while the file is read again.
+    found = { ...found, status: "processing", complete: false };
+    state = { status: "processing" };
+    return response;
+  };
+  await press("a");
+  await screen.findByRole("heading", { name: /^Questions come/ });
+});
