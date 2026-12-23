@@ -4,12 +4,17 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 from collections.abc import Callable
+from datetime import timedelta
 
-from app.db import Connection
+import pytest
+
+from app import worker
+from app.db import Connection, connect
 from app.extraction import gemini
 from app.files.steps import EXTRACT
-from app.jobs import add, queue
+from app.jobs import Job, Save, add, queue
 from app.settings import ROOT
 from tests.crash.conftest import Whole
 from tests.crash.killed import AT_ONCE
@@ -95,3 +100,41 @@ def test_a_deadly_page_does_not_take_others_with_it(db: Connection) -> None:
         "SELECT page_number FROM jobs WHERE attempts = 2 ORDER BY page_number"
     ).fetchall()
     assert [row["page_number"] for row in rows] == [1, 3, 4]
+
+
+@pytest.mark.parametrize("meanwhile", [False, True])
+def test_a_task_whose_worker_died_has_nothing_beside_it(db: Connection, meanwhile: bool) -> None:
+    """Its claim has run out before this worker starts, or runs out while others are under way."""
+    add(db, "ana", add_document(db), "note", range(1, 9))
+    # Page 6 was under way when its worker died. Others are waiting, some before it.
+    db.execute(
+        "UPDATE jobs SET status = 'running', attempts = 1, claim_id = gen_random_uuid(), "
+        "claimed_until = now() + %s WHERE page_number = 6",
+        [timedelta(hours=1 if meanwhile else -1)],
+    )
+    order: list[int | None] = []
+    under_way: set[int | None] = set()
+    beside: set[int | None] = set()
+    lock = threading.Lock()
+
+    def step(job: Job) -> Save:
+        with lock:
+            order.append(job.page_number)
+            under_way.add(job.page_number)
+        if meanwhile and job.page_number == 1:
+            with connect() as other:
+                abandon(other)
+        # Long enough for another thread to join, if it were allowed to.
+        if job.page_number == (1 if meanwhile else 6):
+            threading.Event().wait(0.3)
+        with lock:
+            if 6 in under_way:
+                beside.update(under_way - {6})
+            under_way.discard(job.page_number)
+        return lambda db: None
+
+    worker.run({"note": step}, threads=4)
+
+    assert meanwhile or order[0] == 6
+    assert not beside
+    assert sorted(order, key=repr) == sorted(range(1, 9), key=repr)
