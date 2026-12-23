@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { Invoice, Line, LostCorrection, Results, Value } from "@/lib/results";
@@ -92,7 +92,7 @@ const press = (key: string, more = {}) => act(async () => void fireEvent.keyDown
 test("asks one question at a time, with the reason and the spot, and goes on by itself", async () => {
   render(<ReviewView />);
   await screen.findByRole("heading", { name: "Tax" });
-  expect(document.activeElement).toBe(group());
+  await waitFor(() => expect(document.activeElement).toBe(group()));
   expect(screen.getByText("Nothing else in the file confirms this")).toBeDefined();
   expect((await screen.findByTestId("mark")).style.top).toBe("20%");
 
