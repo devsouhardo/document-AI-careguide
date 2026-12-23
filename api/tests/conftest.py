@@ -1,0 +1,55 @@
+"""Every test runs against a real database of its own, rebuilt from the migrations."""
+
+import os
+from collections.abc import Iterator
+
+import psycopg
+import pytest
+from psycopg import sql
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
+
+from app.db import Connection, connect
+from app.db.migrate import migrate
+from app.settings import get_settings
+
+SERVER = get_settings().database_url
+if conninfo_to_dict(SERVER).get("host") not in ("localhost", "127.0.0.1"):
+    raise RuntimeError("The tests drop and create databases, so they only run on a local one")
+
+
+def rebuild(name: str) -> str:
+    """Create an empty database, replacing any earlier one, and return its URL."""
+    with psycopg.connect(SERVER, autocommit=True, connect_timeout=10) as server:
+        drop(name)
+        server.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+    return make_conninfo(SERVER, dbname=name)
+
+
+def drop(name: str) -> None:
+    with psycopg.connect(SERVER, autocommit=True, connect_timeout=10) as server:
+        server.execute(
+            sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name))
+        )
+
+
+@pytest.fixture(scope="session", autouse=True)
+def database() -> str:
+    url = rebuild("careguide_test")
+    migrate(url)
+    os.environ["DATABASE_URL"] = url
+    get_settings.cache_clear()
+    return url
+
+
+@pytest.fixture
+def db() -> Iterator[Connection]:
+    """A connection to an empty set of tables."""
+    with connect(autocommit=True) as connection:
+        connection.execute("TRUNCATE documents CASCADE")
+        yield connection
+
+
+@pytest.fixture
+def empty_database() -> Iterator[str]:
+    yield rebuild("careguide_test_migrations")
+    drop("careguide_test_migrations")

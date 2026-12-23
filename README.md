@@ -28,6 +28,8 @@ The website is at <http://localhost:3000> and the API at <http://localhost:8000/
 | `make build` | Build the static website into `web/out` |
 | `make secrets` | Scan the git history for secrets |
 | `make check` | Everything CI runs |
+| `make migrate` | Update the local database to the latest schema |
+| `make db-diagram` | Redraw the schema in `docs/database.md` |
 | `make db-stop` | Stop the database and keep its data |
 
 CI runs these same commands on every push and pull request.

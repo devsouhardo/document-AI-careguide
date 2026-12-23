@@ -1,6 +1,6 @@
 # One command each to install, run, lint, check types and test. CI runs these same targets.
 .DEFAULT_GOAL := help
-.PHONY: help install dev dev-api dev-web worker db db-stop \
+.PHONY: help install dev dev-api dev-web worker db migrate db-diagram db-stop \
 	lint lint-api lint-web typecheck typecheck-api typecheck-web \
 	test test-api test-web build secrets check
 
@@ -14,7 +14,7 @@ install: ## Install everything and create .env
 	cd api && uv sync --locked
 	cd web && pnpm install --frozen-lockfile
 
-dev: db ## Run the database, API (:8000) and website (:3000)
+dev: migrate ## Run the database, API (:8000) and website (:3000)
 	$(MAKE) -j2 dev-api dev-web
 
 dev-api:
@@ -23,11 +23,17 @@ dev-api:
 dev-web:
 	cd web && pnpm dev --port 3000
 
-worker: db ## Run the background worker once
+worker: migrate ## Run the background worker once
 	cd api && uv run python -m app.worker
 
 db: ## Start the local database
 	docker compose up --detach --wait
+
+migrate: db ## Update the local database to the latest schema
+	cd api && uv run python -m app.db.migrate
+
+db-diagram: migrate ## Redraw the schema in docs/database.md
+	cd api && uv run python -m app.db.diagram
 
 db-stop: ## Stop the local database and keep its data
 	docker compose down
