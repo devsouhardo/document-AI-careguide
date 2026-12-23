@@ -36,7 +36,7 @@ db-diagram: migrate ## Redraw the schema in docs/database.md
 	cd api && uv run python -m app.db.diagram
 
 fixtures: ## Draw the test files again, with their answers
-	cd api && PYTHONPATH=. uv run python ../scripts/make_fixtures.py
+	cd api && PYTHONPATH=.:.. uv run python -m scripts.make_fixtures
 
 db-stop: ## Stop the local database and storage, and keep their data
 	docker compose down
@@ -44,7 +44,7 @@ db-stop: ## Stop the local database and storage, and keep their data
 lint: lint-api lint-web ## Lint and check formatting
 
 lint-api:
-	cd api && uv run ruff check . ../scripts && uv run ruff format --check . ../scripts
+	cd api && uv run ruff check . ../scripts ../evals && uv run ruff format --check . ../scripts ../evals
 
 lint-web:
 	cd web && pnpm lint

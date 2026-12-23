@@ -2,7 +2,6 @@
 
 import hashlib
 import io
-import sys
 from collections.abc import Iterator
 from decimal import Decimal
 from pathlib import Path
@@ -11,14 +10,12 @@ from typing import Any
 import pytest
 from openpyxl import load_workbook
 from PIL import Image
+from scripts import make_fixtures
 
 from app.files import pdf
 from app.files.page import UnreadableFile
 from app.schema.result import DocumentResult, EmptyValue, Invoice, PagePlace, PrintedValue
 from app.settings import ROOT
-
-sys.path.insert(0, str(ROOT / "scripts"))
-import make_fixtures
 
 FIXTURES = ROOT / "fixtures"
 LONG = make_fixtures.LONG

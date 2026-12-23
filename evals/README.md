@@ -1,5 +1,51 @@
 # Evals
 
-Measures how well the system reads real documents, using live AI. These runs cost quota, so CI never starts them.
+Measures how well the system reads real documents, using live AI. These runs cost quota, so CI never starts them. The scorer itself needs no AI, and CI tests it.
 
-Scoring code arrives with #17, and the labelled set with #18.
+The labelled set arrives with #18, and the command that runs an eval with #19.
+
+## What is scored
+
+[`score.py`](score.py) compares every labelled value of a file with what the system found: the eight fields of each invoice, and the four of each line.
+
+| Outcome | The label | The system |
+| --- | --- | --- |
+| `right` | A value | The same value |
+| `right` | Nothing printed | Empty |
+| `missed` | A value | Empty |
+| `wrong` | A value | A different value |
+| `invented` | Nothing printed | A value |
+
+- Values are compared by meaning. `1,250.00` is `1250`, and `ACME, Inc.` is `Acme Inc`. An invoice number may differ only in case, spaces and the kind of dash.
+- A value the system calculated wasn't read, so it counts as empty.
+- Invoices and lines are matched by content, most alike first. Order only settles ties.
+- An invoice the system overlooked counts as `missed` for each value it has. An extra one counts as `invented` for each of its values.
+- Fields nobody labelled are named in the label's `not_labelled`, and aren't scored.
+
+## The two numbers that matter
+
+- **Silent errors:** values that are not right and not flagged, out of all values not flagged. These are the mistakes nobody would look for. An overlooked invoice is silent, because no flag points at it.
+- **Sent to review:** the share of values flagged for a person.
+
+They are always shown together, because either one alone is easy to cheat. Flagging everything gives no silent errors and 100% review.
+
+## The range
+
+Each percentage comes with its counts and a 95% range. Mistakes cluster in bad documents, so the range comes from redrawing whole documents, not values. When no mistake was seen, the range says how common affected documents could still be: with 20 documents, up to 14%.
+
+## Causes
+
+Each mistake gets the first step that lost the right value:
+
+| Cause | Meaning |
+| --- | --- |
+| `file_text` | The PDF's own text doesn't hold the value |
+| `ocr` | OCR didn't give the value |
+| `checks` | The AI copied the right text, and our own code turned it into something else, or nothing |
+| `grouping` | The invoice was joined, split or overlooked while others in the file were found |
+| `reading` | The text was there, and the AI still got it wrong |
+| `not_known` | The run didn't keep the page text, so nobody can say |
+
+## When a score looks wrong
+
+Check the scorer first. If it is wrong, add the case to [`test_score.py`](../api/tests/test_score.py), then fix it.
