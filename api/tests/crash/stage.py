@@ -168,6 +168,10 @@ def _ocr_says(image: bytes) -> dict[str, Any]:
     return ocr_says("840.00" if pages_file()[1][_digest(image)] == 3 else "$5,000.00")
 
 
+def _not_here(path: Path) -> None:
+    raise AssertionError("Only the helper process may open a PDF: PDFium allows no threads")
+
+
 class Stage:
     """Everything a test can see and change while the real steps run."""
 
@@ -182,6 +186,11 @@ class Stage:
         self.instead: Callable[[Job], Any] = lambda job: None
         self._lock = threading.Lock()
         self._of_thread = threading.local()
+
+        # PDFium crashes when two threads use it. So the file is drawn now, before there are any,
+        # and from here on nothing in this process may open a PDF. The app has a helper for that.
+        pages_file()
+        monkeypatch.setattr(pdf, "_open", _not_here)
 
         close, finish = queue._close_document, queue.finish
 

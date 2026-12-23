@@ -20,7 +20,7 @@ from tests.test_database import add_document
 
 def python(*arguments: str) -> int:
     done = subprocess.run(  # noqa: S603
-        [sys.executable, *arguments],
+        [sys.executable, "-X", "faulthandler", *arguments],
         cwd=ROOT / "api",
         env=os.environ | {"PYTHONPATH": ".:.."},
         timeout=60,
