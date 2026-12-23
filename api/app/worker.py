@@ -18,6 +18,7 @@ log = logging.getLogger("worker")
 STEPS: Mapping[str, Step] = {
     files.OPEN: files.open_file,
     files.READ: files.read_page,
+    files.SCAN: files.scan_page,
     files.EXTRACT: extraction.extract_page,
     files.BUILD: extraction.build_result,
 }

@@ -22,7 +22,21 @@ Two steps do it: `open_file` counts the pages and queues `read_page` for each. W
 - **Huge pages are safe.** The picture is at most 2,200 pixels on its longest side, whatever size the page claims.
 - **Limits.** A file can have at most 1,000 pages. A locked or damaged file fails with a plain reason and isn't retried.
 
-A page without digital text is a scan, and is read as below. Spotting text that can't be trusted comes with #22.
+Text that nobody can see, such as an old reading behind a scan, is dropped.
+
+## Digital text or OCR
+
+[`app/files/route.py`](../api/app/files/route.py) decides for each page, and keeps the reason in `pages.source_reason`. OCR reads a page when:
+
+| Sign | How it is measured |
+| --- | --- |
+| It has no text | No visible word |
+| Its text is garbled | More than 5% of its letters stand for nothing |
+| A picture covers it | Pictures take up more than half of the page. Text behind a scan is somebody's earlier reading |
+| Its text is only part of it, such as a footer | More than 75% of the ink isn't under any word. Digital pages in our files have at most 53% |
+| The AI sees something else | It copied an amount from the picture that the page's own text doesn't have |
+
+The last one is only known after the AI has answered. The page then goes through `scan_page`, and the AI is asked again with the new text. If OCR isn't available, the page keeps its own text, and the amount stays refused.
 
 ## Scans and photos
 

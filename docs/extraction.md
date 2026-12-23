@@ -5,6 +5,7 @@ After a page has been [read](files.md), an AI copies the values from it. It may 
 | Step | What it does |
 | --- | --- |
 | `extract_page` | Sends one page to the AI and saves the reply |
+| `scan_page` | Only when the AI saw an amount that the page's own text doesn't have. OCR reads the page, and `extract_page` runs again. See [files.md](files.md#digital-text-or-ocr) |
 | `build_result` | Runs once, after every page. Turns the replies into the [result format](result-format.md) and saves it |
 
 `GET /documents/{id}/result` returns it.
@@ -36,7 +37,7 @@ The page's text is sent as one JSON string, apart from our instructions, and the
 
 ## Saved replies
 
-Every reply goes into `ai_calls`, the unusable ones too, with its prompt version, model and size. A usable one is found again by a fingerprint of the whole request, so the same page, prompt and model never cost a second call.
+Every reply goes into `ai_calls`, and `pages.request_hash` names the one in use. The unusable ones are kept too. Each has its prompt version, model and size. A usable one is found again by a fingerprint of the whole request, so the same page, prompt and model never cost a second call.
 
 The tests never call the AI. They use real replies saved in [`api/tests/replies/`](../api/tests/replies/).
 

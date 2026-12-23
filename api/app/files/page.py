@@ -37,6 +37,9 @@ class PageContent(BaseModel):
     source: Source = "digital"
     # How good the picture is, from 0 to 1. Only OCR says.
     quality: float | None = None
+    # The share of letters that stand for nothing, and of the page that pictures cover.
+    garbled: float = 0
+    picture: float = 0
 
 
 class SavedPage(PageContent):
