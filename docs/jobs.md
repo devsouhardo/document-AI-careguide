@@ -1,6 +1,6 @@
 # Background work
 
-Reading a file is split into small tasks, usually one for each page. They wait in the `jobs` table, and a worker does them one by one. Each result is saved as soon as it exists, so a crash loses at most one page of work.
+Reading a file is split into small tasks, usually one for each page. They wait in the `jobs` table, and a worker does a few of them at the same time. Each result is saved as soon as it exists, so a crash loses only the pages under way.
 
 ## A task's life
 
@@ -19,9 +19,20 @@ When a file has no task left, it becomes `done`. Its `error` names any pages tha
 
 The worker exits when no work is left or the rest waits for a daily limit, so nothing keeps the database awake. After 20 minutes it starts its own replacement and exits, because Cloud Run stops a job after 30. `make worker` runs one by hand.
 
+## Several tasks at once
+
+One worker has 4 threads (`tasks_at_once` in [`settings.py`](../api/app/settings.py)). Each one claims a task, does it and saves it, then takes the next.
+
+- **Why 4.** The limit is 15 AI requests a minute. In the [first live run](../evals/runs/live-2026-12-23-mixed-15.md) an answer took 6 seconds on average and 12 at most, so 3 requests at a time reach the limit even when the AI is slow. The fourth thread opens files. More threads would only wait for the limit, and a crash would lose more pages.
+- **Some steps never run side by side** in one worker, because it has 1 GB of memory. They are the steps that open a file, and those that load every page of one: 1,000 full pages take over 400 MB. `ALONE` in [`worker.py`](../api/app/worker.py) lists them. The other threads take other tasks meanwhile.
+- **All threads go home together.** While one has a task, the others wait, because that task may add more work. So a handover never happens in the middle of a task.
+- **Locks are always taken in the same order**: the file first, then its tasks. A worker that holds a task never waits for a file, and counting a request is a transaction of its own. So threads can't block each other for good.
+
+In a test, `run(steps, threads=1)` does one task after another.
+
 ## Staying inside the free limits
 
-[`limits.py`](../api/app/jobs/limits.py) counts every AI request before it is sent. All workers share the counts, so together they never go over.
+[`limits.py`](../api/app/jobs/limits.py) counts every AI request before it is sent. All workers and their threads share the counts, so together they never go over.
 
 | Limit | Default | Counted |
 | --- | --- | --- |
@@ -50,6 +61,7 @@ def count_words(job: Job) -> Save:
 ```
 
 - It must finish well inside the 3-minute claim, so give every outside call a timeout.
+- It runs beside other steps, so it can't keep anything in a global. If it opens the file or loads every page, add it to `ALONE`.
 - It may run more than once. Anything it writes outside the database must be safe to repeat.
 - Call `limits.take_call(model)` before any AI request. Let its `Paused` through.
 - Raise `JobError("plain words", retry=...)` for a failure a person should understand. Never quote the file in it.

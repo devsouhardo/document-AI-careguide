@@ -4,15 +4,17 @@ import threading
 from collections import Counter
 from collections.abc import Mapping
 from datetime import timedelta
+from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
 
 from app import worker
-from app.db import Connection
-from app.jobs import Job, JobError, Save, Step, add
+from app.db import Connection, connect
+from app.files.steps import READ
+from app.jobs import Job, JobError, Save, Step, add, limits
 from app.jobs import queue as jobs
-from app.settings import ROOT
+from app.settings import ROOT, get_settings
 from tests.test_database import add_document
 
 
@@ -162,6 +164,40 @@ def test_a_killed_task_is_finished_by_the_next_worker(db: Connection, during_sav
     assert document_row(db, document)["status"] == "done"
 
 
+KILLED_WITH_FOUR = """
+import os, signal, threading
+from app import worker
+from app.jobs import queue
+
+kill = threading.Barrier(4, lambda: os.kill(os.getpid(), signal.SIGKILL))
+
+def step(job):
+    if job.page_number > 8:
+        kill.wait(30)
+    return lambda db: queue.record(db, job, "saved")
+
+worker.run({"note": step}, threads=4)
+"""
+
+
+def test_a_killed_worker_loses_only_the_pages_under_way(db: Connection) -> None:
+    document = add_document(db)
+    add(db, "ana", document, "note", range(1, 21))
+
+    killed = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", KILLED_WITH_FOUR], cwd=ROOT / "api"
+    )
+
+    assert killed.returncode == -9
+    assert pages_saved(db) == list(range(1, 9))
+    row = db.execute("SELECT count(*) AS n FROM jobs WHERE status = 'running'").fetchone()
+    assert row == {"n": 4}
+    abandon(db)
+    assert worker.run({"note": note}) == 12
+    assert pages_saved(db) == list(range(1, 21))
+    assert document_row(db, document)["status"] == "done"
+
+
 def test_a_task_that_always_kills_its_worker_stops(db: Connection) -> None:
     document = add_document(db)
     add(db, "ana", document, "note", [1])
@@ -256,6 +292,172 @@ def test_a_long_shift_hands_over(db: Connection, monkeypatch: pytest.MonkeyPatch
     assert worker.run({"note": note}, shift=timedelta(0)) == 0
     assert started == [True]
     assert worker.run({"note": note}) == 2
+
+
+def test_a_shift_ends_only_when_no_thread_has_a_task(
+    db: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    add(db, "ana", add_document(db), "note", range(1, 6))
+    clock = SimpleNamespace(now=0.0)
+    monkeypatch.setattr(worker, "time", SimpleNamespace(monotonic=lambda: clock.now))
+    left: list[dict[str, int]] = []
+
+    def look() -> None:
+        rows = db.execute("SELECT status, count(*) AS n FROM jobs GROUP BY status").fetchall()
+        left.append({row["status"]: row["n"] for row in rows})
+
+    monkeypatch.setattr(worker, "start_worker", look)
+    together = threading.Barrier(3)
+    first_is_saved = threading.Event()
+
+    def step(job: Job) -> Save:
+        together.wait(30)
+        clock.now = worker.SHIFT.total_seconds()
+        if job.page_number == 1:
+            return note(job)
+        # The others go on for a while after the first thread has nothing more to do.
+        while not first_is_saved.wait(0.01):
+            if pages_saved(db_of_step) == [1]:
+                first_is_saved.set()
+        return note(job)
+
+    with connect(autocommit=True) as db_of_step:
+        assert worker.run({"note": step}, threads=3) == 3
+    assert left == [{"done": 3, "waiting": 2}]
+    assert pages_saved(db) == [1, 2, 3]
+
+
+def test_no_thread_leaves_while_a_task_may_add_more(db: Connection) -> None:
+    add(db, "ana", add_document(db), "open")
+    together = threading.Barrier(4)
+
+    def open_file(job: Job) -> Save:
+        return lambda db: add(db, job.owner_id, job.document_id, "note", range(1, 5))
+
+    def step(job: Job) -> Save:
+        # Passes only when all four threads are here.
+        together.wait(30)
+        return note(job)
+
+    assert worker.run({"open": open_file, "note": step}, threads=4) == 5
+    assert job_row(db)["attempts"] == 1
+
+
+def test_only_one_thread_opens_files(db: Connection) -> None:
+    document = add_document(db)
+    add(db, "ana", document, READ, range(1, 11))
+    add(db, "ana", document, "note", range(1, 11))
+    opening = threading.Lock()
+    beside = threading.Event()
+
+    def open_page(job: Job) -> Save:
+        assert opening.acquire(blocking=False)
+        try:
+            # Other work goes on meanwhile.
+            assert beside.wait(30)
+        finally:
+            opening.release()
+        return note(job)
+
+    def other(job: Job) -> Save:
+        beside.set()
+        return note(job)
+
+    assert worker.run({READ: open_page, "note": other}, threads=4) == 20
+    row = db.execute("SELECT max(attempts) AS most FROM jobs").fetchone()
+    assert row == {"most": 1}
+
+
+def test_a_thread_that_breaks_does_not_stop_the_others(
+    db: Connection, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    add(db, "ana", add_document(db), "note", range(1, 11))
+    do = worker._do
+    message = "a line of the file"
+
+    def lose_the_database(job: Job, known: Mapping[str, Step]) -> bool:
+        if job.page_number == 1:
+            jobs.fail(job, "gone", retry=False)
+            raise ConnectionError(message)
+        return do(job, known)
+
+    monkeypatch.setattr(worker, "_do", lose_the_database)
+
+    # Cloud Run has to see that something was wrong.
+    with pytest.raises(ConnectionError):
+        worker.run({"note": note}, threads=4)
+    assert pages_saved(db) == list(range(2, 11))
+    assert "A thread stopped: ConnectionError" in caplog.text
+    assert message not in caplog.text
+
+
+def test_many_pages_at_once_never_deadlock(
+    db: Connection, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Two workers with four threads each save, fail, pause and queue more, on the same files."""
+    monkeypatch.setattr(limits, "SHORT", timedelta(0))
+    files = [add_document(db) for _ in range(3)]
+    db.execute("UPDATE documents SET status = 'processing'")
+    for file in files:
+        add(db, "ana", file, "note", range(1, 41))
+    seen: Counter[tuple[UUID, int | None]] = Counter()
+    lock = threading.Lock()
+
+    def step(job: Job) -> Save:
+        with lock:
+            seen[job.document_id, job.page_number] += 1
+            times = seen[job.document_id, job.page_number]
+        limits.take_call("gemini-3.1-flash-lite")
+        page = job.page_number or 0
+        if times == 1 and page % 4 == 0:
+            raise limits.Paused("full", limits.now() + timedelta(milliseconds=20))
+        if times == 1 and page % 4 == 1:
+            raise JobError("busy", retry=True)
+
+        def save(db: Connection) -> None:
+            jobs.record(db, job, "saved")
+            jobs.redo(db, job.owner_id, job.document_id, "more", page)
+
+        return save
+
+    def work() -> None:
+        total.append(worker.run({"note": step, "more": lambda job: lambda db: None}, threads=4))
+
+    monkeypatch.setattr(get_settings(), "ai_limits", {"gemini-3.1-flash-lite": (100_000, 100_000)})
+    total: list[int] = []
+    workers = [threading.Thread(target=work) for _ in range(2)]
+    for one in workers:
+        one.start()
+    for one in workers:
+        one.join()
+
+    assert sum(total) == 240
+    assert pages_saved(db) == sorted([*range(1, 41)] * 3)
+    assert "Deadlock" not in caplog.text
+    assert {document_row(db, file)["status"] for file in files} == {"done"}
+
+
+def test_a_pause_reaches_a_file_that_is_just_saving_a_page(db: Connection) -> None:
+    mine, other = add_document(db), add_document(db)
+    db.execute("UPDATE documents SET status = 'processing'")
+    add(db, "ana", mine, "note", [1])
+    job = jobs.claim()
+    assert job
+    add(db, "ana", other, "note", [1])
+    reason = limits.Paused("full", limits.now() + timedelta(hours=1))
+    pausing = threading.Thread(target=jobs.pause, args=(job, reason))
+
+    with connect() as saving:
+        saving.execute("SELECT 1 FROM documents WHERE id = %s FOR NO KEY UPDATE", [other])
+        pausing.start()
+        waits = "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() "
+        while pausing.is_alive():
+            if db.execute(waits + "AND wait_event_type = 'Lock'").fetchone():
+                break
+    pausing.join()
+
+    assert document_row(db, mine)["paused_why"] == "full"
+    assert document_row(db, other)["paused_why"] == "full"
 
 
 def test_deleting_a_document_drops_its_work(db: Connection) -> None:
