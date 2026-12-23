@@ -25,6 +25,16 @@ make eval-compare BEFORE=evals/runs/one.json AFTER=evals/runs/two.json
 
 [`grouping/`](grouping/README.md) combines known invoices into mixed files and counts how their pages are grouped. It runs in CI too.
 
+## On the live site
+
+Upload a file from `fixtures/` that has an `.answers.json`, wait until it is done, and copy its ID from the address:
+
+```
+doppler run --config prd -- make live-report DOCUMENT=the-id
+```
+
+It only reads the live database, and saves the time of each stage, the AI requests, every page's outcome and every mistake in `runs/`. The first one is [15 pages on 23 December 2026](runs/live-2026-12-23-mixed-15.md).
+
 ## One question, answered
 
 [`readings/`](readings/README.md) compares reading a scan from the picture alone with also showing the AI what OCR read.
