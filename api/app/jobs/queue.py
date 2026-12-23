@@ -92,7 +92,7 @@ def redo(db: Connection, owner_id: str, document_id: UUID, kind: str, page: int 
 
 def claim(skip: Iterable[str] = ()) -> Job | None:
     """Take the next task that is due, of any kind but these. SKIP LOCKED means two workers never
-    take the same one."""
+    take the same one. The search can wait, so its tasks come after all others."""
     with connect() as db:
         row = db.execute(
             f"""
@@ -103,11 +103,11 @@ def claim(skip: Iterable[str] = ()) -> Job | None:
                 WHERE ((status = 'waiting' AND run_after <= now())
                     OR (status = 'running' AND claimed_until < now()))
                     AND kind <> ALL(%(skip)s) AND {READY}
-                ORDER BY run_after, page_number NULLS FIRST
+                ORDER BY kind = '{EMBED}', run_after, page_number NULLS FIRST
                 LIMIT 1 FOR UPDATE SKIP LOCKED
             )
             RETURNING id, claim_id, owner_id, document_id, page_number, kind, attempts
-            """,  # noqa: S608 - READY is the fixed text above
+            """,  # noqa: S608 - READY and EMBED are the fixed texts above
             {"claim": uuid4(), "lasts": CLAIM, "skip": [*skip]},
         ).fetchone()
     return Job(**row) if row else None

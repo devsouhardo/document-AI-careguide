@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { type FormEvent, useEffect, useRef } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { PARTS, queryOf } from "@/lib/search";
 
@@ -12,6 +12,7 @@ export function SearchView() {
   const params = useSearchParams();
   const query = queryOf((part) => params.get(part));
   const form = useRef<HTMLFormElement>(null);
+  const [again, setAgain] = useState(0);
 
   // The address decides, also after going back. The fields themselves stay, and so does the focus.
   useEffect(() => {
@@ -28,7 +29,9 @@ export function SearchView() {
     event.preventDefault();
     const given = new FormData(event.currentTarget);
     const next = queryOf((part) => String(given.get(part) ?? ""));
-    router.push(next ? `/search?${next}` : "/search");
+    // The address wouldn't change, so nothing would happen. But the last try may have failed.
+    if (next === query) setAgain((times) => times + 1);
+    else router.push(next ? `/search?${next}` : "/search");
   };
   const hasFilters = PARTS.some((part) => part !== "q" && params.get(part));
 
@@ -78,7 +81,7 @@ export function SearchView() {
         </details>
         <button type="submit">Search</button>
       </form>
-      {query && <Hits key={query} query={query} />}
+      {query && <Hits key={`${again} ${query}`} query={query} />}
     </>
   );
 }

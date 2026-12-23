@@ -357,15 +357,28 @@ main h1 {
 
 /* --- Search --------------------------------------------------------------------------------- */
 
-nav {
+header nav {
   display: flex;
   gap: 1rem;
   margin: 0 auto 0 1.5rem;
 }
 
-nav a {
+header nav a {
   padding: 0.5rem 0;
   color: var(--accent);
+}
+
+/* The links get their own row on a phone. Beside the name they fit only in a narrow font. */
+@media (max-width: 30rem) {
+  header {
+    flex-wrap: wrap;
+  }
+
+  header nav {
+    flex: 1 0 100%;
+    order: 1;
+    margin: 0;
+  }
 }
 
 .search {

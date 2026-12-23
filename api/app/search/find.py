@@ -25,8 +25,9 @@ type MatchedField = Literal["invoice_number", "supplier", "customer", "descripti
 # is close to everything. So a result must be alike enough, and almost as alike as the best one.
 # evals/search/README.md says how these were chosen.
 ALIKE, NEAR_THE_BEST = 0.62, 0.05
-# How many results each way of searching may add.
-MOST_BY_WORDS, MOST_BY_MEANING = 200, 20
+# Everything is a little like everything else, so only the closest count. Words have no such limit.
+MOST_BY_MEANING = 20
+# Each word is one more pass over the invoices. The words after these are named in the answer.
 MOST_WORDS = 12
 # Reasons shown for one result. A word can be on every line of an invoice.
 MOST_REASONS = 3
@@ -137,6 +138,9 @@ class ByMeaning(BaseModel):
 class Found(BaseModel):
     results: list[Result] = Field(description="Best first. Newest first when only filters are used")
     next: int | None = Field(description="Send it as `skip` for more. Null at the end")
+    words_skipped: list[str] = Field(
+        description=f"Words that weren't looked for, because only the first {MOST_WORDS} are"
+    )
     meaning: ByMeaning
 
 
@@ -209,9 +213,8 @@ _BEST_FIRST: LiteralString = (
 
 def find(owner: str, search: Search) -> Found:
     """This person's invoices that fit, best first."""
-    words = list(dict.fromkeys(word for word in search.q.split() if re.search(r"[^\W_]", word)))[
-        :MOST_WORDS
-    ]
+    every = list(dict.fromkeys(word for word in search.q.split() if re.search(r"[^\W_]", word)))
+    words = every[:MOST_WORDS]
     # A number has no meaning to compare. Every other search is asked about before the database
     # is opened, so that a slow answer holds nothing up.
     has_meaning = any(re.fullmatch(r"\D*[^\W\d_]{2}\D*", _letters(word)) for word in words)
@@ -239,6 +242,7 @@ def find(owner: str, search: Search) -> Found:
     return Found(
         results=results,
         next=search.skip + search.limit if len(order) > search.limit else None,
+        words_skipped=every[MOST_WORDS:],
         meaning=ByMeaning(
             state="used" if meaning.vector else "unavailable" if meaning.why else "not_needed",
             why=meaning.why,
@@ -276,7 +280,7 @@ def _by_words(db: Connection, given: Mapping[str, Any]) -> list[UUID]:
         SELECT id FROM (
             SELECT *, max(words) OVER () AS most FROM counted JOIN mine USING (id)
         ) AS each WHERE words = most
-        ORDER BY best, invoice_date DESC NULLS LAST, created_at DESC, id LIMIT {MOST_BY_WORDS}
+        ORDER BY best, invoice_date DESC NULLS LAST, created_at DESC, id
         """,  # noqa: S608
         given,
     )

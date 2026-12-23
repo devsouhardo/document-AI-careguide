@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from app import corrections, worker
 from app.db import Connection
 from app.extraction.gemini import Answer
-from app.files.steps import BUILD
+from app.files.steps import BUILD, OPEN, READ
 from app.jobs import add, limits, queue, redo
 from app.jobs.queue import EMBED, claim, finish
 from app.main import app
@@ -145,6 +145,15 @@ def test_words_that_are_nowhere_are_named(db: Connection) -> None:
     assert search(q="submarines")["results"] == []
 
 
+def test_words_after_the_most_that_are_looked_for_are_named(db: Connection) -> None:
+    keep(db)
+    found = search(q="bluepeak one two three four five six seven eight nine ten eleven gloves tap")
+    assert suppliers(found) == ["Bluepeak Lab Supplies"]
+    assert found["words_skipped"] == ["gloves", "tap"]
+    assert "gloves" not in found["results"][0]["words_missing"]
+    assert search(q="bluepeak gloves")["words_skipped"] == []
+
+
 @pytest.mark.parametrize("q", ["&", "' | !", "%", "a:* & b", "<->", "😀", "(" * 200])
 def test_any_text_can_be_searched_for(db: Connection, q: str) -> None:
     keep(db)
@@ -165,6 +174,18 @@ def test_results_come_in_parts(db: Connection) -> None:
     # Newest first.
     dates = [one["invoice_date"]["value"] for one in first["results"] + rest["results"]]
     assert dates == ["2026-04-02", "2026-03-30", "2026-03-14", "2026-02-27"]
+
+
+def test_every_match_by_words_can_be_reached(db: Connection) -> None:
+    result = known()
+    save(db, keep(db), result.model_copy(update={"invoices": result.invoices * 65}))
+    found: list[str] = []
+    skip: int | None = 0
+    while skip is not None:
+        part = search(q="sample", limit=50, skip=skip)
+        found += [one["invoice_id"] for one in part["results"]]
+        skip = part["next"]
+    assert len(found) == len(set(found)) == 260
 
 
 # --- Filters -----------------------------------------------------------------------------------
@@ -329,6 +350,19 @@ def test_words_still_work_without_ai_and_the_answer_says_so(
     assert found["meaning"] == {"state": "unavailable", "why": why, "not_ready": 0}
 
 
+def test_only_a_search_that_was_sent_counts_for_the_person(
+    db: Connection, asked: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    used = "SELECT used FROM usage_counts WHERE name = 'searches:ana'"
+    with monkeypatch.context() as patch:
+        used_up(patch)
+        search(q="plumbing")
+    assert db.execute(used).fetchone() == {"used": 0}
+    broken(monkeypatch)
+    search(q="plumbing")
+    assert db.execute(used).fetchone() == {"used": 1}
+
+
 def test_a_silent_ai_is_not_waited_for(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.undo()
     waited: list[float] = []
@@ -385,6 +419,10 @@ def test_a_word_with_vowel_signs_is_searched_by_meaning(
         {"embedding": {"values": [1.0]}},
         {"embedding": {"values": ["NaN"] * 768}},
         {"embedding": {"values": [0.0] * 768}},
+        # Postgres can't keep the first, and can't compare the second.
+        {"embedding": {"values": [1e300] + [0.0] * 767}},
+        {"embedding": {"values": [1e30] + [0.0] * 767}},
+        {"embedding": {"values": [10**400] + [0] * 767}},
     ],
 )
 def test_half_a_vector_is_no_vector(body: Any) -> None:
@@ -426,6 +464,7 @@ def test_a_corrected_value_is_not_found_under_its_old_text(
     assert search(q="leaking") == {
         "results": [],
         "next": None,
+        "words_skipped": [],
         "meaning": {"state": "used", "why": None, "not_ready": 0},
     }
     assert asked[-1].startswith("title: Maple Bakery | text: Birthday cake; ")
@@ -580,6 +619,17 @@ def test_older_files_get_their_vectors_later(
     assert index.queue_missing() == 0
     db.execute("UPDATE jobs SET finished_at = now() - interval '25 hours'")
     assert index.queue_missing() == 1
+
+
+def test_a_new_upload_goes_before_all_older_vectors(db: Connection, asked: list[str]) -> None:
+    waiting = {keep(db), keep(db)}
+    db.execute("UPDATE jobs SET run_after = now() - interval '1 day'")
+    upload = add_document(db, "ben")
+    add(db, "ben", upload, OPEN)
+    add(db, "ben", upload, READ, [1, 2])
+    jobs = [claim() for _ in range(5)]
+    assert [job.kind for job in jobs if job] == [OPEN, READ, READ, EMBED, EMBED]
+    assert {job.document_id for job in jobs[3:] if job} == waiting
 
 
 def test_a_file_with_many_invoices_is_done_in_several_goes(

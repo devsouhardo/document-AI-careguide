@@ -5,7 +5,7 @@ Reading a file is split into small tasks, usually one for each page. They wait i
 ## A task's life
 
 1. **Added** with `add(...)`. Adding the same task again does nothing.
-2. **Claimed.** One statement picks a due task and marks it `running` for 3 minutes. It skips rows another worker holds, so two workers never take the same task.
+2. **Claimed.** One statement picks a due task and marks it `running` for 3 minutes. It skips rows another worker holds, so two workers never take the same task. The oldest goes first, but the vectors for the [search](search.md) only when nothing else is due.
 3. **Done.** The slow part, such as an AI call, runs with no transaction open.
 4. **Saved.** The result and `done` are written in one transaction, only if the claim is still ours. A task that ran twice therefore leaves one result.
 

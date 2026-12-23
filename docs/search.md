@@ -25,13 +25,15 @@ An empty value passes no filter on it, because empty isn't zero. So an invoice w
 
 Postgres full-text search with the `simple` rules, so names and numbers stay as written, in any language. From four letters on, the start of a word is enough. In invoice numbers and file names, any three characters in a row are enough, so `1042` finds `NW-1042`.
 
-An invoice with every word comes before one with some. Invoices with fewer words are only shown when none has more.
+An invoice with every word comes before one with some. Invoices with fewer words are only shown when none has more. Every match can be reached with `next`, however many there are.
+
+One search looks for 12 words. `words_skipped` names any after that, and the website shows them. The search by meaning uses the whole text.
 
 Only the values are searched, not the full text of the pages. The page still says what it said before a correction, so searching it would find a corrected invoice under its old text. It also means that every match has a status.
 
 ## By meaning
 
-Each invoice has one vector, made by `gemini-embedding-2` from its supplier, customer and line descriptions. The search text gets one too, and the closest ones are results. Two limits keep noise out: a result must be alike enough, and almost as alike as the best one. [`evals/search/`](../evals/search/README.md) shows how well this works.
+Each invoice has one vector, made by `gemini-embedding-2` from its supplier, customer and line descriptions. The search text gets one too, and the closest ones are results. Two limits keep noise out: a result must be alike enough, and almost as alike as the best one. At most the 20 closest are added to those found by words. [`evals/search/`](../evals/search/README.md) shows how well this works.
 
 The two lists are joined by rank: a result scores `1 / (60 + its place)` in each list it is in. A search for a number only, such as `NW-1042`, has no meaning to compare and asks no AI.
 
@@ -45,6 +47,7 @@ The vectors are made by the background task `embed_invoices`, see [`index.py`](.
 
 - It is added whenever a result is saved, and when a person changes a supplier, customer or description. The old vector is removed in the same transaction as the change, so the old meaning stops matching at once too.
 - **It isn't part of reading a file.** The file is `done` without it. When it waits or fails, the file isn't paused, failed or partly done.
+- It waits until no other task can be claimed, so older files without vectors never hold up a new upload.
 - A task that is running while a text changes is done again.
 - The answers are kept in `ai_calls`, so reading a file again asks only about texts that are new.
 - Files without vectors, such as those from before the search, are picked up when a worker starts. One that failed is tried again after a day.
@@ -52,4 +55,8 @@ The vectors are made by the background task `embed_invoices`, see [`index.py`](.
 
 ## Limits
 
-Google doesn't publish the free limits of this model, only in the account itself. The app allows 100 requests a minute and 1,000 a day for invoices and searches together, [counted like all others](jobs.md#staying-inside-the-free-limits). One person can make 200 searches by meaning in a day, so that they can't use up everyone's. Both are in [`settings.py`](../api/app/settings.py). The last 200 searches are remembered by each API process, so more results or another filter cost nothing.
+Google doesn't publish the free limits of this model, only in the account itself. The app allows 100 requests a minute and 1,000 a day for invoices and searches together, [counted like all others](jobs.md#staying-inside-the-free-limits). One person can make 200 searches by meaning in a day, so that they can't use up everyone's. A search that was sent counts even if no answer came in time. One that our own limits stopped doesn't. Both are in [`settings.py`](../api/app/settings.py). The last 200 searches are remembered by each API process, so more results or another filter cost nothing.
+
+## What the logs keep
+
+The search is a `GET`, so what someone searches for, words and filters, is part of the address. It appears in the API's request logs, both the API's own and those of Cloud Run.

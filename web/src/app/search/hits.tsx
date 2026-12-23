@@ -49,6 +49,11 @@ export function Hits({ query }: { query: string }) {
             : `The first ${count(hits.length, "invoice")}`
           : "Searching…"}
       </p>
+      {first.data && first.data.words_skipped.length > 0 && (
+        <p className="notice">
+          Too many words for one search. These weren’t looked for: {first.data.words_skipped.join(", ")}.
+        </p>
+      )}
       {first.data && <About meaning={first.data.meaning} />}
       <ul className="hits">
         {hits.map((hit) => (

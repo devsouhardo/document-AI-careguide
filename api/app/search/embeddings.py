@@ -1,7 +1,6 @@
 """Turns a text into a vector, so that texts with a similar meaning are close to each other."""
 
 import json
-import math
 from collections import OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -22,6 +21,9 @@ VERSION = "embed-invoice-v1"
 URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:embedContent"
 # The size of the column in `invoices`.
 SIZE = 768
+# Google makes every vector 1 long. With numbers far beyond that, Postgres can't keep the vector or
+# work out how far away it is.
+LARGEST = 1000
 # Well below the 8,192 tokens the model takes, in any language.
 LONGEST = 6000
 
@@ -77,9 +79,11 @@ def understand(body: Any, milliseconds: int = 0) -> Answer:
     try:
         numbers = [round(float(number), 7) for number in body["embedding"]["values"]]
         tokens = body.get("usageMetadata", {}).get("promptTokenCount")
-    except KeyError, TypeError, ValueError, AttributeError:
+    except KeyError, TypeError, ValueError, AttributeError, OverflowError:
         numbers, tokens = [], None
-    if len(numbers) != SIZE or not all(map(math.isfinite, numbers)) or not any(numbers):
+    # NaN and infinity aren't within any size either.
+    sane = all(abs(number) <= LARGEST for number in numbers)
+    if len(numbers) != SIZE or not sane or not any(numbers):
         return Answer("invalid", problem="The AI's answer couldn't be understood", retry=True)
     text = json.dumps(numbers, separators=(",", ":"))
     return Answer("ok", text, input_tokens=tokens, milliseconds=milliseconds)
@@ -128,11 +132,14 @@ def of_query(owner: str, words: str) -> Meaning:
     if known := recent.get(words):
         return Meaning(known)
     most = get_settings().searches_a_day_each
-    if not limits.reserve(f"searches:{owner}", limits.day(), most):
+    count, today = f"searches:{owner}", limits.day()
+    if not limits.reserve(count, today, most):
         return Meaning(why=f"you've reached today's limit of {most} such searches")
     try:
         limits.take_call(MODEL)
     except limits.Paused as pause:
+        # Nothing was sent, so it doesn't count for this person.
+        limits.give_back(count, today)
         return Meaning(why=_after_because(pause))
     answer = ask(for_query(words), QUERY_TIMEOUT)
     if answer.limit:

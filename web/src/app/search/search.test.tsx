@@ -52,7 +52,7 @@ afterEach(() => {
 
 const finds = (results: Partial<Hit>[], more: Partial<Found> = {}) => {
   reply = () =>
-    Response.json({ results: results.map((one) => ({ ...hit, ...one })), next: null, meaning: used, ...more });
+    Response.json({ results: results.map((one) => ({ ...hit, ...one })), next: null, words_skipped: [], meaning: used, ...more });
 };
 const look = async (query: string) => {
   address.query = query;
@@ -124,8 +124,8 @@ test("shows more when asked, and nothing twice", async () => {
   reply = (query) =>
     Response.json(
       query.get("skip") === "2"
-        ? { results: [{ ...hit, invoice_id: "b" }, { ...hit, invoice_id: "c" }], next: null, meaning: used }
-        : { results: [{ ...hit, invoice_id: "a" }, { ...hit, invoice_id: "b" }], next: 2, meaning: used },
+        ? { results: [{ ...hit, invoice_id: "b" }, { ...hit, invoice_id: "c" }], next: null, words_skipped: [], meaning: used }
+        : { results: [{ ...hit, invoice_id: "a" }, { ...hit, invoice_id: "b" }], next: 2, words_skipped: [], meaning: used },
     );
   await look("currency=USD");
   expect(rows()).toHaveLength(2);
@@ -145,4 +145,30 @@ test("a search that is refused says why", async () => {
   address.query = "q=x";
   render(<SearchView />);
   expect((await screen.findByRole("alert")).textContent).toBe("Not now");
+});
+
+test("the same search can be tried again after an error or without the meaning", async () => {
+  reply = () => Response.json({ detail: "Not now" }, { status: 503 });
+  address.query = "q=tap";
+  render(<SearchView />);
+  await screen.findByRole("alert");
+  const again = () => act(async () => void fireEvent.submit(screen.getByRole("search")));
+
+  finds([{}], { meaning: { state: "unavailable", why: "the AI didn't answer", not_ready: 0 } });
+  await again();
+  expect(await screen.findByText(/match the words only/)).toBeDefined();
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  finds([{}]);
+  await again();
+  await screen.findByText("1 invoice");
+  expect(screen.queryByText(/match the words only/)).toBeNull();
+  expect(asked).toEqual(["/search?q=tap", "/search?q=tap", "/search?q=tap"]);
+  expect(address.push).not.toHaveBeenCalled();
+});
+
+test("names the words that were too many", async () => {
+  finds([{}], { words_skipped: ["gloves", "tap"] });
+  await look("q=many");
+  expect(screen.getByText(/weren’t looked for: gloves, tap\./)).toBeDefined();
 });

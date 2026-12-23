@@ -40,6 +40,8 @@ export interface Hit {
 export interface Found {
   results: Hit[];
   next: number | null;
+  /** Words beyond the most that one search looks for. */
+  words_skipped: string[];
   meaning: {
     state: "used" | "not_needed" | "unavailable";
     /** Goes after "because". */
