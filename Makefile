@@ -2,7 +2,7 @@
 .DEFAULT_GOAL := help
 .PHONY: help install dev dev-api dev-web worker db migrate db-diagram db-stop fixtures \
 	lint lint-api lint-web typecheck typecheck-api typecheck-web \
-	eval eval-compare evals-lock planted \
+	eval eval-compare evals-lock planted grouping \
 	test test-api test-web build secrets check
 
 GITLEAKS := ghcr.io/gitleaks/gitleaks:v8.30.1
@@ -49,6 +49,9 @@ eval-compare: ## Compare two saved runs (BEFORE=evals/runs/... AFTER=evals/runs/
 
 planted: ## Plant mistakes in correct readings and count what the checks notice (SAVE=1 keeps it)
 	cd api && PYTHONPATH=.:.. uv run python -m evals.planted.plant $(if $(SAVE),--save)
+
+grouping: ## Combine known invoices into mixed files and count how they are grouped (SAVE=1 keeps it)
+	cd api && PYTHONPATH=.:.. uv run python -m evals.grouping.measure $(if $(SAVE),--save) $(if $(ASK),--ask)
 
 evals-lock: ## Accept a corrected label in the unseen set
 	cd api && PYTHONPATH=.:.. uv run python -c "from evals.files import DATA, lock; (DATA / 'unseen.lock').write_text(lock())"

@@ -1,0 +1,12 @@
+{
+ "model": "gemini-3.1-flash-lite",
+ "prompt": "read-invoice-v1",
+ "outcome": "ok",
+ "text": "{\n  \"invoices\": [\n    {\n      \"invoice_number\": {\n        \"printed\": null,\n        \"why_empty\": \"not_printed\",\n        \"label\": null\n      },\n      \"invoice_date\": {\n        \"printed\": \"25 Mar 2026\",\n        \"why_empty\": null,\n        \"label\": \"Date\"\n      },\n      \"supplier\": {\n        \"printed\": \"Copperfield Print Works\",\n        \"why_empty\": null,\n        \"label\": null\n      },\n      \"customer\": {\n        \"printed\": null,\n        \"why_empty\": \"not_printed\",\n        \"label\": null\n      },\n      \"currency\": {\n        \"printed\": \"$\",\n        \"why_empty\": null,\n        \"label\": null\n      },\n      \"subtotal\": {\n        \"printed\": null,\n        \"why_empty\": \"not_printed\",\n        \"label\": null\n      },\n      \"tax\": {\n        \"printed\": \"90.54\",\n        \"why_empty\": null,\n        \"label\": \"Tax\"\n      },\n      \"total\": {\n        \"printed\": \"1,222.29\",\n        \"why_empty\": null,\n        \"label\": \"TOTAL\"\n      },\n      \"columns\": {\n        \"description\": null,\n        \"quantity\": null,\n        \"unit_price\": null,\n        \"amount\": null\n      },\n      \"lines\": [\n        {\n          \"description\": {\n            \"printed\": \"Lunch platter\",\n            \"why_empty\": null\n          },\n          \"quantity\": {\n            \"printed\": \"3\",\n            \"why_empty\": null\n          },\n          \"unit_price\": {\n            \"printed\": null,\n            \"why_empty\": \"not_printed\"\n          },\n          \"amount\": {\n            \"printed\": \"171.75\",\n            \"why_empty\": null\n          }\n        },\n        {\n          \"description\": {\n            \"printed\": \"Weekly clean\",\n            \"why_empty\": null\n          },\n          \"quantity\": {\n            \"printed\": \"8\",\n            \"why_empty\": null\n          },\n          \"unit_price\": {\n            \"printed\": null,\n            \"why_empty\": \"not_printed\"\n          },\n          \"amount\": {\n            \"printed\": \"960.00\",\n            \"why_empty\": null\n          }\n        }\n      ]\n    }\n  ]\n}",
+ "problem": null,
+ "retry": false,
+ "limit": null,
+ "input_tokens": 1813,
+ "output_tokens": 593,
+ "milliseconds": 3190
+}

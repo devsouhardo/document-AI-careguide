@@ -85,6 +85,10 @@ class Layout:
     total: str = "Total due"
     day_format: str = "%d %B %Y"
     font: str = "Helvetica"
+    # What each page after the first repeats, so that a reader knows where it belongs.
+    numbered: bool = True
+    named: bool = True
+    headed: bool = True
 
 
 PLAIN = Layout()
@@ -250,13 +254,15 @@ def invoice(
 
     def top(this: int) -> float:
         paper.turn(scan)
-        if pages > 1:
+        if pages > 1 and look.numbered:
             write(right, 760, f"Page {this} of {pages}", size=8, align="right")
         if this == 1:
             return 0
-        write(look.left, 60, f"{bill.supplier}, continued", font=bold)
-        write(right, 60, bill.number or "", align="right")
-        heading(90)
+        if look.named:
+            write(look.left, 60, f"{bill.supplier}, continued", font=bold)
+            write(right, 60, bill.number or "", align="right")
+        if look.headed:
+            heading(90)
         return 110
 
     top(1)

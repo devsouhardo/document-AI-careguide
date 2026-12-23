@@ -203,3 +203,15 @@ def test_the_sample_leaves_no_row_out() -> None:
     text = answer("normal").text or ""
     (one,) = read_page(PageReply.model_validate_json(text), words, 1)
     assert one.rows.result == "pass"
+
+
+def test_a_page_of_rows_alone_is_not_called_irrelevant() -> None:
+    rows = printed((((0.1, "Copy paper"), (0.8, "840.00")), ((0.1, "Envelopes"), (0.8, "320.00"))))
+    fee = printed((((0.1, "Parking now costs"), (0.4, "12.50"), (0.5, "a day")),))
+    none = DocumentResult(schema_version=1, invoices=())
+
+    seen = {
+        1: SeenPage(rows, is_scan=False, has_text=True),
+        2: SeenPage(fee, is_scan=False, has_text=True),
+    }
+    assert [one.state for one in coverage.pages(2, seen, {}, none)] == ["flagged", "irrelevant"]

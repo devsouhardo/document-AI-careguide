@@ -1,0 +1,35 @@
+{
+ "two after each other": {
+  "files": 240,
+  "invoices": 480,
+  "right": 446,
+  "right_flagged": 29,
+  "joined": 4,
+  "split": 31,
+  "not_flagged": 0,
+  "pages": 690,
+  "pages_lost": 0
+ },
+ "three to seven": {
+  "files": 200,
+  "invoices": 1011,
+  "right": 942,
+  "right_flagged": 61,
+  "joined": 12,
+  "split": 61,
+  "not_flagged": 0,
+  "pages": 1404,
+  "pages_lost": 0
+ },
+ "pages out of order": {
+  "files": 60,
+  "invoices": 198,
+  "right": 131,
+  "right_flagged": 8,
+  "joined": 40,
+  "split": 51,
+  "not_flagged": 0,
+  "pages": 287,
+  "pages_lost": 0
+ }
+}

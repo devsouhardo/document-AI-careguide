@@ -220,6 +220,8 @@ def _outcome(
         amounts = any(MONEY.fullmatch(word.text) for word in page.words)
         if amounts and any(labels.meanings(one.text) & set(labels.SUMS) for one in looks.known):
             return Outcome(number, "flagged", "This page has a total, but no invoice was found")
+        if _has_amounts_in_a_column(page.words):
+            return Outcome(number, "flagged", "This page has amounts, but no invoice was found")
         return Outcome(number, "irrelevant", "This page has no invoice")
     wrong = next(
         (
@@ -229,6 +231,16 @@ def _outcome(
         None,
     )  # fmt: skip
     return Outcome(number, "flagged", wrong) if wrong else Outcome(number, "used")
+
+
+def _has_amounts_in_a_column(words: Sequence[Word]) -> bool:
+    """The middle of a long invoice can be rows alone, without a heading or a total."""
+    amounts = [word.box for word in words if MONEY.fullmatch(word.text)]
+    return any(
+        one.left < other.right and other.left < one.right and one.bottom <= other.top
+        for one in amounts
+        for other in amounts
+    )
 
 
 def beside_failed(result: DocumentResult, failed: Collection[int]) -> DocumentResult:
