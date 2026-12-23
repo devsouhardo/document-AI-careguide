@@ -1,0 +1,20 @@
+services:
+  db:
+    image: pgvector/pgvector:1.0.0-pg17
+    environment:
+      POSTGRES_USER: careguide
+      POSTGRES_PASSWORD: careguide
+      POSTGRES_DB: careguide
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP, so it can't pass during first-time setup, when Postgres only listens on a socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U careguide"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+volumes:
+  db:

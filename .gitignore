@@ -1,0 +1,27 @@
+# Secrets: only .env.example is ever tracked
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*credentials*.json
+*service-account*.json
+.doppler/
+
+# Python
+__pycache__/
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+.next/
+web/out/
+web/next-env.d.ts
+*.tsbuildinfo
+
+# Local
+.DS_Store

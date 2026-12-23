@@ -1,0 +1,55 @@
+name: Feature
+description: One piece of work, written as a brief an agent can pick up cold.
+labels: ["type:feature"]
+body:
+  - type: markdown
+    attributes:
+      value: Write this for someone who has never seen the repo. Link docs instead of copying them.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: The problem, in one or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What ships
+      description: The smallest version that does the job, as a list.
+    validations:
+      required: true
+  - type: textarea
+    id: out
+    attributes:
+      label: Out of scope
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where
+      description: Files and folders to touch or create.
+    validations:
+      required: true
+  - type: input
+    id: deps
+    attributes:
+      label: Depends on
+      description: "Issue numbers that must land first, or: nothing."
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: Checkable criteria, each with the test or eval that proves it.
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: breaks
+    attributes:
+      label: How it breaks
+      description: Failures this must handle, and what handles each.

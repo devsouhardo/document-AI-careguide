@@ -1,0 +1,82 @@
+name: Bug
+description: Something that behaves differently from the plan or the docs.
+labels: ["type:bug"]
+body:
+  - type: markdown
+    attributes:
+      value: One problem per issue. This repo is public, so use generated or public documents in every step, log and screenshot.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and found no duplicate.
+          required: true
+        - label: Nothing here contains a private document or a secret.
+          required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - files (file types, text extraction, bad files)
+        - ocr (scans and photos)
+        - extraction (AI field reading, page grouping)
+        - checks (evidence, maths, formats, duplicates)
+        - crosscheck (comparing documents)
+        - data (result format, database, jobs)
+        - api
+        - search
+        - site
+        - auth
+        - security
+        - mcp
+        - evals
+        - infra (hosting, deploys, CI, limits)
+        - docs
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of steps that fails every time, naming the fixture used.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What should have happened, with the doc that says so if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+    validations:
+      required: true
+  - type: dropdown
+    id: impact
+    attributes:
+      label: Impact
+      options:
+        - A wrong value that was not flagged
+        - Data lost, or shown to the wrong person
+        - Blocks work completely
+        - Wrong result or frequent failure
+        - Minor or cosmetic
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where and which build
+      description: Local or the live site, and the commit if known.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The few relevant lines only. Remove tokens and emails.
+      render: shell

@@ -1,0 +1,66 @@
+# Careguide
+
+Upload invoices and receipts, and check only the values the system couldn't confirm. The [roadmap](https://github.com/devsouhardo/document-AI-careguide/issues) lists what is built and what comes next.
+
+## Start
+
+You need [Docker](https://docs.docker.com/get-docker/), [uv](https://docs.astral.sh/uv/), [Node 24+](https://nodejs.org/), [pnpm](https://pnpm.io/installation) and `make`. uv downloads the right Python for you.
+
+```sh
+git clone https://github.com/devsouhardo/document-AI-careguide
+cd document-AI-careguide
+make install
+make dev
+```
+
+The website is at <http://localhost:3000> and the API at <http://localhost:8000/docs>. No account or key is needed.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `make install` | Install everything and create `.env` |
+| `make dev` | Run the database, API and website |
+| `make worker` | Run the background worker once |
+| `make lint` | Lint and check formatting |
+| `make typecheck` | Check types |
+| `make test` | Run the tests (starts the database) |
+| `make build` | Build the static website into `web/out` |
+| `make secrets` | Scan the git history for secrets |
+| `make check` | Everything CI runs |
+| `make db-stop` | Stop the database and keep its data |
+
+CI runs these same commands on every push and pull request.
+
+## Layout
+
+| Folder | What is in it |
+| --- | --- |
+| `api/` | FastAPI app and background worker (Python) |
+| `web/` | Website (Next.js, exported as static files) |
+| `evals/` | Accuracy measurements with live AI |
+| `fixtures/` | Test files with known answers |
+| `docs/` | How each part works |
+
+## Secrets
+
+Real values live in [Doppler](https://docs.doppler.com/docs/install-cli), in the `careguide` project. You need access to it only to use real services; the local defaults in `.env` are enough for everything above.
+
+```sh
+doppler login
+doppler setup --no-interactive      # reads doppler.yaml: project careguide, config dev
+doppler run -- make dev             # Doppler values win over .env
+doppler secrets set GEMINI_API_KEY  # prompts, so the value stays out of your shell history
+```
+
+| Config | Used for |
+| --- | --- |
+| `dev` | Local work |
+| `stg` | Not used yet |
+| `prd` | The live site, filled in by the deployment work (#10) |
+
+| Name | What it is | Where it is set |
+| --- | --- | --- |
+| `DATABASE_URL` | Postgres connection | `.env.example`, Doppler `dev` |
+
+To add one: set it in Doppler, add its name to this table and to `api/app/settings.py`, and put a harmless local default in `.env.example` if one exists. Never commit a real value: only `.env.example` is tracked, and CI scans every commit.
