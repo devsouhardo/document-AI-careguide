@@ -1,18 +1,67 @@
-"""Background worker: does the waiting work, then exits. The job queue arrives with #12."""
+"""Background worker: does the waiting work, then exits. See docs/jobs.md."""
 
 import logging
+import time
+import traceback
+from collections.abc import Mapping
+from datetime import timedelta
 
-from app.db import connect
+from app.jobs import Job, JobError, Step, start_worker
+from app.jobs.queue import TRIES, claim, fail, finish, next_due
 
 log = logging.getLogger("worker")
 
+# Every kind of task, and the function that does it.
+STEPS: Mapping[str, Step] = {}
 
-def run() -> int:
+# Cloud Run stops a job after 30 minutes. Hand over before that, never in the middle of a task.
+SHIFT = timedelta(minutes=20)
+# The longest sleep before looking again, in case another worker finished what was left.
+NAP = timedelta(seconds=10)
+
+
+def run(steps: Mapping[str, Step] = STEPS, shift: timedelta = SHIFT) -> int:
     """Return how many tasks were done."""
-    with connect() as db:
-        db.execute("SELECT 1")
-    log.info("Connected to the database. No work to do.")
-    return 0
+    done = 0
+    ends = time.monotonic() + shift.total_seconds()
+    while True:
+        wait = next_due()
+        if wait is None:
+            log.info("No work left. Tasks done: %d", done)
+            return done
+        if time.monotonic() >= ends:
+            log.info("Handing over to a new worker. Tasks done: %d", done)
+            start_worker()
+            return done
+        if wait > timedelta(0):
+            time.sleep(min(wait, NAP).total_seconds())
+        elif job := claim():
+            done += _do(job, steps)
+
+
+def _do(job: Job, steps: Mapping[str, Step]) -> bool:
+    name = f"{job.kind} {job.document_id} page {job.page_number} try {job.attempts}"
+    if job.attempts > TRIES:
+        # Each try ended without a word, so the worker itself died: most likely out of memory.
+        fail(job, "Processing stopped unexpectedly every time it was tried", retry=False)
+        log.error("%s: gave up, its workers died", name)
+        return False
+    try:
+        if job.kind not in steps:
+            raise JobError("This version can't do this step", retry=False)
+        saved = finish(job, steps[job.kind](job))
+    except JobError as error:
+        log.warning("%s: %s", name, error)
+        fail(job, str(error), retry=error.retry)
+        return False
+    except Exception as error:
+        # An error's message may quote the file, so log only its type and where it happened.
+        where = "".join(traceback.format_tb(error.__traceback__))
+        log.error("%s: %s\n%s", name, type(error).__name__, where)
+        fail(job, "Something went wrong while processing this", retry=True)
+        return False
+    log.info("%s: %s", name, "done" if saved else "dropped, another worker took over")
+    return saved
 
 
 if __name__ == "__main__":

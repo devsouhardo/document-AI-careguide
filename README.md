@@ -21,7 +21,7 @@ The website is at <http://localhost:3000> and the API at <http://localhost:8000/
 | --- | --- |
 | `make install` | Install everything and create `.env` |
 | `make dev` | Run the database, API and website |
-| `make worker` | Run the background worker once |
+| `make worker` | Do the waiting background work, then exit |
 | `make lint` | Lint and check formatting |
 | `make typecheck` | Check types |
 | `make test` | Run the tests (starts the database) |
@@ -73,6 +73,7 @@ Settings that aren't secret:
 | --- | --- | --- |
 | `BUCKET` | Bucket that holds uploaded files | `.env.example`, GitHub Actions variables |
 | `SITE_ORIGIN` | The website allowed to call the API | `.env.example`, GitHub Actions variables |
+| `WORKER_JOB` | What to start when there is work: a Cloud Run job, or `local` | `.env.example`, `deploy.yml` |
 | `CLERK_ISSUER` | The Clerk app whose tokens the API accepts | `.env.example`, GitHub Actions variables |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | The same Clerk app, for the website | `.env.example`, GitHub Actions variable `CLERK_PUBLISHABLE_KEY` |
 | `STORAGE_EMULATOR_URL` | Local stand-in for the bucket | `.env.example` only |
