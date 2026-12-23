@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 import pypdfium2
 import pytest
 from fastapi.testclient import TestClient
+from psycopg.errors import UniqueViolation
 from scripts import e2e_api
 
 from app import worker
@@ -549,6 +550,81 @@ def test_nothing_is_matched_without_a_total() -> None:
     assert one.reasons == ("There aren't two totals to compare",)
 
 
+# --- What a person says about a match -------------------------------------------------------------
+
+
+def test_a_confirmed_match_is_only_about_the_pairing() -> None:
+    # The numbers differ, and that is certain once these are one invoice.
+    [one] = sides([bill("A-1")], [bill("A-2")], said={(0, 0): True}).invoices
+    assert (one.status, differing(one), one.reasons) == ("different", ["invoice_number"], ())
+
+    # What nobody confirmed stays open, and is still named.
+    left = bill("INV-001", supplier=None, invoice_date=None)
+    left = left.model_copy(update={"total": with_checks(left.total, BAD)})
+    right = bill("1", supplier=None, invoice_date=None)
+    [asked] = sides([left], [right]).invoices
+    [one] = sides([left], [right], said={(0, 0): True}).invoices
+    assert asked.status == one.status == "unsure"
+    assert [finding.field for finding in one.doubts] == ["total"]
+    assert asked.reasons != one.reasons
+
+
+def test_a_confirmed_match_without_enough_proof_is_never_matched() -> None:
+    blank = {"supplier": None, "invoice_date": None}
+    left, right = bill("INV-001", **blank), bill("1", **blank)
+    [one] = sides([left], [right], said={(0, 0): True}).invoices
+    assert (one.status, one.differences, one.doubts) == ("unsure", (), ())
+    assert one.reasons == sides([left], [right]).invoices[0].reasons != ()
+
+    [one] = sides([bill("INV-1")], [bill("Invoice 1")], said={(0, 0): True}).invoices
+    assert (one.status, one.reasons) == ("unsure", ("The numbers have different letters",))
+
+
+def test_a_rejected_match_is_two_invoices_without_a_partner() -> None:
+    left, right = [bill("A-1"), bill("B-5")], [bill("A-2"), bill("B-5")]
+    answer = sides(left, right, said={(0, 0): False})
+    assert pairs(answer) == [
+        ("missing_right", 1, None),
+        ("matched", 2, 2),
+        ("missing_left", None, 1),
+    ]
+    assert answer.counts.compared == 1
+    # Without a number it might be anywhere on the other side, but not where a person ruled it out.
+    [one, other] = sides([bill(None)], [bill("A-1")], said={(0, 0): False}).invoices
+    assert (one.status, other.status) == ("missing_right", "missing_left")
+
+
+def test_what_was_given_to_another_one_is_not_the_missing_one() -> None:
+    unsure = bill("A-1")
+    unsure = unsure.model_copy(update={"invoice_number": with_checks(unsure.invoice_number, BAD)})
+    left = [bill("A-1"), bill("A-7")]
+    assert pairs(sides(left, [unsure])) == [("unsure", 1, 1), ("unsure", 2, None)]
+    assert pairs(sides(left, [unsure], said={(0, 0): True})) == [
+        ("unsure", 1, 1),
+        ("missing_right", 2, None),
+    ]
+
+
+def test_choosing_one_of_several() -> None:
+    left, right = [bill()], [bill(), bill()]
+    answer = sides(left, right, said={(0, 1): True})
+    assert pairs(answer) == [("matched", 1, 2), ("missing_left", None, 1)]
+
+    # The last one that is left isn't chosen for the person.
+    answer = sides(left, right, said={(0, 0): False})
+    assert pairs(answer) == [("unsure", 1, None), ("missing_left", None, 1), ("unsure", None, 2)]
+    assert answer.invoices[0].candidates == (2,)
+    assert answer.invoices[0].reasons == ("One invoice on the right is left that fits",)
+    assert answer.invoices[2].candidates == (1,)
+
+    answer = sides(left, right, said={(0, 0): False, (0, 1): False})
+    assert [one.status for one in answer.invoices] == [
+        "missing_right",
+        "missing_left",
+        "missing_left",
+    ]
+
+
 # --- The planted difference ---------------------------------------------------------------------
 
 
@@ -810,3 +886,109 @@ def test_deleting_a_file_deletes_its_comparisons(db: Connection, two: tuple[UUID
     made = asked(*two)
     db.execute("DELETE FROM documents WHERE id = %s", [two[0]])
     shown_again(made["id"], 404)
+
+
+# --- Decisions through the API ------------------------------------------------------------------
+
+
+def decided(
+    comparison: str, left: int, right: int, same: bool | None, status: int = 200
+) -> dict[str, Any]:
+    response = client.put(
+        f"/comparisons/{comparison}/decisions",
+        json={"left": left, "right": right, "same": same},
+        headers=headers("ana"),
+    )
+    assert response.status_code == status, response.text
+    answer: dict[str, Any] = response.json()
+    return answer
+
+
+def compared_bills(db: Connection, left: list[Invoice], right: list[Invoice]) -> Any:
+    files = [
+        done(db, result=DocumentResult(schema_version=1, invoices=tuple(one)))
+        for one in (left, right)
+    ]
+    return asked(files[0], files[1])
+
+
+def statuses(answer: Any) -> list[str]:
+    return [one["status"] for one in answer["invoices"]]
+
+
+def test_a_decision_is_kept_and_can_be_taken_back(db: Connection) -> None:
+    made = compared_bills(db, [bill("A-1")], [bill("A-2")])
+    assert statuses(made) == ["unsure"]
+
+    yes = decided(made["id"], 1, 1, same=True)
+    assert statuses(yes) == ["different"]
+    [said] = yes["decisions"]
+    assert (said["left"], said["right"], said["same"]) == (1, 1, True)
+    assert decided(made["id"], 1, 1, same=True) == yes
+    # To say something else, it has to be taken back first.
+    decided(made["id"], 1, 1, same=False, status=409)
+    assert shown_again(made["id"]) == yes
+
+    assert decided(made["id"], 1, 1, same=None) == made
+    no = decided(made["id"], 1, 1, same=False)
+    assert statuses(no) == ["missing_right", "missing_left"]
+    assert shown_again(made["id"]) == no
+    # The answer itself never changed, and who said what and when is still there.
+    row = db.execute("SELECT result FROM comparisons").fetchone()
+    assert row and row["result"]["compared"]["counts"]["unsure"] == 1
+    kept = db.execute(
+        "SELECT same, created_by, undone_at IS NULL AS holds FROM match_decisions "
+        "ORDER BY created_at"
+    ).fetchall()
+    assert kept == [
+        {"same": True, "created_by": "ana", "holds": False},
+        {"same": False, "created_by": "ana", "holds": True},
+    ]
+
+
+def test_only_a_question_can_be_decided(db: Connection, two: tuple[UUID, UUID]) -> None:
+    made = asked(*two)
+    for left, right in ((1, 1), (3, 3), (1, 2), (99, 1)):
+        decided(made["id"], left, right, same=True, status=409)
+        decided(made["id"], left, right, same=False, status=409)
+    decided(made["id"], 0, 1, same=True, status=422)
+    assert count(db, "match_decisions") == 0
+
+
+def test_one_invoice_is_never_confirmed_twice(db: Connection) -> None:
+    made = compared_bills(db, [bill()], [bill(), bill(), bill()])
+
+    def say(right: int) -> int:
+        body = {"left": 1, "right": right, "same": True}
+        path = f"/comparisons/{made['id']}/decisions"
+        return client.put(path, json=body, headers=headers("ana")).status_code
+
+    with ThreadPoolExecutor(3) as pool:
+        assert sorted(pool.map(say, (1, 2, 3))) == [200, 409, 409]
+    answer = shown_again(made["id"])
+    assert sorted(statuses(answer)) == ["matched", "missing_left", "missing_left"]
+    assert count(db, "match_decisions") == 1
+
+
+@pytest.mark.parametrize(("left", "right"), [(1, 2), (2, 1), (1, 1)])
+def test_the_database_refuses_a_second_partner(db: Connection, left: int, right: int) -> None:
+    made = compared_bills(db, [bill()], [bill(), bill()])
+    decided(made["id"], 1, 1, same=True)
+    with pytest.raises(UniqueViolation), db.transaction():
+        db.execute(
+            "INSERT INTO match_decisions (owner_id, comparison_id, left_position, "
+            "right_position, same, created_by) VALUES ('ana', %s, %s, %s, true, 'ana')",
+            [made["id"], left, right],
+        )
+
+
+def test_an_outdated_answer_takes_no_decision(db: Connection) -> None:
+    made = compared_bills(db, [bill("A-1"), bill("B-1")], [bill("A-2"), bill("B-2")])
+    before = decided(made["id"], 1, 1, same=False)
+    decide(invoices(UUID(made["right"]["document_id"]))[1], "total", value="9.00")
+    for left, same in ((2, True), (1, None)):
+        refused = decided(made["id"], left, left, same=same, status=409)
+        assert refused["detail"].startswith("The right file was read again or corrected since")
+    # What was decided then is still there to see.
+    after = shown_again(made["id"])
+    assert (after["invoices"], after["decisions"]) == (before["invoices"], before["decisions"])

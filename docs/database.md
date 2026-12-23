@@ -25,6 +25,7 @@ Tests use their own databases, named `careguide_test_...`, which are rebuilt on 
 | `jobs` | Background work, one row for each page |
 | `processing_history` | What happened to a file, in order |
 | `comparisons` | Two documents [compared](comparisons.md), and what they looked like then |
+| `match_decisions` | What a person said about whether two compared invoices are the same one |
 | `ai_calls` | Every AI request, and the replies that can be reused |
 | `sheets` | What became of each sheet of a spreadsheet, and the rows that weren't used |
 | `ocr_results` | Which pictures were already read, and by which document |
@@ -45,6 +46,7 @@ The [result format](result-format.md) explains `kind`, `reason`, `status` and th
 
 ```mermaid
 erDiagram
+    comparisons ||--o{ match_decisions : comparison_id
     corrections |o--o{ evidence : correction_id
     corrections |o--o{ invoices : correction_id
     documents ||--o{ ai_calls : document_id
@@ -106,6 +108,7 @@ erDiagram
         uuid right_document_id
         jsonb result
         timestamp_with_time_zone created_at
+        jsonb decided
     }
     corrections {
         uuid id
@@ -229,6 +232,17 @@ erDiagram
         exact_decimal quantity
         exact_decimal unit_price
         exact_decimal amount
+    }
+    match_decisions {
+        uuid id
+        text owner_id
+        uuid comparison_id
+        integer left_position
+        integer right_position
+        boolean same
+        text created_by
+        timestamp_with_time_zone created_at
+        timestamp_with_time_zone undone_at
     }
     ocr_results {
         uuid id

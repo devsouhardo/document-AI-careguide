@@ -1,30 +1,16 @@
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
-import { type Answer, answers, expect, test } from "./person";
-
-const left = (page: Page) => page.getByRole("status").filter({ hasText: "to check" });
-const question = (page: Page) => page.locator("[role=group]");
-
-async function startReview(page: Page) {
-  const start = page.getByRole("link", { name: /^Check \d+ values?$/ });
-  await start.focus();
-  await page.keyboard.press("Enter");
-  await expect(question(page)).toBeFocused();
-}
-
-/** Answers with one key until nothing is left, looking at every question on the way. */
-async function clear(page: Page) {
-  for (;;) {
-    const before = await left(page).textContent();
-    const [open] = before?.match(/\d+/) ?? ["0"];
-    await expect(question(page)).toBeFocused();
-    await page.keyboard.press("a");
-    if (open === "1") break;
-    await expect(left(page)).not.toHaveText(before ?? "");
-  }
-  await expect(page.getByRole("heading", { name: "Everything is checked" })).toBeFocused();
-}
+import {
+  type Answer,
+  answers,
+  clear,
+  expect,
+  isUsable,
+  left,
+  question,
+  startReview,
+  test,
+} from "./person";
 
 test("the 5-page file is cleared with the keyboard alone", async ({ person, page }) => {
   await person.read("sample.pdf");
@@ -125,21 +111,15 @@ for (const colorScheme of ["light", "dark"] as const) {
   test(`every page can be used by everyone, ${colorScheme}`, async ({ person, page }) => {
     await page.emulateMedia({ colorScheme });
     await person.orders({ fail: [2] });
-    const check = async () => {
-      const { violations } = await new AxeBuilder({ page }).analyze();
-      expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
-      const beyond = () => document.documentElement.scrollWidth - window.innerWidth;
-      expect(await page.evaluate(beyond)).toBeLessThanOrEqual(0);
-    };
     await person.read("sample.pdf");
     await expect(page.getByRole("region", { name: "Invoice 1", exact: true })).toBeVisible();
-    await check();
+    await isUsable(page);
     await startReview(page);
     await expect(page.getByRole("img", { name: /^Page/ })).toBeVisible();
     await page.getByText("All values").click();
-    await check();
+    await isUsable(page);
     await page.goto("/");
     await expect(page.getByRole("link", { name: "sample.pdf" })).toBeVisible();
-    await check();
+    await isUsable(page);
   });
 }

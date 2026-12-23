@@ -42,4 +42,7 @@ export function SignInButton() {
     </button>
   );
 }
-export const UserButton = () => <span>{usePerson()}</span>;
+/** As wide as the real one, which is a picture. */
+export const UserButton = () => (
+  <span style={{ width: 28, overflow: "hidden", whiteSpace: "nowrap" }}>{usePerson()}</span>
+);

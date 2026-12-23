@@ -9,6 +9,8 @@ interface Loaded<T> {
   problem: string | null;
   /** Fetches it again. What is there stays until the new answer arrives. */
   reload: () => void;
+  /** Puts in what the API sent back after a change. */
+  replace: (data: T) => void;
 }
 
 /** What the API answers at this path, fetched when it is first needed. */
@@ -31,5 +33,5 @@ export function useLoaded<T>(path: string): Loaded<T> {
     return () => control.abort();
   }, [api, path, times]);
 
-  return { data, problem, reload };
+  return { data, problem, reload, replace: setData };
 }

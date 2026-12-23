@@ -97,6 +97,7 @@ PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
     # Its two files are named in the body. test_comparisons.py tries those of someone else.
     ("POST", "/comparisons"): None,
     ("GET", "/comparisons/{comparison_id}"): add_comparison,
+    ("PUT", "/comparisons/{comparison_id}/decisions"): add_comparison,
 }
 
 
@@ -105,6 +106,7 @@ BODIES = {
     ("PUT", "/documents/{document_id}/pages/{page}/start"): {"choice": "join"},
     ("POST", "/documents/{document_id}/reprocess"): {"what": "all"},
     ("PATCH", "/invoices/{invoice_id}"): {"revision": 1, "field": "total", "action": "accept"},
+    ("PUT", "/comparisons/{comparison_id}/decisions"): {"left": 1, "right": 1, "same": None},
 }
 
 

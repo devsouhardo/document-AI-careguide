@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
 
 const API = "http://localhost:8100";
@@ -26,8 +27,9 @@ export class Person {
   async step(name: string, body: () => Promise<void>) {
     await base.step(name, async () => {
       await body();
-      const picture = await this.page.screenshot();
-      await base.info().attach(name, { body: picture, contentType: "image/png" });
+      const picture = base.info().outputPath(`${name}.png`);
+      await this.page.screenshot({ path: picture });
+      await base.info().attach(name, { path: picture });
     });
   }
 
@@ -54,6 +56,8 @@ export class Person {
     await this.page.goto("/");
     await this.upload(name);
     await this.page.getByRole("link", { name: path.basename(name) }).click();
+    // The list also says "Done", about files from before.
+    await this.page.waitForURL(/\/documents\?/);
     await expect(this.page.getByText(/^(Done|Partly done)/)).toBeVisible();
   }
 }
@@ -77,5 +81,38 @@ export const test = base.extend<{ person: Person }>({
     await provide(person);
   },
 });
+
+/** What a review still has to ask. */
+export const left = (page: Page) => page.getByRole("status").filter({ hasText: "to check" });
+export const question = (page: Page) => page.locator("[role=group]");
+
+export async function startReview(page: Page) {
+  const start = page.getByRole("link", { name: /^Check \d+ values?$/ });
+  await start.focus();
+  await page.keyboard.press("Enter");
+  await expect(question(page)).toBeFocused();
+}
+
+/** Answers with one key until nothing is left, looking at every question on the way. */
+export async function clear(page: Page) {
+  for (;;) {
+    const before = await left(page).textContent();
+    const [open] = before?.match(/\d+/) ?? ["0"];
+    await expect(question(page)).toBeFocused();
+    await page.keyboard.press("a");
+    if (open === "1") break;
+    await expect(left(page)).not.toHaveText(before ?? "");
+  }
+  await expect(page.getByRole("heading", { name: "Everything is checked" })).toBeFocused();
+}
+
+/** Nothing that keeps somebody out, and nothing that scrolls the whole page sideways. */
+export async function isUsable(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
+  // Not `innerWidth`: on a phone that one grows with whatever is too wide.
+  const beyond = () => document.documentElement.scrollWidth - document.documentElement.clientWidth;
+  expect(await page.evaluate(beyond), "scrolls sideways").toBeLessThanOrEqual(0);
+}
 
 export { expect };

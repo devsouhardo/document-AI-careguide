@@ -540,6 +540,7 @@ kbd {
 }
 
 .cells {
+  position: relative;
   overflow-x: auto;
 }
 
@@ -607,4 +608,319 @@ kbd {
 .everything :is(span, strong) {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* --- Comparing ------------------------------------------------------------------------------ */
+
+header nav {
+  display: flex;
+  flex: 1;
+  gap: 1rem;
+  margin: 0 1rem 0 1.5rem;
+}
+
+header nav a {
+  color: var(--ink);
+}
+
+header nav a[aria-current="page"] {
+  font-weight: 600;
+  text-decoration-thickness: 2px;
+}
+
+.pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: 1rem;
+  align-items: end;
+  margin: 1.5rem 0;
+}
+
+.pick label {
+  min-width: 0;
+  font-weight: 600;
+}
+
+.pick select {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: 0.25rem;
+  padding: 0.5rem;
+  font: inherit;
+  font-weight: 400;
+  color: inherit;
+  background: var(--card);
+  border: 1px solid var(--quiet);
+  border-radius: 0.5rem;
+}
+
+.pick button {
+  min-height: 2.75rem;
+}
+
+.sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin: 0 0 1rem;
+}
+
+.sides dt {
+  font-size: 0.8125rem;
+  color: var(--quiet);
+}
+
+.sides dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.sides small {
+  display: block;
+  color: var(--quiet);
+}
+
+.outdated,
+.explained,
+.unread {
+  margin: 1rem 0;
+  padding: 1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+.outdated,
+.unread {
+  border-color: var(--bad);
+}
+
+:is(.outdated, .explained, .unread) > :first-child {
+  margin-top: 0;
+}
+
+:is(.outdated, .explained, .unread) > :last-child {
+  margin-bottom: 0;
+}
+
+.compared {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.all-match {
+  padding: 1rem;
+  font-weight: 600;
+  color: var(--accent);
+  border: 2px solid var(--accent);
+  border-radius: 0.75rem;
+}
+
+.tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 0.25rem 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.problem {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.75rem 1rem;
+  color: var(--bad);
+  background: var(--card);
+  border: 1px solid var(--bad);
+  border-radius: 0.5rem;
+}
+
+.part {
+  margin-top: 2rem;
+}
+
+.part h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.part h3 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+.part summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.part > summary h2 {
+  display: inline;
+}
+
+/* The line on the left says how it ended. Only a match gets the color of a match. */
+.entry {
+  margin: 0.75rem 0;
+  padding: 1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--bad);
+  border-radius: 0.5rem;
+}
+
+.entry[data-found="unsure"] {
+  border-left: 4px dashed var(--quiet);
+}
+
+.entry[data-found="matched"] {
+  border-left-color: var(--accent);
+}
+
+.entry :is(h3, h4) {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.entry :is(h3, h4) .quiet {
+  font-weight: 400;
+}
+
+.entry > p {
+  margin: 0.25rem 0;
+}
+
+.entry .reasons {
+  margin: 0.25rem 0;
+  padding-left: 1.25rem;
+}
+
+.entry details {
+  margin-top: 0.5rem;
+}
+
+/* Of a fixed width, so that a page that is opened inside scrolls instead of widening it. */
+.values {
+  width: 100%;
+  margin-top: 0.5rem;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.values :is(th, td) {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.values thead > tr > :first-child {
+  width: 24%;
+}
+
+.values > :is(thead, tbody) > tr > th {
+  font-weight: 400;
+  color: var(--quiet);
+}
+
+.values > thead th {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.values > tbody > tr {
+  border-top: 1px solid var(--line);
+}
+
+.values > tbody > tr:has(> .why):not(:first-child) {
+  border-top: 0;
+}
+
+.values .why {
+  padding-top: 0;
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.values th.why {
+  padding-top: 0.75rem;
+}
+
+.values small {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--quiet);
+}
+
+.values [data-status="needs_review"] {
+  font-style: italic;
+}
+
+.values [data-differs="true"] .source > span {
+  font-weight: 700;
+  color: var(--bad);
+}
+
+.source {
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  background: none;
+  border-radius: 0.25rem;
+}
+
+.source small {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+  gap: 1rem;
+}
+
+.sources > section {
+  min-width: 0;
+}
+
+.sources p {
+  margin: 0 0 0.25rem;
+}
+
+.sources .cells :is(th, td) {
+  padding: 0.5rem 0.75rem;
+  overflow-wrap: normal;
+}
+
+.ask,
+.candidates {
+  margin-top: 0.75rem;
+}
+
+:is(.ask, .candidates) > p {
+  margin: 0 0 0.5rem;
+}
+
+.candidates ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.said {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin: 0.75rem 0 0;
 }

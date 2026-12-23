@@ -54,6 +54,11 @@ function OneDocument({ id }: { id: string }) {
           </Link>
         </p>
       )}
+      {status === "done" && (
+        <p>
+          <Link href={`/compare?left=${id}`}>Compare with another file</Link>
+        </p>
+      )}
       <p role="status" className="quiet">
         {reconnecting && RECONNECTING}
       </p>

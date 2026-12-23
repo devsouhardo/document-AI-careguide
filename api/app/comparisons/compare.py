@@ -1,6 +1,6 @@
 """Compares two results. Nothing here reads a database, so known values can be compared too."""
 
-from collections.abc import Hashable, Iterable, Sequence
+from collections.abc import Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -52,35 +52,45 @@ def compare(
     right: DocumentResult,
     unread_left: Sequence[str] = (),
     unread_right: Sequence[str] = (),
+    said: Mapping[tuple[int, int], bool] | None = None,
 ) -> Compared:
     """Match every invoice with at most one of the other side, and say what differs.
 
     `unread` names the parts of a file that couldn't be read. Something that seems to be missing
     from that file may be there.
+
+    `said` holds what a person decided about two positions, from 0: whether they are the same
+    invoice. That settles which belong together, and nothing about their values.
     """
+    said = said or {}
     one, other = _file("left", left, unread_left), _file("right", right, unread_right)
-    pairs = pair(one.levels, other.levels)
+    pairs = _with_decisions(pair(one.levels, other.levels), said)
     here, there = one.invoices, other.invoices
-    found = {a: _together(one, other, here[a], there[b]) for a, b in pairs.pairs}
-    found |= {a: _tied(here[a], rights) for a, rights in pairs.tied_left.items()}
+    found = {a: _together(one, other, here[a], there[b], (a, b) in said) for a, b in pairs.pairs}
+    found |= {a: _tied(here[a], few, pairs.tied_right) for a, few in pairs.tied_left.items()}
     paired_left, paired_right = {a for a, _ in pairs.pairs}, {b for _, b in pairs.pairs}
     loose_left = [one for one in here if one.at not in paired_left]
     loose_right = [one for one in there if one.at not in paired_right]
-    # Each side with its partner on the other, if it has one.
+    # Each side with its partner on the other, if it has one. Not when a person gave it that one.
+    found_pairs = [two for two in pairs.pairs if two not in said]
     partners_left = [(one, None) for one in loose_left] + [
-        (here[a], there[b]) for a, b in pairs.pairs
+        (here[a], there[b]) for a, b in found_pairs
     ]
     partners_right = [(one, None) for one in loose_right] + [
-        (there[b], here[a]) for a, b in pairs.pairs
+        (there[b], here[a]) for a, b in found_pairs
     ]
     for each in loose_left:
         if each.at not in found:
-            found[each.at] = _alone(each, other, partners_right)
+            maybe = [two for two in partners_right if (each.at, two[0].at) not in said]
+            found[each.at] = _alone(each, other, maybe)
     # In the order of the left file, then what only the right one has.
     invoices = [found[at] for at in sorted(found)]
     for each in loose_right:
-        lefts = pairs.tied_right.get(each.at)
-        invoices.append(_tied(each, lefts) if lefts else _alone(each, one, partners_left))
+        if few := pairs.tied_right.get(each.at):
+            invoices.append(_tied(each, few, pairs.tied_left))
+            continue
+        maybe = [two for two in partners_left if (two[0].at, each.at) not in said]
+        invoices.append(_alone(each, one, maybe))
 
     def count(status: str) -> int:
         return sum(one.status == status for one in invoices)
@@ -97,6 +107,29 @@ def compare(
             unsure=count("unsure"),
         ),
         invoices=tuple(invoices),
+    )
+
+
+def _with_decisions(pairs: Pairs, said: Mapping[tuple[int, int], bool]) -> Pairs:
+    """Only what was decided changes. Two that a person took apart don't get another partner, and
+    the last candidate that is left is still a question."""
+    together = {two for two, same in said.items() if same}
+    lefts, rights = {a for a, _ in together}, {b for _, b in together}
+    kept = [two for two in pairs.pairs if two not in said]
+    return Pairs(
+        sorted([*kept, *together]),
+        {
+            a: few
+            for a, tied in pairs.tied_left.items()
+            if a not in lefts
+            and (few := [b for b in tied if b not in rights and (a, b) not in said])
+        },
+        {
+            b: few
+            for b, tied in pairs.tied_right.items()
+            if b not in rights
+            and (few := [a for a in tied if a not in lefts and (a, b) not in said])
+        },
     )
 
 
@@ -313,10 +346,12 @@ def _alone(one: _One, other: _File, others: Sequence[tuple[_One, _One | None]]) 
     )
 
 
-def _tied(one: _One, others: Sequence[int]) -> ComparedInvoice:
+def _tied(one: _One, others: Sequence[int], rivals: Mapping[int, Sequence[int]]) -> ComparedInvoice:
     away = "right" if one.side == "left" else "left"
     if len(others) > 1:
         why = f"{len(others)} invoices on the {away} fit equally well"
+    elif len(rivals[others[0]]) == 1:
+        why = f"One invoice on the {away} is left that fits"
     else:
         why = f"Another invoice fits the same one on the {away} equally well"
     return ComparedInvoice.model_validate(
@@ -342,7 +377,9 @@ def _whole(one: _One) -> list[str]:
 # --- Comparing two that belong together ----------------------------------------------------------
 
 
-def _together(one: _File, other: _File, left: _One, right: _One) -> ComparedInvoice:
+def _together(
+    one: _File, other: _File, left: _One, right: _One, by_person: bool
+) -> ComparedInvoice:
     skipped = one.no_column | other.no_column
     differences, doubts = _fields(HEADER, left.invoice, right.invoice, skipped)
     reasons = [*_whole(left), *_whole(right)]
@@ -355,28 +392,32 @@ def _together(one: _File, other: _File, left: _One, right: _One) -> ComparedInvo
         lines, compared = _lines(left.invoice, right.invoice, skipped, intact)
         doubts += _no_lines(left.invoice, right.invoice)
     settled = _is_settled(left, right)
-    if not settled:
-        reasons.insert(0, _why_not_settled(left, right))
+    question = None if settled else _why_not_settled(left, right)
     notes = []
     if left.number and right.number and left.number.exact != right.number.exact:
         if left.number.like(right.number):
             numbers = [each.invoice.invoice_number.value for each in (left, right)]  # type: ignore[union-attr]
             notes.append(f"The numbers are written differently: {numbers[0]} and {numbers[1]}")
         if settled and left.number.has_other_letters(right.number):
-            reasons.insert(0, "The numbers have different letters")
+            question = "The numbers have different letters"
         elif settled and _agreeing(left, right) < len(KEYS):
-            reasons.insert(0, WRITTEN)
+            question = WRITTEN
+    if question and not by_person:
+        reasons.insert(0, question)
     if left.keys.get("total") is None or right.keys.get("total") is None:
         reasons.append("There aren't two totals to compare")
     known = any(finding.why is None for finding in differences) or any(
         line.status != "unsure" for line in lines
     )
-    if settled and known:
+    if known and (settled or by_person):
         status = "different"
-    elif settled and not (differences or doubts or reasons or lines):
+    elif not (question or differences or doubts or reasons or lines):
         status = "matched"
     else:
+        # Also when a person says that they are the same: that alone doesn't confirm what they say.
         status = "unsure"
+        if question and not (differences or doubts or reasons or lines):
+            reasons.append(question)
     absent = [
         name
         for name in (*HEADER, *(LINE if "line_items" not in skipped else ()), "line_items")
