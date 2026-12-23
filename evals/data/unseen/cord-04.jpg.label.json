@@ -1,0 +1,41 @@
+{
+  "invoices": [
+    {
+      "invoice_number": null,
+      "invoice_date": null,
+      "supplier": null,
+      "customer": null,
+      "currency": null,
+      "subtotal": "194000",
+      "tax": null,
+      "total": "174600",
+      "line_items": [
+        {
+          "description": "ICE BLACKCOFFE",
+          "quantity": "2",
+          "unit_price": null,
+          "amount": "82000"
+        },
+        {
+          "description": "AVOCADO COFFEE",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "61000"
+        },
+        {
+          "description": "CHIKEN KATSU FF",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "51000"
+        }
+      ]
+    }
+  ],
+  "not_labelled": [
+    "currency",
+    "customer",
+    "invoice_date",
+    "invoice_number",
+    "supplier"
+  ]
+}

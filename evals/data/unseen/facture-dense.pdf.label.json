@@ -1,0 +1,34 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "F20260023",
+      "invoice_date": "2026-01-31",
+      "supplier": "LE FOURNISSEUR",
+      "customer": "LE CLIENT",
+      "currency": "EUR",
+      "subtotal": "100.00",
+      "tax": "4.90",
+      "total": "104.90",
+      "line_items": [
+        {
+          "description": "PRESTATION SUPPORT - Description",
+          "quantity": "1.00",
+          "unit_price": "60.00",
+          "amount": "60.00"
+        },
+        {
+          "description": "FOURNITURES PAPIER - Description",
+          "quantity": "3.00",
+          "unit_price": "30.00",
+          "amount": "28.00"
+        },
+        {
+          "description": "APPEL - Description",
+          "quantity": "1.00",
+          "unit_price": "7.00",
+          "amount": "7.00"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "4698018857",
+      "invoice_date": "2019-08-03",
+      "supplier": null,
+      "customer": "John Miller",
+      "currency": null,
+      "subtotal": "640.00",
+      "tax": null,
+      "total": "706.00",
+      "line_items": [
+        {
+          "description": "DB Architecture",
+          "quantity": "7.00",
+          "unit_price": "12.00",
+          "amount": "182.00"
+        },
+        {
+          "description": "Analysis",
+          "quantity": "9.00",
+          "unit_price": "29.00",
+          "amount": "189.00"
+        },
+        {
+          "description": "Web scrapping",
+          "quantity": "5.00",
+          "unit_price": "15.00",
+          "amount": "175.00"
+        },
+        {
+          "description": "Web design",
+          "quantity": "8.00",
+          "unit_price": "10.00",
+          "amount": "160.00"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "INV/43-12/071",
+      "invoice_date": "2008-05-03",
+      "supplier": "Morton-Leach",
+      "customer": "Timothy Gaines",
+      "currency": "EUR",
+      "subtotal": "323.84",
+      "tax": "10.61",
+      "total": "330.60",
+      "line_items": null
+    }
+  ],
+  "not_labelled": [
+    "line_items"
+  ]
+}

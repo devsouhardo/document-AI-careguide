@@ -1,0 +1,53 @@
+{
+  "invoices": [
+    {
+      "invoice_number": null,
+      "invoice_date": null,
+      "supplier": null,
+      "customer": null,
+      "currency": null,
+      "subtotal": "63636",
+      "tax": "6364",
+      "total": "70000",
+      "line_items": [
+        {
+          "description": "[LG] BLACK SAKURA",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "59091"
+        },
+        {
+          "description": "LONGAN",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "0"
+        },
+        {
+          "description": "ROASTED ALMOND",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "0"
+        },
+        {
+          "description": "IVANGGO",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "0"
+        },
+        {
+          "description": "IVINERAL WATER (bundling) 5k",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "4545"
+        }
+      ]
+    }
+  ],
+  "not_labelled": [
+    "currency",
+    "customer",
+    "invoice_date",
+    "invoice_number",
+    "supplier"
+  ]
+}

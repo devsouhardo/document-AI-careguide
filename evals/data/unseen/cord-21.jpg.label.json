@@ -1,0 +1,35 @@
+{
+  "invoices": [
+    {
+      "invoice_number": null,
+      "invoice_date": null,
+      "supplier": null,
+      "customer": null,
+      "currency": null,
+      "subtotal": null,
+      "tax": null,
+      "total": "38000",
+      "line_items": [
+        {
+          "description": "NASI GOR SFD TLR",
+          "quantity": "1",
+          "unit_price": "35000",
+          "amount": "35000"
+        },
+        {
+          "description": "ES TEH TAWAR",
+          "quantity": "1",
+          "unit_price": "3000",
+          "amount": "3000"
+        }
+      ]
+    }
+  ],
+  "not_labelled": [
+    "currency",
+    "customer",
+    "invoice_date",
+    "invoice_number",
+    "supplier"
+  ]
+}

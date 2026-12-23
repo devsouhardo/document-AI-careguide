@@ -1,0 +1,22 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "50304330",
+      "invoice_date": "2025-08-25",
+      "supplier": "Test GmbH",
+      "customer": "Test GmbH & Co. KG",
+      "currency": "EUR",
+      "subtotal": "2981.32",
+      "tax": "566.45",
+      "total": "3547.77",
+      "line_items": [
+        {
+          "description": "Calprec PR",
+          "quantity": "24150",
+          "unit_price": "123.45",
+          "amount": "2981.32"
+        }
+      ]
+    }
+  ]
+}

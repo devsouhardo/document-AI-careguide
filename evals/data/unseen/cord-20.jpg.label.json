@@ -1,0 +1,53 @@
+{
+  "invoices": [
+    {
+      "invoice_number": null,
+      "invoice_date": null,
+      "supplier": null,
+      "customer": null,
+      "currency": null,
+      "subtotal": "325600",
+      "tax": "34351",
+      "total": "377859",
+      "line_items": [
+        {
+          "description": "cashew nuts chkn",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "64500"
+        },
+        {
+          "description": "garlic pepper beef",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "79500"
+        },
+        {
+          "description": "red curry beef",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "69500"
+        },
+        {
+          "description": "phad thai",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "64500"
+        },
+        {
+          "description": "steamed rice",
+          "quantity": "4",
+          "unit_price": null,
+          "amount": "47600"
+        }
+      ]
+    }
+  ],
+  "not_labelled": [
+    "currency",
+    "customer",
+    "invoice_date",
+    "invoice_number",
+    "supplier"
+  ]
+}

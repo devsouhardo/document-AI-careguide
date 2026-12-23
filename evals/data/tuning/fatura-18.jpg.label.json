@@ -1,0 +1,19 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "INV71845878",
+      "invoice_date": "2003-01-11",
+      "supplier": "Montgomery, Harrison and Vaughan",
+      "customer": null,
+      "currency": null,
+      "subtotal": "279.98",
+      "tax": "13.36",
+      "total": "284.27",
+      "line_items": null
+    }
+  ],
+  "not_labelled": [
+    "customer",
+    "line_items"
+  ]
+}

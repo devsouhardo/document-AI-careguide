@@ -1,0 +1,29 @@
+{
+  "invoices": [
+    {
+      "invoice_number": null,
+      "invoice_date": null,
+      "supplier": null,
+      "customer": null,
+      "currency": null,
+      "subtotal": "24000",
+      "tax": null,
+      "total": "24000",
+      "line_items": [
+        {
+          "description": "THAI ICED GREEN TEA",
+          "quantity": "1",
+          "unit_price": "24000",
+          "amount": "24000"
+        }
+      ]
+    }
+  ],
+  "not_labelled": [
+    "currency",
+    "customer",
+    "invoice_date",
+    "invoice_number",
+    "supplier"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "INV-3337",
+      "invoice_date": "2016-01-25",
+      "supplier": "DEMO - Sliced Invoices",
+      "customer": "Test Business",
+      "currency": null,
+      "subtotal": "85.00",
+      "tax": "8.50",
+      "total": "93.50",
+      "line_items": [
+        {
+          "description": "Web Design",
+          "quantity": "1.00",
+          "unit_price": "85.00",
+          "amount": "85.00"
+        }
+      ]
+    }
+  ]
+}

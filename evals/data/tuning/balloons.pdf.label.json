@@ -1,0 +1,34 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "RE-20190610/507",
+      "invoice_date": "2019-06-10",
+      "supplier": "Bei Spiel GmbH",
+      "customer": "Theodor Est",
+      "currency": "EUR",
+      "subtotal": "496.00",
+      "tax": "75.04",
+      "total": "571.04",
+      "line_items": [
+        {
+          "description": "Design (hours): Of a sample invoice",
+          "quantity": "1.00",
+          "unit_price": "160.00",
+          "amount": "160.00"
+        },
+        {
+          "description": "Ballons: various colors, ~2000ml",
+          "quantity": "400.00",
+          "unit_price": "0.79",
+          "amount": "316.00"
+        },
+        {
+          "description": "Hot air „heiße Luft“ (litres):",
+          "quantity": "800.00",
+          "unit_price": "0.025",
+          "amount": "20.00"
+        }
+      ]
+    }
+  ]
+}

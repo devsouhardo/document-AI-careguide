@@ -1,0 +1,29 @@
+{
+  "invoices": [
+    {
+      "invoice_number": null,
+      "invoice_date": null,
+      "supplier": null,
+      "customer": null,
+      "currency": null,
+      "subtotal": "28182",
+      "tax": "2818",
+      "total": "31000",
+      "line_items": [
+        {
+          "description": "TRAD KY TOAST CARTE",
+          "quantity": null,
+          "unit_price": null,
+          "amount": "28182"
+        }
+      ]
+    }
+  ],
+  "not_labelled": [
+    "currency",
+    "customer",
+    "invoice_date",
+    "invoice_number",
+    "supplier"
+  ]
+}

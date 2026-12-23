@@ -1,0 +1,35 @@
+{
+  "invoices": [
+    {
+      "invoice_number": null,
+      "invoice_date": null,
+      "supplier": null,
+      "customer": null,
+      "currency": null,
+      "subtotal": "56000",
+      "tax": "5600",
+      "total": "61600",
+      "line_items": [
+        {
+          "description": "PKT AYAM",
+          "quantity": null,
+          "unit_price": null,
+          "amount": "33000"
+        },
+        {
+          "description": "GULAI OTAK",
+          "quantity": null,
+          "unit_price": null,
+          "amount": "23000"
+        }
+      ]
+    }
+  ],
+  "not_labelled": [
+    "currency",
+    "customer",
+    "invoice_date",
+    "invoice_number",
+    "supplier"
+  ]
+}

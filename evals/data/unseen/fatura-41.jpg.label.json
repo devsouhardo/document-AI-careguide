@@ -1,0 +1,18 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "INV/16-30/481",
+      "invoice_date": "2011-07-16",
+      "supplier": "Buchanan and Sons",
+      "customer": "Jessica Marquez",
+      "currency": null,
+      "subtotal": "1235.33",
+      "tax": null,
+      "total": "1212.67",
+      "line_items": null
+    }
+  ],
+  "not_labelled": [
+    "line_items"
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "invoices": [
+    {
+      "invoice_number": null,
+      "invoice_date": null,
+      "supplier": null,
+      "customer": null,
+      "currency": null,
+      "subtotal": "85000",
+      "tax": "8500",
+      "total": "93500",
+      "line_items": [
+        {
+          "description": "Ash Chick Sambal Matah",
+          "quantity": "5",
+          "unit_price": null,
+          "amount": "75000"
+        },
+        {
+          "description": "Jamur Goreng",
+          "quantity": "2",
+          "unit_price": null,
+          "amount": "10000"
+        }
+      ]
+    }
+  ],
+  "not_labelled": [
+    "currency",
+    "customer",
+    "invoice_date",
+    "invoice_number",
+    "supplier"
+  ]
+}

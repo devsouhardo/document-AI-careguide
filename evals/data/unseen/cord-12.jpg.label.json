@@ -1,0 +1,35 @@
+{
+  "invoices": [
+    {
+      "invoice_number": null,
+      "invoice_date": null,
+      "supplier": null,
+      "customer": null,
+      "currency": null,
+      "subtotal": null,
+      "tax": null,
+      "total": "120000",
+      "line_items": [
+        {
+          "description": "BLUS WANITA",
+          "quantity": "1",
+          "unit_price": "120000",
+          "amount": "120000"
+        },
+        {
+          "description": "SHOPPING BAG",
+          "quantity": "1",
+          "unit_price": "880",
+          "amount": "0"
+        }
+      ]
+    }
+  ],
+  "not_labelled": [
+    "currency",
+    "customer",
+    "invoice_date",
+    "invoice_number",
+    "supplier"
+  ]
+}

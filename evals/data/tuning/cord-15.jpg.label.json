@@ -1,0 +1,35 @@
+{
+  "invoices": [
+    {
+      "invoice_number": null,
+      "invoice_date": null,
+      "supplier": null,
+      "customer": null,
+      "currency": null,
+      "subtotal": null,
+      "tax": null,
+      "total": "63000",
+      "line_items": [
+        {
+          "description": "Lemon Tea (L)",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "25000"
+        },
+        {
+          "description": "Caramel Small",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "38000"
+        }
+      ]
+    }
+  ],
+  "not_labelled": [
+    "currency",
+    "customer",
+    "invoice_date",
+    "invoice_number",
+    "supplier"
+  ]
+}

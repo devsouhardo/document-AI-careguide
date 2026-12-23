@@ -1,0 +1,18 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "7Y2M2d-282",
+      "invoice_date": "2008-03-27",
+      "supplier": "Navarro, Ford and Bryan",
+      "customer": "Christopher Barnes",
+      "currency": null,
+      "subtotal": null,
+      "tax": null,
+      "total": "218.38",
+      "line_items": null
+    }
+  ],
+  "not_labelled": [
+    "line_items"
+  ]
+}

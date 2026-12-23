@@ -1,0 +1,59 @@
+{
+  "invoices": [
+    {
+      "invoice_number": null,
+      "invoice_date": null,
+      "supplier": null,
+      "customer": null,
+      "currency": null,
+      "subtotal": "238000",
+      "tax": "25585",
+      "total": "281435",
+      "line_items": [
+        {
+          "description": "RedVelvet Cheese Slc",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "38000"
+        },
+        {
+          "description": "Chicken Baked Rice",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "55000"
+        },
+        {
+          "description": "Fish n Chips",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "65000"
+        },
+        {
+          "description": "Mushroom Soup",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "35000"
+        },
+        {
+          "description": "Chamomile",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "25000"
+        },
+        {
+          "description": "Iced Tea",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "20000"
+        }
+      ]
+    }
+  ],
+  "not_labelled": [
+    "currency",
+    "customer",
+    "invoice_date",
+    "invoice_number",
+    "supplier"
+  ]
+}

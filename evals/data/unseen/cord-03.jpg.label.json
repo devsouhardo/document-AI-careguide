@@ -1,0 +1,29 @@
+{
+  "invoices": [
+    {
+      "invoice_number": null,
+      "invoice_date": null,
+      "supplier": null,
+      "customer": null,
+      "currency": null,
+      "subtotal": "11000",
+      "tax": null,
+      "total": "11000",
+      "line_items": [
+        {
+          "description": "DONAT GULA",
+          "quantity": "1",
+          "unit_price": "11000",
+          "amount": "11000"
+        }
+      ]
+    }
+  ],
+  "not_labelled": [
+    "currency",
+    "customer",
+    "invoice_date",
+    "invoice_number",
+    "supplier"
+  ]
+}

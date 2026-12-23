@@ -1,0 +1,41 @@
+{
+  "invoices": [
+    {
+      "invoice_number": null,
+      "invoice_date": null,
+      "supplier": null,
+      "customer": null,
+      "currency": null,
+      "subtotal": null,
+      "tax": null,
+      "total": "91000",
+      "line_items": [
+        {
+          "description": "J.STB PROMO",
+          "quantity": null,
+          "unit_price": null,
+          "amount": "17500"
+        },
+        {
+          "description": "Y.B.BAT",
+          "quantity": null,
+          "unit_price": null,
+          "amount": "46000"
+        },
+        {
+          "description": "Y.BASO PROM",
+          "quantity": null,
+          "unit_price": null,
+          "amount": "27500"
+        }
+      ]
+    }
+  ],
+  "not_labelled": [
+    "currency",
+    "customer",
+    "invoice_date",
+    "invoice_number",
+    "supplier"
+  ]
+}

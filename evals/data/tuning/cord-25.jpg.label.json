@@ -1,0 +1,41 @@
+{
+  "invoices": [
+    {
+      "invoice_number": null,
+      "invoice_date": null,
+      "supplier": null,
+      "customer": null,
+      "currency": null,
+      "subtotal": null,
+      "tax": null,
+      "total": "43000",
+      "line_items": [
+        {
+          "description": "TWIST STRAWBERRY DONUT",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "10000"
+        },
+        {
+          "description": "TLJ CROQUETTE",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "17000"
+        },
+        {
+          "description": "POTATO PEPPER BAGEL",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "16000"
+        }
+      ]
+    }
+  ],
+  "not_labelled": [
+    "currency",
+    "customer",
+    "invoice_date",
+    "invoice_number",
+    "supplier"
+  ]
+}

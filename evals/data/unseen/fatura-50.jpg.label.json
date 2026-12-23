@@ -1,0 +1,18 @@
+{
+  "invoices": [
+    {
+      "invoice_number": null,
+      "invoice_date": "2014-10-15",
+      "supplier": "Stein-Fernandez",
+      "customer": "Evan Smith",
+      "currency": null,
+      "subtotal": "727.90",
+      "tax": "36.68",
+      "total": "729.13",
+      "line_items": null
+    }
+  ],
+  "not_labelled": [
+    "line_items"
+  ]
+}
