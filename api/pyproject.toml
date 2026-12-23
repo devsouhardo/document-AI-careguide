@@ -30,8 +30,8 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "RUF"]
 
 [tool.mypy]
 strict = true
-files = ["app", "tests", "../scripts"]
-mypy_path = "."
+files = ["app", "tests", "../scripts", "../evals"]
+mypy_path = ".:.."
 explicit_package_bases = true
 plugins = ["pydantic.mypy"]
 
@@ -40,12 +40,12 @@ module = ["google.cloud", "google.cloud.storage", "pypdfium2.*", "reportlab.*", 
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = ["app.storage", "app.jobs.start", "app.files.pdf", "tests.test_pdf", "make_fixtures", "scripts.make_fixtures"]
+module = ["app.storage", "app.jobs.start", "app.files.pdf", "tests.test_pdf", "scripts.make_fixtures"]
 disallow_untyped_calls = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+pythonpath = [".", ".."]
 addopts = "--strict-markers --strict-config"
 filterwarnings = ["error"]
 
