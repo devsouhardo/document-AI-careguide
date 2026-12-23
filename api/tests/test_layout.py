@@ -132,6 +132,45 @@ def test_a_description_that_may_be_something_else_is_not_proven(name: str) -> No
     assert confirmed(read(sold=sold), "description") == {False}
 
 
+@pytest.mark.parametrize(
+    "sold",
+    [
+        ("Coffee", "Large", None, "3.00"),
+        ("Coffee", None, "decaf", "3.00"),
+    ],
+)
+def test_a_word_read_as_a_number_leaves_the_line_open(sold: Any) -> None:
+    word = sold[1] or sold[2]
+    page = (
+        *SHOP,
+        ((0.3, word), (0.4, "Coffee"), (0.7, "3.00")),
+        (),
+        ((0.3, "TOTAL"), (0.7, "3.00")),
+    )
+    found = read(page, (sold,), total="3.00", currency=None)
+
+    assert confirmed(found, "description") == {False}
+
+
+def test_a_word_that_is_also_a_currency_is_not_a_mark() -> None:
+    page = (
+        *SHOP,
+        ((0.3, "PEN"), (0.35, "drawing"), (0.7, "3.00")),
+        (),
+        ((0.3, "TOTAL"), (0.7, "3.00")),
+    )
+    found = read(page, (("drawing", None, None, "3.00"),), total="3.00", currency=None)
+
+    assert confirmed(found, "description") == {False}
+
+
+def test_a_name_copied_from_two_rows_leaves_the_customer_open() -> None:
+    page = (SHOP[0], ((0.3, "Ana Example"),), *SHOP[1:], *rows(), *END)
+    found = read(page, supplier="Corner Cafe Ana Example")
+
+    assert found.invoice_number.status == found.customer.status == "needs_review"
+
+
 def test_a_number_that_could_be_the_price_leaves_the_price_open() -> None:
     sold = (("Flat white", "4.50", None, "13.50"), ("Banana bread", "5.25", None, "10.50"))
     page = (*SHOP, *rows(sold), (), ((0.3, "TOTAL"), (0.7, "24.00")))

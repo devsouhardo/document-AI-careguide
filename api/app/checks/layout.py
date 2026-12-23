@@ -14,6 +14,7 @@ from typing import Any
 from app.checks import labels, sums
 from app.checks.evidence import Evidence, is_sign
 from app.checks.sums import Sum
+from app.extraction import values
 from app.extraction.places import Places, around
 from app.files.page import Word
 from app.schema.result import (
@@ -90,12 +91,16 @@ def _prove_rows(page: Evidence, summed: Invoice, lines: Sequence[LineItem]) -> N
         for one in getattr(goal, "checks", ())
     ):
         raise _Unproven("The lines don't add up to a printed sum, so nothing proves them")
-    rows = [_prove_row(page, line) for line in lines]
+    currency = getattr(summed.currency, "value", None)
+    rows = [_prove_row(page, line, currency) for line in lines]
     rows.sort(key=lambda row: row.top)
     _prove_block(page, rows)
 
 
-def _prove_row(page: Evidence, line: LineItem) -> Box:
+def _prove_row(page: Evidence, line: LineItem, currency: str | None) -> Box:
+    # `Large Coffee` read as the quantity `Large` and the item `Coffee` isn't the whole name.
+    if not all(_is_understood(getattr(line, one)) for one in LINE):
+        raise _Unproven("Part of the line couldn't be understood")
     name, amount = _box(line.description), _box(line.amount)
     if not name or not amount or not isinstance(line.description, PrintedValue):
         raise _Unproven("A line has no description or no amount")
@@ -109,7 +114,7 @@ def _prove_row(page: Evidence, line: LineItem) -> Box:
     if len(read) != len(set(read)):
         raise _Unproven("Two values were read from the same spot")
     row = page.row(name)
-    if left := [word for word in row if id(word) not in read and not is_sign(word.text)]:
+    if left := [word for word in row if id(word) not in read and not _is_mark(word, currency)]:
         raise _Unproven(f"The line also shows {_quote(' '.join(word.text for word in left))}")
     return around([word.box for word in row])
 
@@ -216,6 +221,7 @@ def _counts(lines: Sequence[LineItem]) -> bool:
 def _nothing_else(page: Evidence, invoices: Sequence[Invoice]) -> list[Invoice]:
     """When every word of the page is explained, what wasn't read isn't printed either."""
     read: set[int] = set()
+    currencies = {getattr(invoice.currency, "value", None) for invoice in invoices}
     for invoice in invoices:
         assert isinstance(invoice.line_items, tuple)  # noqa: S101 - its lines were proven
         for line in invoice.line_items:
@@ -228,12 +234,19 @@ def _nothing_else(page: Evidence, invoices: Sequence[Invoice]) -> list[Invoice]:
                 name in ("supplier", "customer") and any(map(str.isdigit, value.printed or ""))
             ):
                 return list(invoices)
-            read |= {id(word) for word in page.places.within(box)}
+            words = page.places.within(box)
+            # A name copied from two rows may have taken the customer's with it.
+            if any(not page.places.same_row(words[0].box, word.box) for word in words):
+                return list(invoices)
+            read |= {id(word) for word in words}
             for label in page.known:
                 beside = page.places.same_row(box, label.box) and label.box.left < box.left
                 if beside and labels.fit(name, label.text) == "yes":
                     read |= {id(word) for word in page.places.within(label.box)}
-    if any(id(word) not in read and not is_sign(word.text) for word in page.places.words):
+    if any(
+        id(word) not in read and not any(_is_mark(word, one) for one in currencies)
+        for word in page.places.words
+    ):
         return list(invoices)
     return [_without_the_rest(invoice) for invoice in invoices]
 
@@ -260,6 +273,18 @@ def _is_on_top(invoice: Invoice) -> bool:
 
 
 # --- Small parts -------------------------------------------------------------------------------
+
+
+def _is_mark(word: Word, currency: str | None) -> bool:
+    """A sign that needs no reading. `PEN` is also a word, so letters must be the currency."""
+    if not is_sign(word.text):
+        return False
+    if not any(map(str.isalpha, word.text)):
+        return True
+    try:
+        return values.currency(word.text) == currency
+    except values.Unclear:
+        return False
 
 
 def _is_understood(value: Any) -> bool:
