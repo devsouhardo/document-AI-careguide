@@ -87,8 +87,9 @@ def redo(db: Connection, owner_id: str, document_id: UUID, kind: str, page: int 
     )
 
 
-def claim() -> Job | None:
-    """Take the next task that is due. SKIP LOCKED means two workers never take the same one."""
+def claim(skip: Iterable[str] = ()) -> Job | None:
+    """Take the next task that is due, of any kind but these. SKIP LOCKED means two workers never
+    take the same one."""
     with connect() as db:
         row = db.execute(
             f"""
@@ -97,26 +98,29 @@ def claim() -> Job | None:
             WHERE id = (
                 SELECT id FROM jobs
                 WHERE ((status = 'waiting' AND run_after <= now())
-                    OR (status = 'running' AND claimed_until < now())) AND {READY}
+                    OR (status = 'running' AND claimed_until < now()))
+                    AND kind <> ALL(%(skip)s) AND {READY}
                 ORDER BY run_after, page_number NULLS FIRST
                 LIMIT 1 FOR UPDATE SKIP LOCKED
             )
             RETURNING id, claim_id, owner_id, document_id, page_number, kind, attempts
             """,  # noqa: S608 - READY is the fixed text above
-            {"claim": uuid4(), "lasts": CLAIM},
+            {"claim": uuid4(), "lasts": CLAIM, "skip": [*skip]},
         ).fetchone()
     return Job(**row) if row else None
 
 
-def next_due() -> timedelta | None:
-    """How long until a task can be taken, or None when no work is left."""
+def next_due(skip: Iterable[str] = ()) -> timedelta | None:
+    """How long until `claim(skip)` can take a task, or None when no such work is left."""
     with connect() as db:
         row = db.execute(
             f"""
             SELECT min(CASE status WHEN 'waiting' THEN run_after ELSE claimed_until END) - now()
                 AS wait
-            FROM jobs WHERE status IN ('waiting', 'running') AND {READY}
-            """  # noqa: S608 - READY is the fixed text above
+            FROM jobs WHERE status IN ('waiting', 'running')
+                AND kind <> ALL(%(skip)s) AND {READY}
+            """,  # noqa: S608 - READY is the fixed text above
+            {"skip": [*skip]},
         ).fetchone()
     assert row  # noqa: S101 - an aggregate always returns a row
     wait: timedelta | None = row["wait"]
@@ -175,8 +179,8 @@ def pause(job: Job, reason: Paused) -> bool:
         )
         if wait > SHORT:
             record(db, job, "paused", str(reason))
-    # The same task for other pages would only find the same limit. Tasks and files that another
-    # worker holds are skipped, so two workers never wait for each other.
+    # The same task for other pages would only find the same limit. A task that someone else holds
+    # is skipped: it is being taken, and will find the limit itself.
     others = {"kind": job.kind, "owner": job.owner_id if reason.owner_only else None}
     with connect() as db:
         db.execute(
@@ -185,13 +189,17 @@ def pause(job: Job, reason: Paused) -> bool:
             "AND owner_id = coalesce(%(owner)s, owner_id) FOR UPDATE SKIP LOCKED)",
             others | {"wait": wait},
         )
-        if wait > SHORT:
+    if wait > SHORT:
+        # A file that is just saving a page is waited for, or nobody would be told that it pauses.
+        # No task is locked here, and files always in the same order, so this can't deadlock.
+        with connect() as db:
             db.execute(
                 "UPDATE documents SET paused_until = %(until)s, paused_why = %(why)s "
                 "WHERE id IN (SELECT id FROM documents WHERE status = 'processing' "
                 "AND paused_until IS DISTINCT FROM %(until)s "
                 "AND owner_id = coalesce(%(owner)s, owner_id) AND id IN (SELECT document_id "
-                "FROM jobs WHERE status = 'waiting' AND kind = %(kind)s) FOR UPDATE SKIP LOCKED)",
+                "FROM jobs WHERE status = 'waiting' AND kind = %(kind)s) "
+                "ORDER BY id FOR NO KEY UPDATE)",
                 others | {"until": reason.until, "why": str(reason)},
             )
     return True

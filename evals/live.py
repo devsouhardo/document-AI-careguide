@@ -5,7 +5,6 @@ It only looks: the connection can't write. evals/README.md says how to run it.
 
 import json
 import sys
-from collections import Counter
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
@@ -74,24 +73,21 @@ def measure(db: psycopg.Connection[dict[str, Any]], document: UUID) -> dict[str,
 
 
 def seconds(file: Mapping[str, Any], tasks: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """Where the time went. One worker does one task at a time, so each task took as long as
-    passed since the one before it was finished. Waiting for a limit counts for the next task."""
+    """When each stage's first and last task was done, in seconds after the reading began. A worker
+    does several tasks at once, so stages overlap and their times can't be added up."""
     begun: datetime = tasks[0]["created_at"]
-    stages: dict[str, float] = {}
-    last = begun
+    last: datetime = tasks[-1]["finished_at"]
+    ends: dict[str, list[float]] = {}
     for task in tasks:
-        stages[task["kind"]] = (
-            stages.get(task["kind"], 0) + (task["finished_at"] - last).total_seconds()
-        )
-        last = task["finished_at"]
-    counts = Counter(task["kind"] for task in tasks)
+        after = (task["finished_at"] - begun).total_seconds()
+        ends.setdefault(task["kind"], []).append(round(after, 1))
     return {
         "upload": round((begun - file["created_at"]).total_seconds(), 1),
         # Includes starting the worker.
         "reading": round((last - begun).total_seconds(), 1),
         "stages": {
-            kind: {"tasks": counts[kind], "seconds": round(took, 1)}
-            for kind, took in stages.items()
+            kind: {"tasks": len(done), "first_done": done[0], "last_done": done[-1]}
+            for kind, done in ends.items()
         },
     }
 

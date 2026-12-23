@@ -38,8 +38,8 @@ def test_a_report_says_where_the_time_went_and_what_was_wrong(db: Connection) ->
         "upload": 2.0,
         "reading": 20.0,
         "stages": {
-            "inspect_file": {"tasks": 1, "seconds": 5.0},
-            "extract_page": {"tasks": 2, "seconds": 15.0},
+            "inspect_file": {"tasks": 1, "first_done": 5.0, "last_done": 5.0},
+            "extract_page": {"tasks": 2, "first_done": 12.0, "last_done": 20.0},
         },
     }
     # The overlooked invoice has no flag that points at it.
