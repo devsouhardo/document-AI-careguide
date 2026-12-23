@@ -47,7 +47,13 @@ class Comparison(Compared):
 def compare_files(two: Two, owner: Owner, response: Response) -> Comparison:
     """Compare two files that have been read. Asking again gives the same answer, with status
     200, until one of them changes."""
-    with connect() as db, db.transaction():
+    with connect() as turn, connect() as db:
+        store.wait_for_turn(turn, owner, two.left_document_id, two.right_document_id)
+        return _compared(db, two, owner, response)
+
+
+def _compared(db: Connection, two: Two, owner: str, response: Response) -> Comparison:
+    with db.transaction():
         db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
         files = [
             load(db, "documents", one, owner)

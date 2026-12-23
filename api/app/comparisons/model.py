@@ -74,6 +74,9 @@ class ComparedInvoice(Model):
         default=(), description="Values that are not known to differ, but aren't confirmed"
     )
     reasons: Many[str] = Field(default=(), description="Doubts about the invoice as a whole")
+    notes: Many[str] = Field(
+        default=(), description="Worth knowing, but no doubt. A match can have some too"
+    )
     not_compared: Many[str] = Field(
         default=(), description="Fields for which one of the files, a spreadsheet, has no column"
     )

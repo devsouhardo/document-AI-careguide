@@ -35,6 +35,10 @@ from app.schema.result import (
 KEYS = ("supplier", "invoice_date", "total")
 # A longer list helps nobody choose.
 MOST_CANDIDATES = 20
+WRITTEN = (
+    "The numbers are written differently, and supplier, date and total "
+    "aren't all confirmed to agree"
+)
 MISSING = {
     "not_printed": "Nothing was found, and nobody has confirmed that nothing is there",
     "unreadable": "Something is there, but it can't be made out",
@@ -62,14 +66,21 @@ def compare(
     paired_left, paired_right = {a for a, _ in pairs.pairs}, {b for _, b in pairs.pairs}
     loose_left = [one for one in here if one.at not in paired_left]
     loose_right = [one for one in there if one.at not in paired_right]
+    # Each side with its partner on the other, if it has one.
+    partners_left = [(one, None) for one in loose_left] + [
+        (here[a], there[b]) for a, b in pairs.pairs
+    ]
+    partners_right = [(one, None) for one in loose_right] + [
+        (there[b], here[a]) for a, b in pairs.pairs
+    ]
     for each in loose_left:
         if each.at not in found:
-            found[each.at] = _alone(each, other, loose_right)
+            found[each.at] = _alone(each, other, partners_right)
     # In the order of the left file, then what only the right one has.
     invoices = [found[at] for at in sorted(found)]
     for each in loose_right:
         lefts = pairs.tied_right.get(each.at)
-        invoices.append(_tied(each, lefts) if lefts else _alone(each, one, loose_left))
+        invoices.append(_tied(each, lefts) if lefts else _alone(each, one, partners_left))
 
     def count(status: str) -> int:
         return sum(one.status == status for one in invoices)
@@ -220,11 +231,14 @@ def _levels(one: _One) -> Levels:
     )
 
 
+def _agreeing(left: _One, right: _One) -> int:
+    """How many of supplier, date and total are the same and confirmed on both sides."""
+    return sum(key == right.sure_keys.get(name) for name, key in left.sure_keys.items())
+
+
 def _is_settled(left: _One, right: _One) -> bool:
     """Whether these are surely the same invoice. Only confirmed values can say so."""
-    agree = sum(
-        key == right.sure_keys.get(name) for name, key in left.sure_keys.items() if key is not None
-    )
+    agree = _agreeing(left, right)
     if left.number and right.number:
         if left.number.exact == right.number.exact and left.sure_number and right.sure_number:
             # Suppliers share numbers, so something else must agree, or at least not disagree.
@@ -254,7 +268,18 @@ def _could_be(one: _One, other: _One) -> bool:
     )
 
 
-def _alone(one: _One, other: _File, loose: Sequence[_One]) -> ComparedInvoice:
+def _could_replace(one: _One, other: _One, partner: _One | None) -> bool:
+    """Whether the other one may be this one, although it was paired with its partner. Not when its
+    total speaks for the partner and against this one."""
+    if not _could_be(one, other):
+        return False
+    if partner is None or "total" not in one.sure_keys or "total" not in other.sure_keys:
+        return True
+    total = other.sure_keys["total"]
+    return total == one.sure_keys["total"] or total != partner.sure_keys.get("total")
+
+
+def _alone(one: _One, other: _File, others: Sequence[tuple[_One, _One | None]]) -> ComparedInvoice:
     """An invoice without a counterpart. It is only missing when it can't be there unnoticed."""
     invoice, away = one.invoice, other.side
     doubts, reasons = [], _whole(one)
@@ -266,7 +291,9 @@ def _alone(one: _One, other: _File, loose: Sequence[_One]) -> ComparedInvoice:
             if getattr(invoice, name).status != "confirmed"
         ]
     reasons += [f"Part of the {away} file wasn't read. {text}" for text in other.unread]
-    maybe = sum(_could_be(one, each) for each in loose if each.sure_number is None)
+    maybe = sum(
+        _could_replace(one, each, partner) for each, partner in others if each.sure_number is None
+    )
     if maybe:
         reasons.append(
             f"{maybe} without a confirmed number on the {away} could be this one, and nothing "
@@ -330,6 +357,15 @@ def _together(one: _File, other: _File, left: _One, right: _One) -> ComparedInvo
     settled = _is_settled(left, right)
     if not settled:
         reasons.insert(0, _why_not_settled(left, right))
+    notes = []
+    if left.number and right.number and left.number.exact != right.number.exact:
+        if left.number.like(right.number):
+            numbers = [each.invoice.invoice_number.value for each in (left, right)]  # type: ignore[union-attr]
+            notes.append(f"The numbers are written differently: {numbers[0]} and {numbers[1]}")
+        if settled and left.number.has_other_letters(right.number):
+            reasons.insert(0, "The numbers have different letters")
+        elif settled and _agreeing(left, right) < len(KEYS):
+            reasons.insert(0, WRITTEN)
     if left.keys.get("total") is None or right.keys.get("total") is None:
         reasons.append("There aren't two totals to compare")
     known = any(finding.why is None for finding in differences) or any(
@@ -354,6 +390,7 @@ def _together(one: _File, other: _File, left: _One, right: _One) -> ComparedInvo
             "differences": differences,
             "doubts": doubts,
             "reasons": reasons,
+            "notes": notes,
             "not_compared": absent,
             "lines_compared": compared,
             "lines": lines,
@@ -375,7 +412,7 @@ def _why_not_settled(left: _One, right: _One) -> str:
         if left.number.exact == right.number.exact:
             return "The number is the same, but no other confirmed value says it is one invoice"
         if left.number.like(right.number):
-            return "The numbers are written differently, and too little else is confirmed to agree"
+            return WRITTEN
         return "Supplier, date and total agree, but the numbers don't"
     return "Supplier, date and total agree, but they aren't all confirmed"
 
@@ -523,17 +560,27 @@ def _paired_lines(
 ) -> Pairs:
     contents = [[_content(line, names) for line in lines] for lines in (here, there)]
 
-    def same(lefts: list[int], rights: list[int]) -> bool:
+    def order(side: int, at: int) -> tuple[int, str]:
+        """The confirmed ones first, and never by their place in the document."""
+        values = [_seen(getattr((here, there)[side][at], name)) for name in names]
+        doubtful = [value.status != "confirmed" for value in values]
+        return sum(doubtful), str([(value.status, value.value, value.printed) for value in values])
+
+    def settle(lefts: list[int], rights: list[int]) -> list[tuple[int, int]]:
         """Lines that say exactly the same are interchangeable, if enough of them are there."""
         one = len({contents[0][at] for at in lefts}) == 1
         other = len({contents[1][at] for at in rights}) == 1
-        return (one and len(lefts) >= len(rights)) or (other and len(rights) >= len(lefts))
+        if not (one and len(lefts) >= len(rights)) and not (other and len(rights) >= len(lefts)):
+            return []
+        # Confirmed with confirmed, so that what is left over is what nobody is sure of.
+        lefts = sorted(lefts, key=lambda at: order(0, at))
+        return list(zip(lefts, sorted(rights, key=lambda at: order(1, at)), strict=False))
 
     levels = [
         [_line_levels(line, names, content) for line, content in zip(lines, known, strict=True)]
         for lines, known in zip((here, there), contents, strict=True)
     ]
-    return pair(levels[0], levels[1], same)
+    return pair(levels[0], levels[1], settle)
 
 
 def _content(line: LineItem, names: Iterable[str]) -> Hashable:

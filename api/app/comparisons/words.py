@@ -46,6 +46,8 @@ class Number:
     # The ones that it already is. Only then does a longer number fit it, so `A-1` fits `1`, and
     # `B-1` does too, but they don't fit each other.
     already: frozenset[tuple[str, ...]]
+    # Every letter that is printed, also in words such as `INV`.
+    letters: str
 
     def like(self, other: Number) -> bool:
         return bool(
@@ -55,19 +57,27 @@ class Number:
             or self.already & other.shorter
         )
 
+    def has_other_letters(self, other: Number) -> bool:
+        """`INV-1` and `Invoice 1` may be one number, but two confirmed ones that say different
+        things are never taken for the same."""
+        return bool(self.letters and other.letters and self.letters != other.letters)
+
 
 @lru_cache(maxsize=50_000)
 def number(text: str) -> Number:
     exact = _folded(text)
-    raw = [part for part in PARTS.findall(exact) if part not in NUMBER_WORDS]
+    printed = PARTS.findall(exact)
+    letters = "".join(part for part in printed if not part.isdigit())
+    raw = [part for part in printed if part not in NUMBER_WORDS]
     parts = tuple(part.lstrip("0") or "0" if part.isdigit() else part for part in raw)
     digits = tuple(part for part in parts if part.isdigit())
     shorter, already = set(), set()
     if digits:
         bare, joined = ("digits", *digits), ("joined", "".join(raw))
         shorter |= {bare, joined}
-        if digits == parts:
+        # `INV-1` isn't short: it would fit `CR-1`.
+        if not letters:
             already.add(bare)
-        if len(PARTS.findall("".join(raw))) == len(raw):
+        if len(printed) == len(raw) == len(PARTS.findall("".join(raw))):
             already.add(joined)
-    return Number(exact, parts, frozenset(shorter), frozenset(already))
+    return Number(exact, parts, frozenset(shorter), frozenset(already), letters)

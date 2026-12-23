@@ -1,8 +1,12 @@
 """Two files compared: what is matched, what differs, and what nobody can be sure of."""
 
+import contextlib
+import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from itertools import permutations
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -139,6 +143,7 @@ def differing(one: ComparedInvoice) -> list[str]:
         ("2026-0042", "20260042", True),
         ("A-1", "B-1", False),
         ("12-3", "1-23", False),
+        ("INV-001", "CR-001", False),
         ("INV-001", "10", False),
         ("INV-001", "INV-010", False),
         ("2026-001", "1", False),
@@ -246,6 +251,33 @@ def test_a_looser_number_needs_other_fields() -> None:
     assert differing(one) == ["invoice_date", "supplier"]
     [one] = sides([bill("INV-001")], [bill("1", total=Decimal(6))]).invoices
     assert (one.status, differing(one)) == ("different", ["total"])
+
+
+@pytest.mark.parametrize(
+    ("left", "right"), [("INV-001", "CR-001"), ("INV-001", "Invoice 1"), ("NW-7", "BL-7")]
+)
+def test_numbers_with_other_letters_are_never_matched(left: str, right: str) -> None:
+    for one, other in ((left, right), (right, left)):
+        [found] = sides([bill(one)], [bill(other)]).invoices
+        assert found.status == "unsure"
+        assert "numbers" in found.reasons[0]
+
+
+@pytest.mark.parametrize("other", ["1", "inv 1"])
+def test_a_match_says_when_the_numbers_are_written_differently(other: str) -> None:
+    [one] = sides([bill("INV-001")], [bill(other)]).invoices
+    assert one.status == "matched"
+    assert one.notes == (f"The numbers are written differently: INV-001 and {other}",)
+    [one] = sides([bill("INV-001")], [bill("inv-001")]).invoices
+    assert (one.status, one.notes) == ("matched", ())
+
+
+@pytest.mark.parametrize("field", ["supplier", "invoice_date"])
+def test_a_looser_number_is_only_matched_when_all_three_agree(field: str) -> None:
+    # The sheet has no such column, so nothing says that it is the same.
+    [one] = sides([bill("INV-001")], [row("1", **{field: nothing()})]).invoices
+    assert one.status == "unsure"
+    assert "written differently" in one.reasons[0]
 
 
 def test_a_shorter_number_that_fits_two_is_not_guessed() -> None:
@@ -356,6 +388,22 @@ def test_missing_is_only_said_when_it_cannot_be_there_unnoticed() -> None:
     assert pairs(sides([bill()], [elsewhere]))[0] == ("missing_right", 1, None)
 
 
+def test_a_paired_invoice_can_be_the_missing_one_too() -> None:
+    read = bill("A-1")
+    read = read.model_copy(update={"invoice_number": with_checks(read.invoice_number, BAD)})
+    both = [bill("A-1"), bill("A-2")]
+    assert pairs(sides(both, [read])) == [("unsure", 1, 1), ("unsure", 2, None)]
+    assert pairs(sides([read], both)) == [("unsure", 1, 1), ("unsure", None, 2)]
+    assert "could be this one" in sides(both, [read]).invoices[1].reasons[0]
+    # Its total fits the first and not the second, or its supplier is another: it can't be that one.
+    for other in (bill("A-2", total=Decimal(9)), bill("A-2", supplier="Bolt")):
+        assert pairs(sides([both[0], other], [read]))[1] == ("missing_right", 2, None)
+    # Here it fits neither, so it may be either.
+    strange = read.model_copy(update={"total": on_page(Decimal(7))})
+    unlike = bill("A-2", total=Decimal(9))
+    assert pairs(sides([both[0], unlike], [strange]))[1] == ("unsure", 2, None)
+
+
 def test_a_file_without_invoices_can_be_compared() -> None:
     assert sides([], []).invoices == ()
     assert pairs(sides([bill()], [])) == [("missing_right", 1, None)]
@@ -395,6 +443,42 @@ def test_lines_are_added_missing_and_changed() -> None:
 
 def test_a_repeated_line_counts_each_time() -> None:
     assert line_changes([item("Paper")], [item("Paper")] * 2) == [("missing_left", None, 2, [])]
+
+
+def test_equal_lines_give_the_same_answer_in_any_order() -> None:
+    paper = item("Paper")
+    unsure = paper.model_copy(update={"amount": with_checks(paper.amount, BAD)})
+    other = paper.model_copy(update={"quantity": with_checks(paper.quantity, BAD)})
+    changed = [item("Paper", "2", "5.00", "10.00"), item("Paper", "3", "5.00", "15.00")]
+
+    def answer(left: Any, right: Any) -> Any:
+        [one] = sides([bill("A-1", *left)], [bill("A-1", *right)]).invoices
+        lines = [
+            (
+                line.status,
+                [(each.field, each.why) for each in (*line.differences, *line.doubts)],
+                [
+                    [getattr(seen, name).model_dump() for name in LINE] if seen else None
+                    for seen in (line.left, line.right)
+                ],
+            )
+            for line in one.lines
+        ]
+        return one.status, sorted(lines, key=str)
+
+    for left, right in (
+        ([paper, unsure], [paper]),
+        ([paper, unsure, other], [paper, unsure]),
+        ([paper, unsure], changed),
+        ([unsure, other], changed),
+    ):
+        answers = [answer(one, two) for one in permutations(left) for two in permutations(right)]
+        assert all(one == answers[0] for one in answers)
+        backwards = [answer(two, one) for one in permutations(left) for two in permutations(right)]
+        assert all(one == backwards[0] for one in backwards)
+    # The two confirmed lines belong together. What is left over isn't confirmed.
+    status, [line] = answer([unsure, paper], [paper])
+    assert (status, line[0]) == ("unsure", "unsure")
 
 
 def test_rows_that_are_nearly_the_same_find_their_own() -> None:
@@ -624,6 +708,29 @@ def test_the_answer_is_kept_and_not_made_twice(db: Connection, two: tuple[UUID, 
     assert asked(*two, status=200) == made
     assert count(db, "comparisons") == 1
     assert asked(two[1], two[0])["counts"]["missing_left"] == 1
+
+
+def test_two_requests_at_once_give_one_answer(
+    db: Connection, two: tuple[UUID, UUID], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    both = threading.Barrier(2)
+
+    def slowly(*given: Any) -> Compared:
+        """Goes on when the other request is here too, or can't be."""
+        with contextlib.suppress(threading.BrokenBarrierError):
+            both.wait(timeout=2)
+        return compare(*given)
+
+    monkeypatch.setattr("app.comparisons.store.compare", slowly)
+    body = {"left_document_id": str(two[0]), "right_document_id": str(two[1])}
+    with ThreadPoolExecutor(2) as pool:
+        asking = [
+            pool.submit(client.post, "/comparisons", json=body, headers=headers()) for _ in "ab"
+        ]
+        answers = [one.result() for one in asking]
+    assert sorted(one.status_code for one in answers) == [200, 201]
+    assert answers[0].json() == answers[1].json()
+    assert count(db, "comparisons") == 1
 
 
 def test_only_your_own_files_and_answers(db: Connection, two: tuple[UUID, UUID]) -> None:

@@ -14,7 +14,7 @@ from app.extraction.tables import HARMLESS
 from app.schema.result import Model
 
 # Raise it when the same two files would now get another answer. Older answers are then outdated.
-VERSION = 1
+VERSION = 2
 
 
 class Source(Model):
@@ -70,6 +70,16 @@ def unread(db: Connection, document: UUID) -> list[str]:
             for why, count in rows.items()
         ]
     return found
+
+
+def wait_for_turn(db: Connection, owner: str, left: UUID, right: UUID) -> None:
+    """Hold this until the answer is saved, so that two equal requests don't both make one. It
+    lasts as long as the transaction, which must not be the one that reads: that one would still
+    see the time before the wait."""
+    db.execute(
+        "SELECT pg_advisory_xact_lock(hashtextextended(%s, 42))",
+        [json.dumps(["comparison", owner, str(left), str(right)])],
+    )
 
 
 def make(db: Connection, owner: str, left: UUID, right: UUID) -> tuple[UUID, bool]:

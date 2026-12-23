@@ -21,16 +21,16 @@ class Pairs:
 def pair(
     left: Sequence[Levels],
     right: Sequence[Levels],
-    same: Callable[[list[int], list[int]], bool] = lambda lefts, rights: False,
+    settle: Callable[[list[int], list[int]], list[tuple[int, int]]] = lambda lefts, rights: [],
 ) -> Pairs:
-    """Go through the levels, and leave out what has found its place. `same` says that it makes no
-    difference which of these get which."""
+    """Go through the levels, and leave out what has found its place. `settle` may pair a group
+    in which it makes no difference which get which. It gives nothing when it does."""
     found = Pairs()
     free_left, free_right = dict.fromkeys(range(len(left))), dict.fromkeys(range(len(right)))
     for level in range(len(left[0]) if left else 0):
         for lefts, rights in _groups(left, right, free_left, free_right, level):
-            if len(lefts) == len(rights) == 1 or same(lefts, rights):
-                chosen = list(zip(lefts, rights, strict=False))
+            alone = len(lefts) == len(rights) == 1
+            if chosen := [(lefts[0], rights[0])] if alone else settle(lefts, rights):
                 found.pairs += chosen
                 for one, other in chosen:
                     del free_left[one], free_right[other]

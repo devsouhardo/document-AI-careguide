@@ -37,11 +37,11 @@ One to one, the best fit first:
 
 1. The same invoice number, and the more of supplier, date and total agree, the better.
 2. The same supplier, date and total.
-3. A number that is only written differently: `INV-001` and `1`, or `2026-0042` and `20260042`. `A-1` and `B-1` both fit `1`, but not each other.
+3. A number that is only written differently: `INV-001` and `1`, or `2026-0042` and `20260042`. `A-1` and `B-1` both fit `1`, but not each other. `notes` says so when the numbers are written differently.
 
 - **When several fit equally well, none is chosen.** All of them are `unsure`, and `candidates` lists what they could belong to.
-- **A match can be a question itself.** It is `unsure` when only the number agrees and the suppliers or dates don't, when the numbers differ, or when a looser number has fewer than two confirmed values of supplier, date and total on its side.
-- **Missing is a strong word.** An invoice is `unsure` instead when its own number isn't confirmed, when an unconfirmed one on the other side could be it, or when a part of the other file wasn't read. `unread` names those parts, such as a failed page or a hidden sheet.
+- **A match can be a question itself.** It is `unsure` when only the number agrees and the suppliers or dates don't, or when the numbers differ. A number that is written differently is only `matched` when supplier, date and total are all confirmed and agree, and never when both have letters that differ, such as `INV-1` and `Invoice 1`.
+- **Missing is a strong word.** An invoice is `unsure` instead when its own number isn't confirmed, when one on the other side without a confirmed number could be it, even if that one was paired with another, or when a part of the other file wasn't read. `unread` names those parts, such as a failed page or a hidden sheet.
 
 ## When two values are the same
 
@@ -55,11 +55,11 @@ Discounts, shipping and other amounts [without a field of their own](result-form
 
 ## Lines
 
-Lines are also paired one to one, and their order doesn't matter. Those that say exactly the same come first, then the same description with the most equal numbers, then another description with the same amount and the same quantity or price. The rest is missing on one side. Lines that say the same are interchangeable. Otherwise, one that fits several equally well is `unsure`.
+Lines are also paired one to one, and their order doesn't matter. Those that say exactly the same come first, then the same description with the most equal numbers, then another description with the same amount and the same quantity or price. The rest is missing on one side. Lines that say the same are interchangeable, and confirmed ones are paired with confirmed ones first. Otherwise, one that fits several equally well is `unsure`.
 
 ## When a file changes afterwards
 
-The answer is saved in `comparisons` with a fingerprint of both files. Once a file is read again, put together again or corrected, `current` is false and `outdated` says why. The old answer stays as it was. Comparing again makes a new one; while nothing has changed, it returns the one there is.
+The answer is saved in `comparisons` with a fingerprint of both files. Once a file is read again, put together again or corrected, `current` is false and `outdated` says why. The old answer stays as it was. Comparing again makes a new one; while nothing has changed, it returns the one there is, also when two requests come at once.
 
 When a change to the code would give the same files another answer, raise `VERSION` in [`store.py`](../api/app/comparisons/store.py). Older answers are then outdated.
 
