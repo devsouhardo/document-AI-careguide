@@ -1,5 +1,7 @@
 """Reads the labelled files with the live AI and scores them. evals/README.md explains how."""
 
+import base64
+import hashlib
 import json
 import subprocess
 import sys
@@ -16,10 +18,10 @@ from typing import Any, cast, get_args
 from evals.files import LabelledFile, Set, files
 from evals.score import Pages, Score, score, summarize
 
-from app.extraction import gemini
+from app.extraction import gemini, tables
 from app.extraction.interpret import interpret
 from app.extraction.reply import PageReply
-from app.files import pdf
+from app.files import inspect, ocr, route, sheets
 from app.files.page import PageContent
 from app.schema.result import DocumentResult
 from app.settings import ROOT
@@ -27,13 +29,16 @@ from app.settings import ROOT
 RUNS = ROOT / "evals" / "runs"
 # Every reply is kept, so the same page with the same prompt is never asked about twice.
 REPLIES = RUNS / "replies"
+# What OCR read, kept for the same reason.
+OCR = RUNS / "ocr"
 
 # Google's free limit is 15 requests a minute.
 SECONDS_APART = 4.1
 # The same waits as the live system, then stop: a busy AI says nothing about how well it reads.
 WAITS = (2, 15, 60)
 
-NO_TEXT = "This page is a scan or a picture, which can't be read yet"
+NO_TEXT = "This page is empty"
+KINDS = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".xlsx": sheets.XLSX}
 
 
 class Stopped(Exception):
@@ -47,6 +52,10 @@ class Page:
     content: PageContent
     # None when the page has no text to send.
     request: dict[str, Any] | None
+
+    @property
+    def prompt(self) -> str:
+        return gemini.PROMPT if self.content.source == "digital" else gemini.SCAN_PROMPT
 
     @property
     def saved(self) -> Path:
@@ -80,11 +89,33 @@ class Run:
 def read(chosen: Sequence[LabelledFile]) -> list[Page]:
     pages = []
     for one in chosen:
-        for number in range(1, pdf.count_pages(one.path) + 1):
-            content = pdf.read_page(one.path, number)
-            sent = gemini.build(content.text, content.image) if content.text.strip() else None
+        kind = KINDS[one.path.suffix]
+        for number in range(1, (inspect.inspect(one.path, kind) or 0) + 1):
+            content = inspect.read_page(one.path, kind, number)
+            if route.choose(content).source == "ocr":
+                content = scan(content)
+            text = content.text if content.source == "digital" else None
+            sent = gemini.build(text, content.image) if content.text.strip() else None
             pages.append(Page(one, number, content, sent))
     return pages
+
+
+def scan(page: PageContent) -> PageContent:
+    """The page with OCR's words. A picture that was read before is not sent again."""
+    path = OCR / f"{hashlib.sha256(ocr.VERSION.encode() + page.image).hexdigest()}.json"
+    if path.exists():
+        saved = json.loads(path.read_text())
+        # Only a straightened page got a new picture.
+        picture = saved.pop("image")
+        image = base64.b64decode(picture) if picture else page.image
+        return PageContent.model_validate(saved | {"image": image})
+    found = ocr.understand(ocr.ask(page.image), page)
+    whole = found.model_dump(mode="json", exclude={"image"})
+    changed = found.image != page.image
+    whole["image"] = base64.b64encode(found.image).decode() if changed else None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(whole, ensure_ascii=False) + "\n")
+    return found
 
 
 def ask_missing(pages: Sequence[Page], sleep: Callable[[float], None] = time.sleep) -> int:
@@ -104,7 +135,7 @@ def ask_missing(pages: Sequence[Page], sleep: Callable[[float], None] = time.sle
         # A request that failed cost no tokens. A page the AI read and refused did, so it counts.
         if answer.outcome == "error" and (answer.retry or not answer.input_tokens):
             raise Stopped(answer.problem)
-        kept = {"model": gemini.MODEL, "prompt": gemini.PROMPT, **asdict(answer)}
+        kept = {"model": gemini.MODEL, "prompt": page.prompt, **asdict(answer)}
         page.saved.parent.mkdir(parents=True, exist_ok=True)
         half = page.saved.with_suffix(".part")
         half.write_text(json.dumps(kept, indent=1, ensure_ascii=False) + "\n")
@@ -121,15 +152,28 @@ def ask_missing(pages: Sequence[Page], sleep: Callable[[float], None] = time.sle
     return len(missing)
 
 
-def score_pages(name: str, commit: str, pages: Sequence[Page]) -> Run:
+def read_sheets(one: LabelledFile) -> tuple[list[Any], str]:
+    """The invoices in a spreadsheet, which needs no AI, and its text."""
+    book = sheets.read(one.path, KINDS[one.path.suffix])
+    text = "\n".join(cell.text for sheet in book for cell in sheet.cells.values())
+    return list(tables.read(book, {})[0].invoices), text
+
+
+def score_pages(
+    name: str, commit: str, pages: Sequence[Page], spreadsheets: Sequence[LabelledFile] = ()
+) -> Run:
     """Score from the saved replies alone."""
     invoices: dict[str, list[Any]] = {page.file.file: [] for page in pages}
     texts: dict[str, dict[int, Any]] = {page.file.file: {} for page in pages}
+    labels = {page.file.file: page.file for page in pages} | {one.file: one for one in spreadsheets}
+    for one in spreadsheets:
+        invoices[one.file], text = read_sheets(one)
+        texts[one.file] = {1: ("digital", text)}
     unread = []
     tokens: Counter[str] = Counter()
     for page in pages:
         file = page.file.file
-        texts[file][page.number] = ("digital", page.content.text)
+        texts[file][page.number] = (page.content.source, page.content.text)
         reply = json.loads(page.saved.read_text()) if page.request else {"problem": NO_TEXT}
         tokens.update({key: reply.get(key) or 0 for key in ("input_tokens", "output_tokens")})
         if reply["problem"]:
@@ -142,19 +186,18 @@ def score_pages(name: str, commit: str, pages: Sequence[Page]) -> Run:
         date=datetime.now(UTC).date().isoformat(),
         commit=commit,
         model=gemini.MODEL,
-        prompt=gemini.PROMPT,
+        prompt=f"{gemini.PROMPT}, {gemini.SCAN_PROMPT}",
         pages=len(pages),
         input_tokens=tokens["input_tokens"],
         output_tokens=tokens["output_tokens"],
         unread=unread,
         scores={
-            page.file.file: score(
-                page.file.label(),
-                DocumentResult(schema_version=1, invoices=tuple(invoices[page.file.file])),
-                cast(Pages, texts[page.file.file]),
+            file: score(
+                one.label(),
+                DocumentResult(schema_version=1, invoices=tuple(invoices[file])),
+                cast(Pages, texts[file]),
             )
-            for page in pages
-            if page.number == 1
+            for file, one in labels.items()
         },
     )
 
@@ -248,8 +291,9 @@ def main(words: Sequence[str]) -> None:
     if len(words) != 1 or words[0] not in get_args(Set.__value__):
         raise SystemExit("Usage: make eval SET=tuning, or make eval-compare BEFORE=... AFTER=...")
     commit = current_commit()
-    # Scans, photos and spreadsheets can't be read yet.
-    pages = read([one for one in files(cast(Set, words[0])) if one.kind == "digital"])
+    chosen = files(cast(Set, words[0]))
+    spreadsheets = [one for one in chosen if one.kind == "spreadsheet"]
+    pages = read([one for one in chosen if one.kind != "spreadsheet"])
     try:
         asked = ask_missing(pages)
     except Stopped as reason:
@@ -258,7 +302,7 @@ def main(words: Sequence[str]) -> None:
             f"Stopped: {reason}. {left} pages are left, and nothing is scored yet. "
             "Run the same command later to go on."
         ) from None
-    run = score_pages(words[0], commit, pages)
+    run = score_pages(words[0], commit, pages, spreadsheets)
     print(run)
     print(f"\n{asked} AI calls. Saved in {save(run).relative_to(ROOT)}")
 

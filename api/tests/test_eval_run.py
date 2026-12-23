@@ -8,9 +8,14 @@ from evals.files import every_file
 from evals.score import Score
 
 from app.extraction import gemini
+from app.files import ocr
+from tests.test_extraction import REPLIES
 
 ONE_PAGE = "fixtures/trap-text-for-the-ai.pdf"
 WITH_A_SCAN = "fixtures/mixed-15.pdf"
+CLEAN: dict[str, Any] = json.loads((REPLIES / "ocr-clean.json").read_text())
+PHOTO = "evals/data/tuning/cord-25.jpg"
+BLANK: dict[str, Any] = json.loads((REPLIES / "ocr-blank.json").read_text())
 REPLY = json.dumps({"invoices": []})
 BUSY = gemini.Answer("error", problem="The AI's limit was reached", retry=True)
 
@@ -29,6 +34,7 @@ class FakeAI:
 def runs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.setattr(evals, "RUNS", tmp_path)
     monkeypatch.setattr(evals, "REPLIES", tmp_path / "replies")
+    monkeypatch.setattr(evals, "OCR", tmp_path / "ocr")
     return tmp_path
 
 
@@ -83,12 +89,34 @@ def test_pages_that_gave_nothing_are_named_and_count_as_missed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     use(monkeypatch, gemini.Answer("cut_off", "{", "Too long", False, 9))
+    monkeypatch.setattr(ocr, "ask", lambda image: BLANK)
     some = pages(WITH_A_SCAN)
     ask(some)
     run = evals.score_pages("tuning", "c0ffee", some)
     assert sum(evals.NO_TEXT in page for page in run.unread) == 1
     assert sum("Too long" in page for page in run.unread) == 1
     assert {one.outcome for one in run.scores[WITH_A_SCAN]} == {"missed"}
+
+
+def test_a_scan_is_read_by_ocr_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent: list[bytes] = []
+
+    def ask(image: bytes) -> dict[str, Any]:
+        sent.append(image)
+        return CLEAN
+
+    monkeypatch.setattr(ocr, "ask", ask)
+    first = pages(PHOTO)
+    assert pages(PHOTO) == first
+    assert len(sent) == 1
+    assert first[0].content.source == "ocr"
+    assert first[0].prompt == gemini.SCAN_PROMPT
+
+
+def test_a_spreadsheet_is_scored_without_ai() -> None:
+    sheet = [one for one in every_file() if one.file == "fixtures/sample.xlsx"]
+    run = evals.score_pages("tuning", "c0ffee", [], sheet)
+    assert {one.outcome for one in run.scores["fixtures/sample.xlsx"]} == {"right"}
 
 
 def test_a_saved_run_compares_as_unchanged_with_itself(monkeypatch: pytest.MonkeyPatch) -> None:

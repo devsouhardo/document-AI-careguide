@@ -12,7 +12,8 @@ doppler run -- make eval SET=unseen
 make eval-compare BEFORE=evals/runs/one.json AFTER=evals/runs/two.json
 ```
 
-- Only digital PDFs are read for now. A page without text counts as read and empty, so its values are missed.
+- Scans and photos are read with OCR first, which needs `OCR_PROCESSOR` and a Google Cloud login. What it read is saved in `runs/ocr/`, so no page is sent twice.
+- Spreadsheets need no AI. A page without text counts as read and empty, so its values are missed.
 - The score is saved in `runs/` with its commit, prompt and model. Commit your code first: a run refuses to start with unsaved changes.
 - Every reply is saved in `runs/replies/`. The same page with the same prompt, model and format is never asked about twice, so a second run makes no AI calls.
 - When the AI's limit runs out, or it stays busy, the run stops without a score. Run the same command later, and it goes on from there.

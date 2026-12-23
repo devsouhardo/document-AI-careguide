@@ -1,8 +1,11 @@
 """Finds where copied text is on the page, using the words the page itself gave."""
 
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from difflib import SequenceMatcher
+from itertools import pairwise
 from math import hypot
+from statistics import median
 
 from app.files.page import Word
 from app.schema.result import Box
@@ -18,6 +21,8 @@ class Places:
     """The words of one page, ready to be searched."""
 
     def __init__(self, words: Sequence[Word]) -> None:
+        self.words = words
+        self.slope = _slope(words)
         self._words = [(squashed, word.box) for word in words if (squashed := _squash(word.text))]
 
     def find(self, text: str) -> list[Box]:
@@ -39,6 +44,46 @@ class Places:
                 if len(joined) > len(target) + len(EDGES):
                     break
         return found
+
+    def within(self, box: Box) -> list[Word]:
+        """The words whose middle is inside this box."""
+        return [word for word in self.words if _inside(box, word.box)]
+
+    def same_row(self, row: Box, option: Box) -> bool:
+        """Whether both are on one printed row, which goes up or down a little on a tilted scan."""
+        across = (option.left + option.right - row.left - row.right) / 2
+        middle = (option.top + option.bottom) / 2 - across * self.slope
+        return row.top <= middle <= row.bottom
+
+    def similar(self, text: str, labels: Sequence[Box], row: Box | None) -> tuple[str, Box] | None:
+        """What stands where this text should be: something much like it, or beside its label."""
+        target = _squash(text)
+        best, found = 0.6, None
+        for shown, box in self._runs(len(text.split())):
+            near = min((_distance(label, box) for label in labels), default=1.0) < 0.3
+            if not self.same_row(row, box) if row else labels and not near:
+                continue
+            likeness = SequenceMatcher(None, target, _squash(shown), autojunk=False).ratio()
+            likeness += 0.3 if near else 0
+            if likeness > best and _digits(shown) == _digits(text):
+                best, found = likeness, (shown, box)
+        return found
+
+    def _runs(self, length: int) -> Iterator[tuple[str, Box]]:
+        """Every few words that follow each other, about as many as the text has."""
+        for size in range(max(1, length - 1), length + 2) if length > 1 else (1,):
+            for start in range(len(self.words) - size + 1):
+                words = self.words[start : start + size]
+                yield " ".join(word.text for word in words), around([word.box for word in words])
+
+
+def _digits(text: str) -> bool:
+    return any(letter.isdigit() for letter in text)
+
+
+def _inside(box: Box, other: Box) -> bool:
+    across, down = (other.left + other.right) / 2, (other.top + other.bottom) / 2
+    return box.left <= across <= box.right and box.top <= down <= box.bottom
 
 
 def around(boxes: Sequence[Box]) -> Box:
@@ -72,9 +117,25 @@ def overlap(one: Box, other: Box) -> bool:
     return across and one.top <= other.bottom and other.top <= one.bottom
 
 
-def same_row(row: Box, option: Box) -> bool:
-    middle = (option.top + option.bottom) / 2
-    return row.top <= middle <= row.bottom
+def _slope(words: Sequence[Word]) -> float:
+    """How far a printed row drops from one side of the page to the other, from words that follow
+    each other on a row. Zero for a digital page, which is never tilted."""
+    steps = []
+    for one, after in pairwise(words):
+        across = after.box.left - one.box.right
+        down = (after.box.top + after.box.bottom - one.box.top - one.box.bottom) / 2
+        height = min(one.box.bottom - one.box.top, after.box.bottom - after.box.top)
+        if one.confidence is not None and across > 0 and abs(down) < height / 2:
+            # From middle to middle, so that long words count for the distance they cover.
+            steps.append(
+                down
+                / (
+                    across
+                    + (one.box.right - one.box.left) / 2
+                    + (after.box.right - after.box.left) / 2
+                )
+            )
+    return median(steps) if len(steps) >= 5 else 0.0
 
 
 def under(heading: Sequence[Box], options: Sequence[Box]) -> Box | None:
