@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Path
 from pydantic import AfterValidator, BaseModel, Field
 
 from app import results
@@ -13,6 +13,7 @@ from app.auth import Owner, load
 from app.db import connect
 from app.documents import uploads
 from app.extraction.tables import SheetReport
+from app.jobs import LAST, redo, start_worker
 from app.schema.result import DocumentResult
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -99,6 +100,38 @@ def get_sheets(document_id: UUID, owner: Owner) -> list[SheetReport]:
             [document_id],
         ).fetchall()
     return [SheetReport.model_validate(row) for row in rows]
+
+
+class PageChoice(BaseModel):
+    choice: Literal["join", "split"]
+
+
+@router.put("/{document_id}/pages/{page}/start", status_code=202, response_model=Document)
+def choose_start(
+    document_id: UUID, page: Annotated[int, Path(ge=2)], new: PageChoice, owner: Owner
+) -> dict[str, Any]:
+    """Say whether this page goes on with the invoice before it or begins another one. The file is
+    put together again, without any new reading."""
+    with connect() as db:
+        document = load(db, "documents", document_id, owner)
+        if page > (document["page_count"] or 0):
+            raise HTTPException(404, "This file has no such page")
+        rebuilt = db.execute(
+            "UPDATE documents SET status = 'processing', finished_at = NULL "
+            "WHERE id = %s AND status = 'done' RETURNING id",
+            [document_id],
+        ).fetchone()
+        if not rebuilt:
+            raise HTTPException(409, "This file is still being read")
+        db.execute(
+            "INSERT INTO page_choices (owner_id, document_id, page_number, choice) "
+            "VALUES (%s, %s, %s, %s) ON CONFLICT (document_id, page_number) "
+            "DO UPDATE SET choice = excluded.choice, created_at = now()",
+            [owner, document_id, page, new.choice],
+        )
+        redo(db, owner, document_id, LAST, None)
+    start_worker()
+    return get_document(document_id, owner)
 
 
 @router.get("/{document_id}/result")

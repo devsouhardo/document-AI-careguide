@@ -1,14 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { ApiError, useApi } from "./api";
 
+interface Loaded<T> {
+  data: T | null;
+  problem: string | null;
+  /** Fetches it again. What is there stays until the new answer arrives. */
+  reload: () => void;
+}
+
 /** What the API answers at this path, fetched when it is first needed. */
-export function useLoaded<T>(path: string): { data: T | null; problem: string | null } {
+export function useLoaded<T>(path: string): Loaded<T> {
   const api = useApi();
   const [data, setData] = useState<T | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+
+  const [times, setTimes] = useState(0);
+  const reload = useCallback(() => setTimes((before) => before + 1), []);
 
   useEffect(() => {
     const control = new AbortController();
@@ -19,7 +29,7 @@ export function useLoaded<T>(path: string): { data: T | null; problem: string | 
         setProblem(error instanceof ApiError ? error.message : "Something went wrong. Try again");
       });
     return () => control.abort();
-  }, [api, path]);
+  }, [api, path, times]);
 
-  return { data, problem };
+  return { data, problem, reload };
 }

@@ -2,6 +2,13 @@
 
 import { useLoaded } from "@/lib/use-loaded";
 
+import { type PageChoice, usePageChoice } from "./use-page-choice";
+
+interface Check {
+  result: "pass" | "fail" | "not_checked";
+  detail: string | null;
+}
+
 /** One value as the API sends it. docs/result-format.md explains the parts. */
 export interface Value {
   kind: "printed" | "empty" | "calculated";
@@ -9,11 +16,15 @@ export interface Value {
   reason?: "not_printed" | "unreadable" | "unclear" | "not_read";
   printed?: string | null;
   status: "confirmed" | "needs_review";
-  checks?: { result: "pass" | "fail" | "not_checked"; detail: string | null }[];
+  checks?: Check[];
 }
 
 type Line = Record<keyof typeof COLUMNS, Value>;
-export type Invoice = Record<keyof typeof FIELDS, Value> & { line_items: Line[] | Value };
+export type Invoice = Record<keyof typeof FIELDS, Value> & {
+  line_items: Line[] | Value;
+  pages: number[];
+  checks: Check[];
+};
 
 const FIELDS = {
   invoice_number: "Number",
@@ -40,7 +51,10 @@ const REASONS = {
 
 /** What was read from one file, fetched when it is first shown. */
 export function Result({ documentId }: { documentId: string }) {
-  const { data, problem } = useLoaded<{ invoices: Invoice[] }>(`/documents/${documentId}/result`);
+  const { data, problem, reload } = useLoaded<{ invoices: Invoice[] }>(
+    `/documents/${documentId}/result`,
+  );
+  const pages = usePageChoice(documentId, reload);
 
   if (problem) return <p role="alert">{problem}</p>;
   if (!data) return <p className="quiet">Loading…</p>;
@@ -49,6 +63,13 @@ export function Result({ documentId }: { documentId: string }) {
   return invoices.map((invoice, index) => (
     <section key={index} className="invoice" aria-label={`Invoice ${index + 1}`}>
       {invoices.length > 1 && <h2>Invoice {index + 1}</h2>}
+      <Pages
+        invoice={invoice}
+        before={invoices[index - 1]}
+        busy={pages.busy}
+        onChoose={pages.choose}
+      />
+      {pages.problem && <p role="alert">{pages.problem}</p>}
       <dl>
         {entries(FIELDS).map(([field, name]) => (
           <div key={field}>
@@ -66,6 +87,51 @@ export function Result({ documentId }: { documentId: string }) {
       )}
     </section>
   ));
+}
+
+/** Which pages the invoice is on, and a way to change where it begins. */
+function Pages({
+  invoice,
+  before,
+  busy,
+  onChoose,
+}: {
+  invoice: Invoice;
+  before: Invoice | undefined;
+  busy: boolean;
+  onChoose: (page: number, choice: PageChoice) => void;
+}) {
+  const [first, ...others] = invoice.pages;
+  if (first === undefined) return null;
+  const follows = before?.pages.at(-1) === first - 1;
+  const doubts = invoice.checks.filter((check) => check.result === "fail");
+  return (
+    <>
+      <p className="pages">
+        <span>{others.length > 0 ? `Pages ${invoice.pages.join(", ")}` : `Page ${first}`}</span>
+        {follows && (
+          <button type="button" disabled={busy} onClick={() => onChoose(first, "join")}>
+            Join with page {first - 1}
+          </button>
+        )}
+        {others.map((page) => (
+          <button
+            key={page}
+            type="button"
+            disabled={busy}
+            onClick={() => onChoose(page, "split")}
+          >
+            Split before page {page}
+          </button>
+        ))}
+      </p>
+      {doubts.map((check) => (
+        <p key={check.detail} className="bad">
+          {check.detail}
+        </p>
+      ))}
+    </>
+  );
 }
 
 function Lines({ lines }: { lines: Line[] }) {

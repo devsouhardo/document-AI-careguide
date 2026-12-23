@@ -183,6 +183,8 @@ def _score_invoice(
             return
         status = getattr(value, "status", None)
         flag = flagged if status is None else status == "needs_review"
+        # A person who is sent to an invoice as a whole looks at all of it.
+        flag = flag or bool(got and any(check.result == "fail" for check in got.checks))
         how = outcome(name, right, found)
         why = None if how == "right" else _cause(right, value, pages, grouped_wrong)
         yield Score(field, how, flag, why, right, found)

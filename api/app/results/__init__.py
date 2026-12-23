@@ -6,10 +6,8 @@ from uuid import UUID, uuid4
 from psycopg import sql
 
 from app.db import Connection
-from app.schema.result import DocumentResult, EmptyValue, Invoice, LineItem
+from app.schema.result import HEADER, LINE, Check, DocumentResult, EmptyValue
 
-HEADER = tuple(name for name in Invoice.model_fields if name != "line_items")
-LINE = tuple(LineItem.model_fields)
 BOX = ("left", "top", "right", "bottom")
 
 
@@ -18,6 +16,7 @@ def save(db: Connection, owner: str, document: UUID, result: DocumentResult) -> 
     db.execute("DELETE FROM invoices WHERE document_id = %s", [document])
     evidence: list[dict[str, Any]] = []
     checks: list[dict[str, Any]] = []
+    whole: list[dict[str, Any]] = []
 
     def explain(invoice: UUID, line: UUID | None, field: str, value: Any) -> None:
         place = getattr(value, "place", None)
@@ -56,9 +55,14 @@ def save(db: Connection, owner: str, document: UUID, result: DocumentResult) -> 
                 "document_id": document,
                 "position": position,
                 "schema_version": result.schema_version,
+                "pages": list(invoice.pages),
                 **{name: getattr(getattr(invoice, name), "value", None) for name in HEADER},
             }
         )
+        whole += [
+            {"owner_id": owner, "invoice_id": invoice_id, "position": at, **check.model_dump()}
+            for at, check in enumerate(invoice.checks, start=1)
+        ]
         for name in HEADER:
             explain(invoice_id, None, name, getattr(invoice, name))
         if isinstance(invoice.line_items, EmptyValue):
@@ -82,6 +86,7 @@ def save(db: Connection, owner: str, document: UUID, result: DocumentResult) -> 
     _insert(db, "line_items", lines)
     _insert(db, "evidence", evidence)
     _insert(db, "check_results", checks)
+    _insert(db, "invoice_checks", whole)
 
 
 def load(db: Connection, document: UUID) -> DocumentResult:
@@ -103,8 +108,15 @@ def load(db: Connection, document: UUID) -> DocumentResult:
         "ORDER BY check_results.position",
         document,
     ):
-        check = {name: row[name] for name in ("name", "result", "confirms", "detail")}
-        checks.setdefault(row["evidence_id"], []).append(check)
+        checks.setdefault(row["evidence_id"], []).append(_check(row))
+    whole: dict[UUID, list[dict[str, Any]]] = {}
+    for row in _rows(
+        db,
+        "SELECT invoice_checks.* FROM invoice_checks JOIN invoices ON invoices.id = invoice_id "
+        "WHERE document_id = %s ORDER BY invoice_checks.position",
+        document,
+    ):
+        whole.setdefault(row["invoice_id"], []).append(_check(row))
     evidence = {
         (row["invoice_id"], row["line_item_id"], row["field"]): row
         for row in _rows(
@@ -130,11 +142,19 @@ def load(db: Connection, document: UUID) -> DocumentResult:
             "schema_version": invoices[0]["schema_version"] if invoices else 1,
             "invoices": [
                 {name: value(invoice, None, name) for name in HEADER}
-                | {"line_items": items(invoice)}
+                | {
+                    "line_items": items(invoice),
+                    "pages": invoice["pages"],
+                    "checks": whole.get(invoice["id"], []),
+                }
                 for invoice in invoices
             ],
         }
     )
+
+
+def _check(row: dict[str, Any]) -> dict[str, Any]:
+    return {name: row[name] for name in Check.model_fields}
 
 
 def _value(row: dict[str, Any], value: Any, checks: dict[UUID, Any]) -> dict[str, Any]:

@@ -10,11 +10,12 @@ from typing import Any
 import pytest
 from openpyxl import load_workbook
 from PIL import Image
+from pydantic import BaseModel
 from scripts import make_fixtures
 
 from app.files import pdf
 from app.files.page import UnreadableFile
-from app.schema.result import DocumentResult, EmptyValue, Invoice, PagePlace, PrintedValue
+from app.schema.result import HEADER, DocumentResult, EmptyValue, Invoice, PagePlace, PrintedValue
 from app.settings import ROOT
 
 FIXTURES = ROOT / "fixtures"
@@ -36,7 +37,7 @@ def values(item: Any) -> Iterator[PrintedValue[Any] | EmptyValue]:
     elif isinstance(item, tuple):
         for part in item:
             yield from values(part)
-    else:
+    elif isinstance(item, BaseModel):
         for name in type(item).model_fields:
             yield from values(getattr(item, name))
 
@@ -139,9 +140,7 @@ def plain(invoice: Invoice) -> dict[str, Any]:
         return getattr(item, "value", None)
 
     assert isinstance(invoice.line_items, tuple)
-    return {
-        name: value(getattr(invoice, name)) for name in Invoice.model_fields if name != "line_items"
-    } | {
+    return {name: value(getattr(invoice, name)) for name in HEADER} | {
         "lines": [
             [value(getattr(line, name)) for name in type(line).model_fields]
             for line in invoice.line_items

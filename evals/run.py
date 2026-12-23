@@ -19,7 +19,7 @@ from evals.files import LabelledFile, Set, files
 from evals.score import Pages, Score, score, summarize
 
 from app.extraction import gemini, tables
-from app.extraction.interpret import interpret
+from app.extraction.assemble import ReadPage, assemble
 from app.extraction.reply import PageReply
 from app.files import inspect, ocr, route, sheets
 from app.files.page import PageContent
@@ -152,22 +152,35 @@ def ask_missing(pages: Sequence[Page], sleep: Callable[[float], None] = time.sle
     return len(missing)
 
 
-def read_sheets(one: LabelledFile) -> tuple[list[Any], str]:
+def read_sheets(one: LabelledFile) -> tuple[DocumentResult, str]:
     """The invoices in a spreadsheet, which needs no AI, and its text."""
     book = sheets.read(one.path, KINDS[one.path.suffix])
     text = "\n".join(cell.text for sheet in book for cell in sheet.cells.values())
-    return list(tables.read(book, {})[0].invoices), text
+    return tables.read(book, {})[0], text
+
+
+def results_of(pages: Sequence[Page]) -> dict[str, DocumentResult]:
+    """What the system makes of each file, from the saved replies alone."""
+    found: dict[str, list[ReadPage]] = {page.file.file: [] for page in pages}
+    for page in pages:
+        reply = json.loads(page.saved.read_text()) if page.request else {"problem": NO_TEXT}
+        if not reply["problem"]:
+            copied = PageReply.model_validate_json(reply["text"])
+            found[page.file.file].append(
+                ReadPage(page.number, page.content.text, page.content.words, copied)
+            )
+    return {file: assemble(read) for file, read in found.items()}
 
 
 def score_pages(
     name: str, commit: str, pages: Sequence[Page], spreadsheets: Sequence[LabelledFile] = ()
 ) -> Run:
     """Score from the saved replies alone."""
-    invoices: dict[str, list[Any]] = {page.file.file: [] for page in pages}
     texts: dict[str, dict[int, Any]] = {page.file.file: {} for page in pages}
     labels = {page.file.file: page.file for page in pages} | {one.file: one for one in spreadsheets}
+    results = results_of(pages)
     for one in spreadsheets:
-        invoices[one.file], text = read_sheets(one)
+        results[one.file], text = read_sheets(one)
         texts[one.file] = {1: ("digital", text)}
     unread = []
     tokens: Counter[str] = Counter()
@@ -178,9 +191,6 @@ def score_pages(
         tokens.update({key: reply.get(key) or 0 for key in ("input_tokens", "output_tokens")})
         if reply["problem"]:
             unread.append(f"{file} page {page.number}: {reply['problem']}")
-            continue
-        found = PageReply.model_validate_json(reply["text"])
-        invoices[file] += interpret(found, page.content.words, page.number)
     return Run(
         set=name,
         date=datetime.now(UTC).date().isoformat(),
@@ -192,11 +202,7 @@ def score_pages(
         output_tokens=tokens["output_tokens"],
         unread=unread,
         scores={
-            file: score(
-                one.label(),
-                DocumentResult(schema_version=1, invoices=tuple(invoices[file])),
-                cast(Pages, texts[file]),
-            )
+            file: score(one.label(), results[file], cast(Pages, texts[file]))
             for file, one in labels.items()
         },
     )

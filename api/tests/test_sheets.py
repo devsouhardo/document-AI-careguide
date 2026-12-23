@@ -22,7 +22,7 @@ from app.files import sheets
 from app.files.page import UnreadableFile
 from app.files.sheets import CSV, XLS, XLSX, Sheet
 from app.main import app
-from app.schema.result import CellPlace, DocumentResult, EmptyValue, Invoice, LineItem
+from app.schema.result import HEADER, CellPlace, DocumentResult, EmptyValue, Invoice, LineItem
 from tests.auth import headers
 from tests.test_database import add_document
 from tests.test_extraction import FIXTURES, said
@@ -314,7 +314,7 @@ def test_a_sheet_laid_out_like_an_invoice(tmp_path: Path) -> None:
     )
     [invoice] = read(tmp_path, book)[0]
 
-    found = {name: value(getattr(invoice, name)) for name in results.HEADER}
+    found = {name: value(getattr(invoice, name)) for name in HEADER}
     assert found == {
         "invoice_number": "A-1",
         "invoice_date": date(2026, 3, 14),

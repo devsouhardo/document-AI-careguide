@@ -49,15 +49,13 @@ export async function uploadFile(
     report({ step: "sending", sent: 0 });
     await send(file, begun.upload, (sent) => report({ step: "sending", sent }), signal);
     report({ step: "checking" });
-    let document = await api<StoredDocument>(`/documents/${begun.id}/complete`, {
+    const begins = await api<StoredDocument>(`/documents/${begun.id}/complete`, {
       method: "POST",
       signal,
     });
-    while (document.status === "processing") {
-      report({ step: "reading", document });
-      await pause(LOOK_AGAIN_MS, signal);
-      document = await api<StoredDocument>(`/documents/${begun.id}`, { signal });
-    }
+    const document = await finished(api, begins, signal, (document) =>
+      report({ step: "reading", document }),
+    );
     if (document.status === "done") return report({ step: "done", document });
     const message = document.error ?? "This file couldn't be read";
     report({ step: "failed", message, canRetry: true });
@@ -66,6 +64,21 @@ export async function uploadFile(
     const message = error instanceof ApiError ? error.message : "Something went wrong. Try again";
     report({ step: "failed", message, canRetry: true });
   }
+}
+
+/** Looks again and again until the file isn't being worked on any more. */
+export async function finished(
+  api: Api,
+  document: StoredDocument,
+  signal?: AbortSignal,
+  waiting?: (document: StoredDocument) => void,
+): Promise<StoredDocument> {
+  while (document.status === "processing") {
+    waiting?.(document);
+    await pause(LOOK_AGAIN_MS, signal);
+    document = await api<StoredDocument>(`/documents/${document.id}`, { signal });
+  }
+  return document;
 }
 
 async function hash(file: File): Promise<string> {
@@ -104,16 +117,16 @@ function send(
   });
 }
 
-function pause(ms: number, signal: AbortSignal): Promise<void> {
+function pause(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     const stop = () => {
       clearTimeout(timer);
-      reject(signal.reason);
+      reject(signal?.reason);
     };
     const timer = setTimeout(() => {
-      signal.removeEventListener("abort", stop);
+      signal?.removeEventListener("abort", stop);
       resolve();
     }, ms);
-    signal.addEventListener("abort", stop);
+    signal?.addEventListener("abort", stop);
   });
 }
