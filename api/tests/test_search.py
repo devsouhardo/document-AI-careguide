@@ -228,6 +228,8 @@ def test_the_status_is_that_of_the_whole_invoice(db: Connection) -> None:
         {"suplier": "x"},
         {"limit": 1000},
         {"q": "x" * 201},
+        {"amount_min": "0." + "1" * 20_000},
+        {"amount_max": "9" * 41},
     ],
 )
 def test_what_is_not_clear_is_refused(db: Connection, wrong: dict[str, Any]) -> None:
@@ -365,6 +367,13 @@ def test_the_same_search_and_a_number_cost_nothing(db: Connection, asked: list[s
 
     assert search(q="NW-1042")["meaning"]["state"] == "not_needed"
     assert len(asked) == 1
+
+
+@pytest.mark.parametrize("q", ["চাল", "पानी"])
+def test_a_word_with_vowel_signs_is_searched_by_meaning(
+    db: Connection, asked: list[str], q: str
+) -> None:
+    assert search(q=q)["meaning"]["state"] == "used"
 
 
 @pytest.mark.parametrize(

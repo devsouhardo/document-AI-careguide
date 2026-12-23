@@ -4,6 +4,7 @@ Every query starts from the rows of one owner. docs/search.md explains the order
 """
 
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
@@ -38,6 +39,12 @@ def _plain(text: str) -> str:
     return re.sub(r"[\x00-\x1f\x7f]", " ", text).strip()
 
 
+def _letters(word: str) -> str:
+    """Without the marks on the letters. Vowel signs, as in "চাল" or "पानी", would otherwise hide
+    that two letters are in a row."""
+    return "".join(one for one in word if not unicodedata.category(one).startswith("M"))
+
+
 Words = Annotated[str, Field(max_length=200), AfterValidator(_plain)]
 
 
@@ -50,8 +57,11 @@ class Search(BaseModel):
     supplier: Words = Field(default="", description="Part of the supplier's name")
     date_from: CalendarDate | None = Field(default=None, description="The invoice date, inclusive")
     date_to: CalendarDate | None = None
-    amount_min: ExactDecimal | None = Field(default=None, description="The total, inclusive")
-    amount_max: ExactDecimal | None = None
+    # Far longer than any total. The database refuses numbers with thousands of digits.
+    amount_min: ExactDecimal | None = Field(
+        default=None, max_digits=40, description="The total, inclusive"
+    )
+    amount_max: ExactDecimal | None = Field(default=None, max_digits=40)
     currency: (
         Annotated[
             str,
@@ -204,7 +214,7 @@ def find(owner: str, search: Search) -> Found:
     ]
     # A number has no meaning to compare. Every other search is asked about before the database
     # is opened, so that a slow answer holds nothing up.
-    has_meaning = any(re.fullmatch(r"\D*[^\W\d_]{2}\D*", word) for word in words)
+    has_meaning = any(re.fullmatch(r"\D*[^\W\d_]{2}\D*", _letters(word)) for word in words)
     meaning = embeddings.of_query(owner, search.q) if has_meaning else embeddings.Meaning()
     given = search.model_dump() | {
         "owner": owner,
