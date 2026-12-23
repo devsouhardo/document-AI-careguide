@@ -222,6 +222,8 @@ class Stage:
     def run(self, threads: int = 1) -> int:
         """One worker, on a machine that has none of the earlier one's files."""
         shutil.rmtree(steps._folder, ignore_errors=True)
+        # The first call draws the file with PDFium, which crashes when two threads use it at once.
+        pages_file()
         return worker.run({kind: self._watched(kind) for kind in worker.STEPS}, threads=threads)
 
     def _watched(self, kind: str) -> Step:
