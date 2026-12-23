@@ -369,7 +369,7 @@ def test_only_one_thread_opens_files(db: Connection) -> None:
 
 
 def test_a_thread_that_breaks_does_not_stop_the_others(
-    db: Connection, monkeypatch: pytest.MonkeyPatch
+    db: Connection, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     add(db, "ana", add_document(db), "note", range(1, 11))
     do = worker._do
@@ -377,7 +377,7 @@ def test_a_thread_that_breaks_does_not_stop_the_others(
     def lose_the_database(job: Job, known: Mapping[str, Step]) -> bool:
         if job.page_number == 1:
             jobs.fail(job, "gone", retry=False)
-            raise ConnectionError
+            raise ConnectionError("private")
         return do(job, known)
 
     monkeypatch.setattr(worker, "_do", lose_the_database)
@@ -386,6 +386,8 @@ def test_a_thread_that_breaks_does_not_stop_the_others(
     with pytest.raises(ConnectionError):
         worker.run({"note": note}, threads=4)
     assert pages_saved(db) == list(range(2, 11))
+    assert "A thread stopped: ConnectionError" in caplog.text
+    assert "private" not in caplog.text
 
 
 def test_many_pages_at_once_never_deadlock(

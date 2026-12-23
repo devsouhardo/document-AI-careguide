@@ -75,11 +75,16 @@ def run(
 def _work(crew: Crew, known: Mapping[str, Step]) -> int:
     """What each thread does: one task after another, until there is no more to take."""
     done = 0
-    while job := crew.take():
-        try:
-            done += _do(job, known)
-        finally:
-            crew.put_down(job)
+    try:
+        while job := crew.take():
+            try:
+                done += _do(job, known)
+            finally:
+                crew.put_down(job)
+    except Exception as error:
+        # The others may go on for minutes, so say it now. `run` raises it at the end.
+        log.error("A thread stopped: %s\n%s", type(error).__name__, _where(error))
+        raise
     return done
 
 
@@ -156,13 +161,16 @@ def _do(job: Job, known: Mapping[str, Step]) -> bool:
         fail(job, str(error), retry=error.retry)
         return False
     except Exception as error:
-        # An error's message may quote the file, so log only its type and where it happened.
-        where = "".join(traceback.format_tb(error.__traceback__))
-        log.error("%s: %s\n%s", name, type(error).__name__, where)
+        log.error("%s: %s\n%s", name, type(error).__name__, _where(error))
         fail(job, "Something went wrong while processing this", retry=True)
         return False
     log.info("%s: %s", name, "done" if saved else "dropped, another worker took over")
     return saved
+
+
+def _where(error: Exception) -> str:
+    """An error's message may quote the file, so log only its type and where it happened."""
+    return "".join(traceback.format_tb(error.__traceback__))
 
 
 if __name__ == "__main__":
