@@ -373,11 +373,12 @@ def test_a_thread_that_breaks_does_not_stop_the_others(
 ) -> None:
     add(db, "ana", add_document(db), "note", range(1, 11))
     do = worker._do
+    message = "a line of the file"
 
     def lose_the_database(job: Job, known: Mapping[str, Step]) -> bool:
         if job.page_number == 1:
             jobs.fail(job, "gone", retry=False)
-            raise ConnectionError("private")
+            raise ConnectionError(message)
         return do(job, known)
 
     monkeypatch.setattr(worker, "_do", lose_the_database)
@@ -387,7 +388,7 @@ def test_a_thread_that_breaks_does_not_stop_the_others(
         worker.run({"note": note}, threads=4)
     assert pages_saved(db) == list(range(2, 11))
     assert "A thread stopped: ConnectionError" in caplog.text
-    assert "private" not in caplog.text
+    assert message not in caplog.text
 
 
 def test_many_pages_at_once_never_deadlock(
