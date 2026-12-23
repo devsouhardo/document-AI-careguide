@@ -22,7 +22,7 @@ client = TestClient(app)
 
 def add_finished_document(db: Connection, owner: str) -> UUID:
     document = add_document(db, owner)
-    db.execute("UPDATE documents SET status = 'done' WHERE id = %s", [document])
+    db.execute("UPDATE documents SET status = 'done', page_count = 2 WHERE id = %s", [document])
     return document
 
 
@@ -43,7 +43,17 @@ PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
     ("POST", "/documents/{document_id}/complete"): add_finished_document,
     ("GET", "/documents/{document_id}/result"): add_finished_document,
     ("GET", "/documents/{document_id}/sheets"): add_document,
+    ("PUT", "/documents/{document_id}/pages/{page}/start"): add_finished_document,
 }
+
+
+# What an endpoint needs besides the record, so that only the record can be missing.
+BODIES = {("PUT", "/documents/{document_id}/pages/{page}/start"): {"choice": "join"}}
+
+
+@pytest.fixture(autouse=True)
+def no_worker(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.documents.start_worker", lambda: None)
 
 
 def forged() -> str:
@@ -110,15 +120,17 @@ def test_a_second_person_finds_nothing(db: Connection, endpoint: tuple[str, str]
     method, path = endpoint
     make = PRIVATE[endpoint]
     assert make
+    body = BODIES.get(endpoint)
+    path = path.replace("{page}", "2")
     mine = path.replace(path[path.index("{") : path.index("}") + 1], str(make(db, "ana")))
     none = path.replace(path[path.index("{") : path.index("}") + 1], str(uuid4()))
 
-    stranger = client.request(method, mine, headers=headers("ben"))
-    missing = client.request(method, none, headers=headers("ben"))
+    stranger = client.request(method, mine, headers=headers("ben"), json=body)
+    missing = client.request(method, none, headers=headers("ben"), json=body)
 
     assert stranger.status_code == missing.status_code == 404
     assert stranger.json() == missing.json()
-    assert client.request(method, mine, headers=headers("ana")).status_code < 300
+    assert client.request(method, mine, headers=headers("ana"), json=body).status_code < 300
 
 
 def test_an_owner_in_the_request_changes_nothing(db: Connection) -> None:

@@ -24,6 +24,7 @@ from reportlab.pdfbase.pdfmetrics import getAscentDescent, stringWidth
 from reportlab.pdfgen.canvas import Canvas
 
 from app.schema.result import (
+    HEADER,
     Box,
     CellPlace,
     DocumentResult,
@@ -332,6 +333,7 @@ def invoice(
         tax=sums["tax"],
         total=sums["total"],
         line_items=tuple(items),
+        pages=tuple(range(paper.page - pages + 1, paper.page + 1)),
     )
 
 
@@ -381,6 +383,7 @@ def receipt(paper: Paper, bill: Bill, x: float = 200, y: float = 60) -> Invoice:
         tax=tax,
         total=total,
         line_items=tuple(items),
+        pages=(paper.page,),
     )
 
 
@@ -638,7 +641,7 @@ def spreadsheet(path: Path) -> None:
                 )
             )
             line_row += 1
-        fields = dict(zip(Invoice.model_fields, cells, strict=False))
+        fields = dict(zip(HEADER, cells, strict=False))
         found.append(Invoice.model_construct(**fields, line_items=tuple(items)))
     file = io.BytesIO()
     book.save(file)

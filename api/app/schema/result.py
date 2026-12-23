@@ -216,6 +216,19 @@ class Invoice(Model):
     line_items: Annotated[tuple[LineItem, ...], Field(min_length=1, strict=False)] | EmptyValue = (
         Field(description="The lines, or an empty value saying why there are none")
     )
+    pages: Annotated[tuple[Annotated[int, Field(ge=1)], ...], Field(strict=False)] = Field(
+        default=(), description="The pages it was read from, in order. None for a spreadsheet"
+    )
+    checks: Checks = Field(
+        default=(), description="Checks of the invoice as a whole, such as how pages were joined"
+    )
+
+
+# The single values of an invoice and of a line, in order.
+HEADER = tuple(
+    name for name in Invoice.model_fields if name not in ("line_items", "pages", "checks")
+)
+LINE = tuple(LineItem.model_fields)
 
 
 class DocumentResult(Model):

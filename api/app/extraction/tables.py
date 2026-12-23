@@ -14,6 +14,7 @@ from app.checks import labels
 from app.extraction import values
 from app.files.sheets import Cell, Sheet
 from app.schema.result import (
+    HEADER,
     CellPlace,
     Check,
     DocumentResult,
@@ -520,7 +521,7 @@ def _compare(header: dict[str, Field], again: Mapping[str, Field]) -> None:
 
 
 def _invoice(draft: _Draft) -> Invoice:
-    names = [name for name in Invoice.model_fields if name != "line_items"]
+    names = list(HEADER)
     make: Callable[[str], Field] = lambda name: draft.header.get(name) or _absent()  # noqa: E731
     lines = tuple(LineItem.model_validate(line) for line in draft.lines)
     return Invoice.model_validate(

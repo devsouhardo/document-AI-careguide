@@ -216,3 +216,17 @@ button,
 .sheets summary {
   cursor: pointer;
 }
+
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  margin: 0.5rem 0 0;
+  color: var(--quiet);
+}
+
+.pages button {
+  padding: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+}

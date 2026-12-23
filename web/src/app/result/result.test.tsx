@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { type Invoice, Result, type Value } from "./result";
@@ -27,6 +27,8 @@ const invoice: Invoice = {
   line_items: [
     { description: printed("Paper"), quantity: printed("2"), unit_price: printed("5.25"), amount: printed("10.50") },
   ],
+  pages: [1],
+  checks: [],
 };
 
 function answer(status: number, body: unknown) {
@@ -61,4 +63,29 @@ test("says so when there is nothing to show", async () => {
   cleanup();
   answer(409, { detail: "This file hasn't been read" });
   expect((await screen.findByRole("alert")).textContent).toBe("This file hasn't been read");
+});
+
+test("lets a person split pages, and shows the file put together again", async () => {
+  const sent: [string, unknown][] = [];
+  let split = false;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "PUT") {
+      sent.push([url, JSON.parse(String(init.body))]);
+      split = true;
+      return Response.json({ id: "a", status: "done" });
+    }
+    const whole = { ...invoice, pages: [1, 2], checks: [{ result: "fail", detail: "Not certain" }] };
+    return Response.json({ invoices: split ? [invoice, { ...invoice, pages: [2] }] : [whole] });
+  });
+  render(<Result documentId="a" />);
+
+  await screen.findByText("Pages 1, 2");
+  expect(screen.getByText("Not certain")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Split before page 2" }));
+
+  await screen.findByRole("button", { name: "Join with page 1" });
+  expect(screen.getAllByRole("region", { name: /Invoice/ })).toHaveLength(2);
+  expect(sent.map(([url, body]) => [new URL(url).pathname, body])).toEqual([
+    ["/documents/a/pages/2/start", { choice: "split" }],
+  ]);
 });

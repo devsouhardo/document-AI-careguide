@@ -51,6 +51,13 @@ Each check has a `name`, a `result`, `confirms`, and a `detail` in plain words, 
 
 An empty value can be confirmed only when its reason is `not_printed`. A saved result whose `status` doesn't match its checks is rejected.
 
+## The invoice as a whole
+
+- `pages` lists the pages the invoice was read from, in order. It is empty for a spreadsheet.
+- `checks` holds checks that aren't about one value, such as how its pages were joined. When one fails, a person should look at the whole invoice, even if every value is confirmed.
+
+Both have defaults, so results saved before they existed still load.
+
 ## Versions
 
 `schema_version` is `1`. Raise it whenever a saved result would stop loading or change meaning, and say here what changed.
@@ -291,7 +298,9 @@ The total is flagged because the lines don't add up to it. No tax is printed, so
             "status": "confirmed"
           }
         }
-      ]
+      ],
+      "pages": [1],
+      "checks": []
     }
   ]
 }

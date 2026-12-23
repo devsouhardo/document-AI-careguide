@@ -286,7 +286,11 @@
             "status": "needs_review"
           }
         }
-      ]
+      ],
+      "pages": [
+        1
+      ],
+      "checks": []
     }
   ]
 }

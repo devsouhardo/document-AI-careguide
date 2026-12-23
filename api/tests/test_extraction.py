@@ -17,6 +17,8 @@ from app.extraction.reply import PageReply
 from app.files import pdf
 from app.main import app
 from app.schema.result import (
+    HEADER,
+    LINE,
     Box,
     CalculatedValue,
     DocumentResult,
@@ -67,10 +69,10 @@ def expected(file: str, page: int) -> list[Invoice]:
 
 
 def flat(invoice: Invoice) -> dict[str, Any]:
-    found = {name: getattr(invoice, name) for name in results.HEADER}
+    found = {name: getattr(invoice, name) for name in HEADER}
     if isinstance(invoice.line_items, tuple):
         for number, line in enumerate(invoice.line_items):
-            found |= {f"{number}.{name}": getattr(line, name) for name in results.LINE}
+            found |= {f"{number}.{name}": getattr(line, name) for name in LINE}
     else:
         found["line_items"] = invoice.line_items
     return found

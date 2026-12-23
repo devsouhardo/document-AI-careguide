@@ -6,7 +6,7 @@ After a page has been [read](files.md), an AI copies the values from it. It may 
 | --- | --- |
 | `extract_page` | Sends one page to the AI and saves the reply |
 | `scan_page` | Only when the AI saw an amount that the page's own text doesn't have. OCR reads the page, and `extract_page` runs again. See [files.md](files.md#digital-text-or-ocr) |
-| `build_result` | Runs once, after every page. Turns the replies into the [result format](result-format.md) and saves it |
+| `build_result` | Runs once, after every page. Joins the pages into invoices in the [result format](result-format.md) and saves it |
 
 `GET /documents/{id}/result` returns it.
 
@@ -36,6 +36,26 @@ The reply is streamed. Google's free tier is sometimes busy: requests are refuse
 | Fails, "both read 3,150, but OCR is only 61% sure" | They could be making the same mistake |
 
 A pass says the text was read right, not that it is the right text for the field, so it doesn't confirm a value alone. On a tilted scan, rows are followed at the angle that OCR's words show.
+
+## Which pages make one invoice
+
+Each page is read alone. [`grouping.py`](../api/app/extraction/grouping.py) then joins them, without asking an AI:
+
+| Joined with the page before | Kept separate |
+| --- | --- |
+| The same invoice number | Another invoice number |
+| "Page 2 of 3" after page 1 | "Page 1 of 3" |
+| "Continued", "carried forward" or "brought forward" | Both have their own supplier and total |
+| No number, but two smaller signs: the same supplier, the same columns, or no total yet | Two on the same page |
+
+With less than that, the page is still joined, or left alone, but the invoice gets a failed `pages_joined` check that says why. So a page without a heading is never dropped.
+
+- **Pages that disagree** about the number, date, supplier or an amount flag that value, and name both pages.
+- **Amounts** come from the last page that shows them.
+- **Rows that only repeat** the headings or carry a sum forward aren't lines. When a page begins with the same line that ended the page before, both are kept and the second is flagged, because someone can buy the same thing twice.
+- **A person decides last.** `PUT /documents/{id}/pages/{n}/start` with `{"choice": "join"}` or `{"choice": "split"}` puts the file together again without any new reading. The choice is kept in `page_choices`.
+
+Pages in a mixed-up order aren't sorted. Their pieces are flagged.
 
 ## Instructions hidden in a document
 

@@ -13,7 +13,7 @@ from app.extraction.places import Places
 from app.extraction.reply import PageReply
 from app.files import ocr
 from app.files.page import Word
-from app.schema.result import Box, Check, Invoice
+from app.schema.result import LINE, Box, Check, Invoice
 from tests.test_ocr import add_picture, picture
 from tests.test_route import cell, ocr_says, seen
 
@@ -77,7 +77,7 @@ def checks(invoice: Invoice) -> dict[str, tuple[Check, ...]]:
     found = {"number": invoice.invoice_number, "total": invoice.total}
     assert isinstance(invoice.line_items, tuple)
     for number, line in enumerate(invoice.line_items):
-        found |= {f"{number}.{name}": getattr(line, name) for name in results.LINE}
+        found |= {f"{number}.{name}": getattr(line, name) for name in LINE}
     return {name: getattr(value, "checks", ()) for name, value in found.items()}
 
 

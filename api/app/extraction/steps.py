@@ -9,14 +9,14 @@ from pydantic import BaseModel
 from app import results
 from app.db import Connection, connect
 from app.extraction import gemini, headings, tables
-from app.extraction.interpret import interpret
+from app.extraction.assemble import ReadPage, assemble
 from app.extraction.places import Places
 from app.extraction.reply import PageReply
 from app.files import apart, sheets
 from app.files.page import WORDS, UnreadableFile, Word
 from app.files.steps import SCAN, download, image_key, kind_of, words_key
 from app.jobs import Job, JobError, Save, add
-from app.schema.result import Box, DocumentResult
+from app.schema.result import Box
 from app.storage import bucket
 
 AMOUNTS = ("quantity", "unit_price", "amount")
@@ -144,24 +144,28 @@ def read_sheets(job: Job) -> Save:
 
 
 def build_result(job: Job) -> Save:
-    """Turn every page's reply into one result. Joining pages into invoices arrives with #26."""
+    """Turn every page's reply into one result, with a person's choices about its pages."""
     with connect() as db:
         replies = db.execute(
-            "SELECT page_number, reply FROM pages JOIN ai_calls "
+            "SELECT page_number, text, reply FROM pages JOIN ai_calls "
             "USING (document_id, page_number, request_hash) "
             "WHERE document_id = %s AND outcome = 'ok' ORDER BY page_number",
             [job.document_id],
         ).fetchall()
-    invoices = [
-        invoice
-        for row in replies
-        for invoice in interpret(
-            PageReply.model_validate_json(row["reply"]),
-            _words(job.document_id, row["page_number"]),
-            row["page_number"],
+        choices = db.execute(
+            "SELECT page_number, choice FROM page_choices WHERE document_id = %s",
+            [job.document_id],
+        ).fetchall()
+    pages = [
+        ReadPage(
+            number=row["page_number"],
+            text=row["text"],
+            words=_words(job.document_id, row["page_number"]),
+            reply=PageReply.model_validate_json(row["reply"]),
         )
+        for row in replies
     ]
-    result = DocumentResult(schema_version=1, invoices=tuple(invoices))
+    result = assemble(pages, {row["page_number"]: row["choice"] for row in choices})
 
     def save(db: Connection) -> None:
         results.save(db, job.owner_id, job.document_id, result)

@@ -50,12 +50,14 @@ erDiagram
     documents ||--o{ invoices : document_id
     documents ||--o{ jobs : document_id
     documents ||--o{ ocr_results : document_id
+    documents ||--o{ page_choices : document_id
     documents ||--o{ pages : document_id
     documents ||--o{ processing_history : document_id
     documents ||--o{ sheets : document_id
     evidence ||--o{ check_results : evidence_id
     invoices |o--o{ corrections : invoice_id
     invoices ||--o{ evidence : invoice_id
+    invoices ||--o{ invoice_checks : invoice_id
     invoices ||--o{ line_items : invoice_id
     line_items |o--o{ evidence : line_item_id
     ai_calls {
@@ -143,6 +145,16 @@ erDiagram
         text sheet
         text cell
     }
+    invoice_checks {
+        uuid id
+        text owner_id
+        uuid invoice_id
+        integer position
+        text name
+        text result
+        boolean confirms
+        text detail
+    }
     invoices {
         uuid id
         text owner_id
@@ -159,6 +171,7 @@ erDiagram
         exact_decimal total
         vector_768 embedding
         timestamp_with_time_zone created_at
+        integer[] pages
     }
     jobs {
         uuid id
@@ -190,6 +203,14 @@ erDiagram
         text owner_id
         uuid document_id
         text content_hash
+        timestamp_with_time_zone created_at
+    }
+    page_choices {
+        uuid id
+        text owner_id
+        uuid document_id
+        integer page_number
+        text choice
         timestamp_with_time_zone created_at
     }
     pages {

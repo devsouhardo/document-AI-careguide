@@ -269,7 +269,9 @@
             "status": "needs_review"
           }
         }
-      ]
+      ],
+      "pages": [],
+      "checks": []
     },
     {
       "invoice_number": {
@@ -1187,7 +1189,9 @@
             "status": "needs_review"
           }
         }
-      ]
+      ],
+      "pages": [],
+      "checks": []
     },
     {
       "invoice_number": {
@@ -1403,7 +1407,9 @@
             "status": "needs_review"
           }
         }
-      ]
+      ],
+      "pages": [],
+      "checks": []
     }
   ]
 }
