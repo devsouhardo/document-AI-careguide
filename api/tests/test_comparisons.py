@@ -254,6 +254,15 @@ def test_a_looser_number_needs_other_fields() -> None:
     assert (one.status, differing(one)) == ("different", ["total"])
 
 
+@pytest.mark.parametrize("field", ["supplier", "invoice_date"])
+def test_what_nobody_confirmed_does_not_prove_that_it_is_the_same_invoice(field: str) -> None:
+    other = bill("1", total=Decimal(6))
+    other = other.model_copy(update={field: with_checks(getattr(other, field), BAD)})
+    [one] = sides([bill("INV-001")], [other]).invoices
+    # The total surely differs, but maybe because these are two invoices.
+    assert (one.status, differing(one)) == ("unsure", ["total"])
+
+
 @pytest.mark.parametrize(
     ("left", "right"), [("INV-001", "CR-001"), ("INV-001", "Invoice 1"), ("NW-7", "BL-7")]
 )
