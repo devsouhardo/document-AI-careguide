@@ -1,0 +1,532 @@
+"""Checks a value against the label the page itself prints beside it.
+
+A value that stands somewhere on the page proves little, so what is asked is whether it stands
+where such a value belongs. The label is looked up by its position. What the AI says the label is
+counts for nothing here.
+"""
+
+import re
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from functools import cached_property
+from typing import Any
+
+from app.checks import labels
+from app.extraction import values
+from app.extraction.places import EDGES, Places, around, overlap
+from app.files.page import Word
+from app.schema.result import Box, Check
+
+# Distances, in heights of the text. Words of one label stand closer than this.
+WORD_GAP = 1.2
+# A label above its value is on the next line, or has one empty line between at most.
+LINE_GAP = 2.5
+LONGEST = 6
+# Only for these does a missing label say that the value is missing too. A supplier, a customer
+# or a number is often printed without one.
+ALWAYS_LABELLED = ("subtotal", "tax")
+ONLY_LINES = {"description", "quantity", "unit_price"}
+
+type Convert = Callable[[str], Any]
+
+
+@dataclass(frozen=True)
+class Label:
+    text: str
+    box: Box
+
+
+@dataclass(frozen=True)
+class Found:
+    """The best place for a value, the label there, and what that says about the value."""
+
+    box: Box | None
+    label: str | None
+    checks: tuple[Check, ...]
+
+
+class Evidence:
+    """The labels of one page, or of the part of it that one invoice takes up."""
+
+    def __init__(self, places: Places, area: Box | None = None) -> None:
+        self.places, self.area = places, area
+
+    # --- Values with a label -------------------------------------------------------------------
+
+    def header(
+        self,
+        field: str,
+        printed: str,
+        options: Sequence[Box],
+        usual: Box | None,
+        claimed: str | None,
+        convert: Convert,
+    ) -> Found:
+        """Judge every place that shows the text. One with a fitting label is enough, because
+        then the page does say so, wherever the AI looked."""
+        if not options:
+            return Found(None, claimed, ())
+        if field == "currency":
+            return self._currency(printed, options, usual, claimed)
+        judged = [
+            (box, *self._judge(field, box, claimed))
+            for box in sorted(options, key=lambda box: box != usual)
+        ]
+        order = ("pass", "fail", "not_checked")
+        box, label, check = min(judged, key=lambda one: order.index(one[2].result))
+        checks = [self._position(printed, box), check]
+        others = [one for one in self._values(field, convert) if one[1] != _try(convert, printed)]
+        if others:
+            beside, _, shown = others[0]
+            checks.append(
+                _fail("one_value", f"The page also shows {_short(shown)} beside {_quote(beside)}")
+            )
+        return Found(box, label or claimed, tuple(checks))
+
+    def absent(self, field: str, convert: Convert) -> Check:
+        """Whether the page agrees that a value isn't printed."""
+        if found := self._values(field, convert):
+            label, _, shown = found[0]
+            return _fail("label_absent", f"The page has {_short(shown)} beside {_quote(label)}")
+        if field not in ALWAYS_LABELLED:
+            return _not_checked("label_absent", "It could be printed without a label")
+        if named := [one for one in self._labels if labels.fit(field, one.text) == "yes"]:
+            return _not_checked(
+                "label_absent", f"The page has the label {_quote(named[0].text)}, but no value"
+            )
+        return _pass("label_absent", "The page has no label for it")
+
+    def _judge(self, field: str, box: Box, claimed: str | None) -> tuple[str | None, Check]:
+        left, above = self._left(box), self._above(box)
+        if left and above and labels.is_known(left.text) and not self._in_a_row(above):
+            # Such as the page's title, above a date that has its own label.
+            above = None
+        known = [one for one in (left, above) if one and labels.is_known(one.text)]
+        for one in known:
+            in_table = one is above and self._is_heading(one) and field not in ONLY_LINES
+            if in_table or labels.fit(field, one.text) != "yes":
+                where = "under the column heading" if in_table else "beside"
+                return one.text, _fail(
+                    "label", f"It stands {where} {_quote(one.text)}, which is something else"
+                )
+        if known:
+            return known[0].text, _pass("label")
+        for other in (left, above):
+            # Only something that is clearly meant as a label, not any words that stand near.
+            if other and (other.text.rstrip().endswith(":") or _same(other.text, claimed)):
+                return other.text, _fail(
+                    "label", f"{_quote(other.text)} isn't a label we know for this value"
+                )
+        return None, _not_checked("label", "There is no label beside this value")
+
+    def _currency(
+        self, printed: str, options: Sequence[Box], usual: Box | None, claimed: str | None
+    ) -> Found:
+        """A currency has its own label, or belongs to an amount it stands beside."""
+        ours = _try(values.currency, printed)
+        box, label, check = usual or options[0], claimed, None
+        for option in options:
+            left = self._left(option)
+            if left and labels.fit("currency", left.text) == "yes":
+                box, label, check = option, left.text, _pass("label")
+                break
+            if check is None and self._beside_amount(option):
+                box, check = option, _pass("label", "It stands beside an amount")
+        checks = [check or _not_checked("label", "It has no label, and no amount beside it")]
+        for word in self._words:
+            shown = re.sub(r"[\d.,'()\-:]", "", word.text)
+            other = _try(values.currency, shown) if shown.isupper() or len(shown) == 1 else None
+            if other and ours and other != ours and self._beside_amount(word.box):
+                checks.append(_fail("one_value", f"The page also shows {_quote(shown)}"))
+                break
+        return Found(box, label, (self._position(printed, box), *checks))
+
+    def _beside_amount(self, box: Box) -> bool:
+        here = self.places.within(box)
+        if any(_is_number(word.text) for word in here):
+            return True
+        height = box.bottom - box.top
+        row = [word for word in self._row(box) if word not in here]
+        near = [word for word in row if _gap(word.box, box) <= WORD_GAP * height]
+        if any(_is_number(word.text) for word in near):
+            return True
+        # `Total (USD)` says what the amount beside it is in.
+        text = self._phrase(box).text
+        return bool(labels.meanings(text) & {*labels.SUMS, "amount", "unit_price"})
+
+    # --- Values in a column --------------------------------------------------------------------
+
+    def cell(self, field: str, printed: str, options: Sequence[Box], usual: Box | None) -> Found:
+        """`options` are the places in the line's own row that show the text."""
+        if not options:
+            return Found(None, None, ())
+        judged = []
+        for box in sorted(options, key=lambda box: box != usual):
+            heading = self._heading(box)
+            if heading is None:
+                check = _not_checked("label", "There is no column heading above this value")
+            elif (fits := labels.fit(field, heading.text)) == "yes":
+                check = _pass("label")
+            elif fits == "no":
+                check = _fail(
+                    "label", f"It stands under {_quote(heading.text)}, which is something else"
+                )
+            else:
+                check = _fail("label", f"{_quote(heading.text)} isn't a column heading we know")
+            judged.append((box, heading.text if heading else None, check))
+        order = ("pass", "fail", "not_checked")
+        box, label, check = min(judged, key=lambda one: order.index(one[2].result))
+        return Found(box, label, (self._position(printed, box), check))
+
+    def absent_cell(self, field: str, row: Box | None) -> Check:
+        """Whether the line really has nothing in this column."""
+        table = self._table(row) if row else None
+        if not row or not table:
+            return _not_checked("label_absent", "The lines have no column headings")
+        fitting = [one for one in table if labels.fit(field, one.text) == "yes"]
+        for word in self._row(row):
+            heading = self._heading(word.box)
+            if heading in fitting and any(letter.isalnum() for letter in word.text):
+                if field == "description" or _is_number(word.text):
+                    assert heading  # noqa: S101 - it is in the list
+                    return _fail(
+                        "label_absent",
+                        f"The line has {_short(word.text)} under {_quote(heading.text)}",
+                    )
+        unknown = [one for one in table if not labels.is_known(one.text)]
+        if not fitting and unknown:
+            return _not_checked(
+                "label_absent", f"{_quote(unknown[0].text)} isn't a column heading we know"
+            )
+        return _pass(
+            "label_absent",
+            "The line has nothing in this column" if fitting else "There is no such column",
+        )
+
+    def _heading(self, box: Box) -> Label | None:
+        table = self._table(box)
+        if not table:
+            return None
+        over = [one for one in table if one.box.left < box.right and box.left < one.box.right]
+
+        def off(one: Label) -> float:
+            left, right = one.box.left - box.left, one.box.right - box.right
+            return min(abs(left), abs(right), abs(left + right) / 2)
+
+        best = min(over or table, key=off)
+        return best if over or off(best) < 0.06 else None
+
+    def _table(self, box: Box) -> Sequence[Label] | None:
+        """The nearest row of headings above."""
+        height = box.bottom - box.top
+        far = [(min(self.places.drop(one.box, box) for one in row), row) for row in self._tables]
+        above = [one for one in far if one[0] > height / 2]
+        return min(above, key=lambda one: one[0])[1] if above else None
+
+    def _in_a_row(self, label: Label) -> bool:
+        """Whether other labels stand beside this one, as they do above a row of values."""
+        return any(one.box != label.box and self._level(label.box, one.box) for one in self._labels)
+
+    def _is_heading(self, label: Label) -> bool:
+        return any(overlap(one.box, label.box) for row in self._tables for one in row)
+
+    # --- What the page shows -------------------------------------------------------------------
+
+    @cached_property
+    def _words(self) -> list[Word]:
+        area = self.area
+        return [word for word in self.places.words if not area or overlap(area, word.box)]
+
+    @cached_property
+    def _phrases(self) -> list[list[Word]]:
+        """Words that stand together, as a reader would group them."""
+        left = {id(word): word for word in self.places.words}
+        phrases = []
+        for word in sorted(self.places.words, key=lambda word: word.box.left):
+            if id(word) not in left:
+                continue
+            phrase = [left.pop(id(word))]
+            for other in sorted(self._row(word.box), key=lambda word: word.box.left):
+                last = phrase[-1].box
+                height = last.bottom - last.top
+                if (
+                    id(other) in left
+                    and other.box.left >= last.left
+                    and _gap(last, other.box) <= WORD_GAP * height
+                ):
+                    phrase.append(left.pop(id(other)))
+            phrases.append(phrase)
+        return phrases
+
+    @cached_property
+    def _labels(self) -> list[Label]:
+        """Every label we know that stands in this invoice's part of the page."""
+        found = []
+        for phrase in self._phrases:
+            start = 0
+            while start < len(phrase):
+                size = self._label_at(phrase, start)
+                if size:
+                    found.append(_label(phrase[start : start + size]))
+                start += size or 1
+        return [one for one in found if not self.area or overlap(self.area, one.box)]
+
+    @staticmethod
+    def _label_at(phrase: Sequence[Word], start: int) -> int:
+        """How many words from here on make a label. It can't begin in the middle of a sentence."""
+        if start and not _ends(phrase[start - 1].text):
+            return 0
+        for size in range(min(LONGEST, len(phrase) - start), 0, -1):
+            words = phrase[start : start + size]
+            after = phrase[start + size : start + size + 1]
+            closed = not after or _ends(words[-1].text) or _starts_value(after[0].text)
+            if closed and labels.is_known(_text(words)):
+                return size
+        return 0
+
+    @cached_property
+    def _tables(self) -> list[list[Label]]:
+        """Rows of column headings. One has two that only a table of lines has, or one of them
+        and an amount."""
+        phrases = [part for phrase in self._phrases for part in _split_headings(phrase)]
+        known = [one for one in phrases if labels.meanings(one.text) & set(labels.LINE)]
+        rows: list[list[Label]] = []
+        for one in sorted(known, key=lambda one: one.box.left):
+            if any(one in row for row in rows):
+                continue
+            row = [other for other in phrases if self._level(one.box, other.box)]
+            fields = [labels.meanings(other.text) & set(labels.LINE) for other in row]
+            if sum(map(bool, fields)) >= 2 and any(names & ONLY_LINES for names in fields):
+                rows.append([self._whole_heading(other, phrases) for other in row])
+        return rows
+
+    def _level(self, one: Box, other: Box) -> bool:
+        return self.places.same_row(one, other) or self.places.same_row(other, one)
+
+    def _whole_heading(self, one: Label, phrases: Sequence[Label]) -> Label:
+        """A heading over two lines, such as `Unit` above `price`."""
+        height = one.box.bottom - one.box.top
+        for other in phrases:
+            across = other.box.left < one.box.right and one.box.left < other.box.right
+            above = 0 <= one.box.top - other.box.bottom + height / 2 <= height
+            below = 0 <= other.box.top - one.box.bottom + height / 2 <= height
+            if other is one or not across or not (above or below):
+                continue
+            text = f"{other.text} {one.text}" if above else f"{one.text} {other.text}"
+            if labels.is_known(text):
+                return Label(text, around([one.box, other.box]))
+        return one
+
+    def _row(self, box: Box) -> list[Word]:
+        return [word for word in self.places.words if self.places.same_row(box, word.box)]
+
+    def _phrase(self, box: Box) -> Label:
+        """The whole phrase that holds this box."""
+        held = self.places.within(box)
+        for phrase in self._phrases:
+            if any(word is one for word in phrase for one in held):
+                return _label(phrase)
+        return Label("", box)
+
+    def _left(self, box: Box) -> Label | None:
+        """The label on the same row, directly before the value."""
+        words = [word for word in self._row(box) if word.box.right <= box.left + 0.002]
+        words.sort(key=lambda word: word.box.right)
+        while words and _is_sign(words[-1].text):
+            words.pop()
+        phrase: list[Word] = []
+        for word in reversed(words):
+            height = word.box.bottom - word.box.top
+            if phrase and _gap(word.box, phrase[0].box) > WORD_GAP * height:
+                break
+            phrase.insert(0, word)
+        for start in range(len(phrase)):
+            if start and not _ends(phrase[start - 1].text):
+                continue
+            if labels.is_known(_text(phrase[start:])):
+                return _label(phrase[start:])
+        return _label(phrase) if phrase else None
+
+    def _above(self, box: Box) -> Label | None:
+        """The label on the line above, over the value."""
+        height = box.bottom - box.top
+        near = [
+            phrase
+            for phrase in self._phrases
+            if (place := around([word.box for word in phrase])).left < box.right
+            and box.left < place.right
+            and -height / 3 <= box.top - place.bottom <= LINE_GAP * height
+        ]
+        if not near:
+            return None
+        lowest = max(near, key=lambda phrase: max(word.box.bottom for word in phrase))
+        parts = _split_headings(lowest)
+        over = [one for one in parts if one.box.left < box.right and box.left < one.box.right]
+        return over[0] if over else None
+
+    def _values(self, field: str, convert: Convert) -> list[tuple[str, Any, str]]:
+        """Every value the page gives this field, with its label and its own text."""
+        found = []
+        for label in self._labels:
+            if labels.fit(field, label.text) != "yes" or self._is_heading(label):
+                continue
+            # `Invoice` and `No` alone are too common to say that a number follows.
+            if field == "invoice_number" and len(labels.tidy(label.text).split()) < 2:
+                continue
+            if field in ("supplier", "customer", "currency"):
+                continue
+            if beside := self._value_of(label, convert, needs_digit=True):
+                found.append((label.text, *beside))
+        return found
+
+    def _value_of(
+        self, label: Label, convert: Convert, needs_digit: bool
+    ) -> tuple[Any, str] | None:
+        """What stands to the right of a label, or below it when nothing does."""
+        right = [word for word in self._row(label.box) if word.box.left >= label.box.right - 0.002]
+        right.sort(key=lambda word: word.box.left)
+        height = label.box.bottom - label.box.top
+        below = [
+            word
+            for word in self.places.words
+            if word.box.left < label.box.right
+            and label.box.left < word.box.right
+            and -height / 3 <= word.box.top - label.box.bottom <= LINE_GAP * height
+        ]
+        below.sort(key=lambda word: (round(word.box.top, 2), word.box.left))
+        for words in (right, below):
+            while words and _is_sign(words[0].text):
+                words = words[1:]
+            for size in range(min(4, len(words)), 0, -1):
+                text = _text(words[:size])
+                value = _try(convert, text)
+                if value is not None and (
+                    not needs_digit or ((size == 1 or convert != values.words) and _has_digit(text))
+                ):
+                    return value, text
+        return None
+
+    # --- The place itself ----------------------------------------------------------------------
+
+    def _position(self, printed: str, box: Box) -> Check:
+        """Whether the whole of what stands here was read, and not a part of a longer number."""
+        words = self.places.within(box)
+        text = _text(words)
+        if _is_number(printed):
+            if text.strip().startswith("(") and text.strip().endswith(")") and "(" not in printed:
+                return _fail("position", f"The page shows {_short(text)}, which is less than zero")
+            for word in self._row(box):
+                if word in words or not self._adjoins(word, box, printed):
+                    continue
+                return _fail("position", f"It is part of a longer number, with {word.text}")
+        return _pass("position", confirms=False)
+
+    @staticmethod
+    def _adjoins(word: Word, box: Box, printed: str) -> bool:
+        height = box.bottom - box.top
+        if word.box.right <= box.left + 0.001:
+            # `1 250,00` in two words.
+            thousands = re.match(r"\d{3}(?!\d)", printed) and re.fullmatch(r"\D?\d{1,3}", word.text)
+            return bool(thousands) and box.left - word.box.right < height / 2
+        if word.box.left >= box.right - 0.001:
+            return bool(re.match(r"[.,]\d", word.text)) and word.box.left - box.right < height / 10
+        return False
+
+
+def heading(field: str, text: str | None) -> Check:
+    """The same question for a spreadsheet, where the cell's own heading is certain."""
+    if text is None:
+        return _not_checked("label", "There is no heading for this value")
+    fits = labels.fit(field, text)
+    if fits == "yes":
+        return _pass("label")
+    if fits == "no":
+        return _not_checked("label", f"{_quote(text)} can also mean something else")
+    return _fail("label", f"{_quote(text)} isn't a heading we know for this value")
+
+
+# --- Small parts -------------------------------------------------------------------------------
+
+
+def _split_headings(phrase: Sequence[Word]) -> list[Label]:
+    """One phrase, or several headings of a table that stand close together."""
+    whole = _label(phrase)
+    if labels.is_known(whole.text) or len(phrase) < 2 or len(phrase) > 16:
+        return [whole]
+    best: list[list[Label] | None] = [[]] + [None] * len(phrase)
+    for end in range(1, len(phrase) + 1):
+        for start in range(max(0, end - LONGEST), end):
+            before, one = best[start], _label(phrase[start:end])
+            if before is None or not labels.meanings(one.text) & set(labels.LINE):
+                continue
+            now = best[end]
+            if now is None or len(before) + 1 < len(now):
+                best[end] = [*before, one]
+    return best[-1] or [whole]
+
+
+def _label(words: Sequence[Word]) -> Label:
+    return Label(_text(words), around([word.box for word in words]))
+
+
+def _text(words: Sequence[Word]) -> str:
+    return " ".join(word.text for word in words)
+
+
+def _gap(one: Box, other: Box) -> float:
+    return max(0.0, other.left - one.right, one.left - other.right)
+
+
+def _ends(text: str) -> bool:
+    """Whether a new label can begin after this word."""
+    return text.endswith((":", "|", ";")) or _has_digit(text)
+
+
+def _starts_value(text: str) -> bool:
+    return _has_digit(text) or text in ("-", "|", ":") or _is_sign(text)
+
+
+def _has_digit(text: str) -> bool:
+    return any(letter.isdigit() for letter in text)
+
+
+def _is_sign(text: str) -> bool:
+    """A currency or a mark between a label and its value."""
+    core = text.strip(EDGES + "-|")
+    return not core or core in values.CODES or core.upper() in values.SIGNS
+
+
+def _is_number(text: str) -> bool:
+    return bool(re.fullmatch(rf"{values.SIGN}?[-(]*[$€£¥₹]?\s*\d[\d.,' ]*[)\-]*\D?", text.strip()))
+
+
+def _same(text: str, claimed: str | None) -> bool:
+    return bool(claimed) and labels.tidy(text) == labels.tidy(claimed or "") != ""
+
+
+def _try(convert: Convert, text: str) -> Any:
+    try:
+        return convert(text)
+    except values.Unclear:
+        return None
+
+
+def _quote(text: str) -> str:
+    return f'"{_short(text.rstrip(": "))}"'
+
+
+def _short(text: str) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= 60 else f"{text[:59]}…"
+
+
+def _pass(name: str, detail: str | None = None, *, confirms: bool = True) -> Check:
+    return Check(name=name, result="pass", confirms=confirms, detail=detail)
+
+
+def _fail(name: str, detail: str) -> Check:
+    return Check(name=name, result="fail", confirms=True, detail=detail)
+
+
+def _not_checked(name: str, detail: str) -> Check:
+    return Check(name=name, result="not_checked", confirms=True, detail=detail)

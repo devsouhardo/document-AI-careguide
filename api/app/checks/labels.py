@@ -13,7 +13,7 @@ _TAX = r"(?:tax|vat|gst|hst|pst|qst|pb1|ppn|iva|tva|mwst)"
 FIELDS: dict[str, tuple[str, ...]] = {
     "invoice_number": (
         rf"(?:tax |vat |sales )?(?:invoice|inv|bill|receipt|document|doc|check|credit note)"
-        rf"(?: {_NUMBER})?",
+        rf"(?: {_NUMBER}){{0,2}}",
         rf"(?:our )?(?:{_NUMBER})",
         r"reference (?:no|number)",
     ),
@@ -21,7 +21,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
         r"(?:(?:tax )?invoice|inv|bill|billing|receipt|issue|issued|document|doc|sale)?"
         r" ?(?:date|dated)(?: (?:and )?time)?",
         r"date (?:of issue|of invoice|issued|of receipt)",
-        r"issued(?: on)?",
+        r"issued(?: (?:on|at))?",
         r"invoiced(?: on)?",
     ),
     "supplier": (
@@ -43,7 +43,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "tax": (rf"(?:total |sales |output |add |plus )?{_TAX}(?: {_TAX})?(?: (?:amount|total|due))?",),
     "total": (
         r"(?:grand |invoice |gross |bill |final )?total"
-        r"(?: (?:amount|sum|price|invoice))?(?: (?:due|payable|to pay|gross))?",
+        r"(?: (?:amount|sum|price|invoice))?(?: (?:due|payable|to pay|gross))?|due payable",
         rf"(?:total|amount) (?:incl|including|inc|with) {_TAX}",
         r"(?:total )?(?:amount|sum) (?:due|payable|to pay|owed)",
         r"(?:invoice|gross) (?:amount|value)",

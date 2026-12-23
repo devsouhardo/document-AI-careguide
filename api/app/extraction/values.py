@@ -15,7 +15,9 @@ class Unclear(Exception):
 
 
 SIGN = r"(?:[A-Z]{3}|US\$|[A-Z]{1,2}\$|Rs\.?|RM|Rp\.?|kr\.?|zł|[$€£¥₹₩₺₫฿])"
-NUMBER = re.compile(rf"^(?:{SIGN}\s*)?(-?)\s*(?:{SIGN}\s*)?([\d.,' ]*\d)\s*(-?)\s*(?:{SIGN})?$")
+NUMBER = re.compile(
+    rf"^(?:{SIGN}(?![A-Za-z])\s*)?(-?)\s*(?:{SIGN}\s*)?([\d.,' ]*\d)\s*(-?)\s*(?:{SIGN})?$"
+)
 GROUPED = {
     ".": re.compile(r"^[1-9]\d{0,2}(?:,\d{2,3})*,\d{3}(?:\.\d+)?$|^\d+(?:\.\d+)?$"),
     ",": re.compile(r"^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?$|^\d+(?:,\d+)?$"),

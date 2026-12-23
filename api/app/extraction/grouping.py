@@ -217,7 +217,10 @@ def _merged(parts: Sequence[Part], name: str) -> Any:
     printed = [value for value in found if isinstance(value, PrintedValue)]
     if not printed:
         # An unclear or unreadable value says more than a page that doesn't have it.
-        return min(found, key=lambda value: value.reason == "not_printed")
+        # And one page that isn't sure stands against another that is.
+        return min(
+            found, key=lambda value: (value.reason == "not_printed", value.status == "confirmed")
+        )
     best = printed[0]
     others = [
         value

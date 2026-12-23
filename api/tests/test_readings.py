@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from app import results, worker
+from app.checks import readings
 from app.db import Connection
 from app.extraction import gemini
 from app.extraction.interpret import interpret
@@ -78,7 +79,10 @@ def checks(invoice: Invoice) -> dict[str, tuple[Check, ...]]:
     assert isinstance(invoice.line_items, tuple)
     for number, line in enumerate(invoice.line_items):
         found |= {f"{number}.{name}": getattr(line, name) for name in LINE}
-    return {name: getattr(value, "checks", ()) for name, value in found.items()}
+    return {
+        name: tuple(one for one in getattr(value, "checks", ()) if one.name == readings.NAME)
+        for name, value in found.items()
+    }
 
 
 def failed(invoice: Invoice) -> dict[str, str | None]:
@@ -96,8 +100,13 @@ def test_readings_that_agree_pass_even_on_a_tilted_page(tilt: float) -> None:
 
     assert failed(invoice) == {}
     # It proves that the text was read right, not that it is the right text for this field.
-    assert {(one.result, one.confirms) for some in checks(invoice).values() for one in some} == {
-        ("pass", False)
+    every = [one for some in checks(invoice).values() for one in some]
+    assert {(one.result, one.confirms) for one in every} == {("pass", False)}
+    # The labels and headings are still found on a tilted page, and they do prove that.
+    assert invoice.total.status == "confirmed"
+    assert isinstance(invoice.line_items, tuple)
+    assert {getattr(line, name).status for line in invoice.line_items for name in LINE} == {
+        "confirmed"
     }
 
 

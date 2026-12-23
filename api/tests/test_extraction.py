@@ -100,7 +100,7 @@ def test_a_saved_reply_becomes_the_known_answers(
             assert (value.kind, value.printed) == (right.kind, right.printed), field
             assert getattr(value, "value", None) == getattr(right, "value", None), field
             assert getattr(value, "reason", None) == getattr(right, "reason", None), field
-            assert value.status == "needs_review", "nothing has checked it yet"
+            assert not [check for check in value.checks if check.result == "fail"], field
             if right.place:
                 box, known_box = value.place.box, right.place.box
                 off = [abs(getattr(box, s) - getattr(known_box, s)) for s in results.BOX]
@@ -253,7 +253,9 @@ def test_amounts(text: str, value: str) -> None:
     assert str(values.amount(text)) == value
 
 
-@pytest.mark.parametrize("text", ["1,234", "1.234", "12 34", "1,23,4.5", "8%", "2 x 5", "ten", ""])
+@pytest.mark.parametrize(
+    "text", ["1,234", "1.234", "12 34", "1,23,4.5", "8%", "2 x 5", "ten", "CHARGE5", ""]
+)
 def test_unclear_amounts(text: str) -> None:
     with pytest.raises(values.Unclear):
         values.amount(text)

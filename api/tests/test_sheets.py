@@ -30,6 +30,7 @@ from tests.test_pdf import upload
 
 HEADS = ("Invoice no.", "Date", "Supplier", "Total")
 LINES = ("Description", "Qty", "Unit price", "Amount")
+KNOWN = DocumentResult.model_validate_json((FIXTURES / "sample.xlsx.answers.json").read_bytes())
 
 
 def workbook(*rows: Sequence[Any], **more: Sequence[Sequence[Any]]) -> openpyxl.Workbook:
@@ -69,6 +70,15 @@ def read_csv(folder: Path, content: str | bytes) -> tuple[Invoice, ...]:
     return tables.read(opened(folder, raw, CSV), {})[0].invoices
 
 
+def bare(result: Any) -> Any:
+    """A result without its checks, which the answers beside a file don't have."""
+    if isinstance(result, tuple):
+        return [bare(one) for one in result]
+    if isinstance(result, dict):
+        return {key: bare(one) for key, one in result.items() if key not in ("checks", "status")}
+    return result
+
+
 def value(field: Any) -> Any:
     return getattr(field, "value", None)
 
@@ -84,8 +94,11 @@ def items(invoice: Invoice) -> tuple[LineItem, ...]:
 def test_the_sample_gives_its_known_answers() -> None:
     result, reports = tables.read(sheets.read(FIXTURES / "sample.xlsx", XLSX), {})
 
-    known = (FIXTURES / "sample.xlsx.answers.json").read_bytes()
-    assert result == DocumentResult.model_validate_json(known)
+    assert bare(result.model_dump()) == bare(KNOWN.model_dump())
+    # Every cell stands under a heading that fits it.
+    assert {getattr(one, name).status for one in result.invoices for name in HEADER} == {
+        "confirmed"
+    }
     assert [(one.state, one.rows_used) for one in reports] == [("used", 3), ("used", 20)]
 
 
@@ -241,7 +254,7 @@ def test_a_totals_row_checks_nothing_when_a_row_has_no_amount(tmp_path: Path) ->
 
     assert first.total.kind == second.total.kind.replace("empty", "printed")
     assert first.total.kind == "printed"
-    assert [check.result for check in first.total.checks] == ["not_checked"]
+    assert [check.result for check in first.total.checks] == ["pass", "not_checked"]
 
 
 def test_repeated_headings_are_not_lines(tmp_path: Path) -> None:
@@ -269,7 +282,7 @@ def test_lines_that_repeat_their_invoice_are_grouped(tmp_path: Path) -> None:
     assert [value(line.amount) for line in items(first)] == [10, 3]
     assert [value(line.description) for line in items(second)] == ["Tape", "Glue"]
     assert first.total.kind == "printed"
-    assert first.total.checks == ()
+    assert [check.name for check in first.total.checks] == ["label"]
 
 
 def test_a_value_that_changes_within_an_invoice_is_flagged(tmp_path: Path) -> None:
@@ -281,7 +294,20 @@ def test_a_value_that_changes_within_an_invoice_is_flagged(tmp_path: Path) -> No
     [invoice] = read(tmp_path, workbook(*rows))[0]
 
     assert isinstance(invoice.supplier, EmptyValue) is False
-    assert "Bolt" in (invoice.supplier.checks[0].detail or "")
+    assert "Bolt" in (invoice.supplier.checks[-1].detail or "")
+    assert invoice.supplier.status == "needs_review"
+
+
+def test_a_missing_tax_is_confirmed_unless_a_heading_is_unknown(tmp_path: Path) -> None:
+    [invoice] = read(tmp_path, workbook(HEADS, ("A-1", None, "Acme", 10)))[0]
+    assert (invoice.tax.status, invoice.customer.status) == ("confirmed", "needs_review")
+    assert invoice.invoice_date.status == "confirmed"
+
+    book = workbook((*HEADS, "Abgabe"), ("A-1", None, "Acme", 10, 2))
+    [invoice] = read(tmp_path, book)[0]
+    assert invoice.tax.status == "needs_review"
+    checks: Any = getattr(invoice.tax, "checks", None)
+    assert "Abgabe" in checks[0].detail
 
 
 def test_lines_fit_no_invoice_when_several_have_the_number(tmp_path: Path) -> None:
@@ -441,8 +467,7 @@ def test_a_clear_spreadsheet_needs_no_ai(db: Connection) -> None:
 
     client = TestClient(app)
     result = client.get(f"/documents/{document}/result", headers=headers()).json()
-    known = (FIXTURES / "sample.xlsx.answers.json").read_bytes()
-    assert DocumentResult.model_validate(result) == DocumentResult.model_validate_json(known)
+    assert bare(DocumentResult.model_validate(result).model_dump()) == bare(KNOWN.model_dump())
     report = client.get(f"/documents/{document}/sheets", headers=headers()).json()
     assert [(one["name"], one["state"], one["rows_used"]) for one in report] == [
         ("Invoices", "used", 3),
