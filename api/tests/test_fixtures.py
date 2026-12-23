@@ -15,7 +15,15 @@ from scripts import make_fixtures
 
 from app.files import pdf
 from app.files.page import UnreadableFile
-from app.schema.result import HEADER, DocumentResult, EmptyValue, Invoice, PagePlace, PrintedValue
+from app.schema.result import (
+    HEADER,
+    CellPlace,
+    DocumentResult,
+    EmptyValue,
+    Invoice,
+    PagePlace,
+    PrintedValue,
+)
 from app.settings import ROOT
 
 FIXTURES = ROOT / "fixtures"
@@ -161,7 +169,7 @@ def test_spreadsheet_answers_point_at_their_cells() -> None:
     book = load_workbook(FIXTURES / "sample.xlsx")
     for value in values(answers("sample.xlsx").invoices):
         assert isinstance(value, PrintedValue)
-        assert value.place.kind == "cell"
+        assert isinstance(value.place, CellPlace) and value.place.sheet
         cell = book[value.place.sheet][value.place.cell].value
         if isinstance(value.value, Decimal):
             assert Decimal(str(cell)) == value.value

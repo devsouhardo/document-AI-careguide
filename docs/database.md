@@ -21,7 +21,7 @@ Tests use their own databases, named `careguide_test_...`, which are rebuilt on 
 | `page_outcomes` | How each page ended, also one that couldn't be read |
 | `evidence` | One row for each value: its printed text and place, or why it is empty |
 | `check_results` | The checks on each value |
-| `corrections` | What a person changed |
+| `corrections` | What a person accepted or changed, and the spot it belongs to |
 | `jobs` | Background work, one row for each page |
 | `processing_history` | What happened to a file, in order |
 | `comparisons` | Two documents compared |
@@ -45,6 +45,8 @@ The [result format](result-format.md) explains `kind`, `reason`, `status` and th
 
 ```mermaid
 erDiagram
+    corrections |o--o{ evidence : correction_id
+    corrections |o--o{ invoices : correction_id
     documents ||--o{ ai_calls : document_id
     documents ||--o{ comparisons : left_document_id
     documents ||--o{ comparisons : right_document_id
@@ -121,6 +123,9 @@ erDiagram
         text cell
         text created_by
         timestamp_with_time_zone created_at
+        text place_field
+        boolean placed
+        timestamp_with_time_zone dismissed_at
     }
     documents {
         uuid id
@@ -156,6 +161,7 @@ erDiagram
         double_precision box_bottom
         text sheet
         text cell
+        uuid correction_id
     }
     invoice_checks {
         uuid id
@@ -184,6 +190,9 @@ erDiagram
         vector_768 embedding
         timestamp_with_time_zone created_at
         integer[] pages
+        integer revision
+        jsonb extras
+        uuid correction_id
     }
     jobs {
         uuid id

@@ -10,11 +10,12 @@ from decimal import Decimal
 from itertools import combinations
 from typing import Any
 
-from app.checks.labels import Extra
-from app.schema.result import Check, EmptyValue, Invoice, LineItem, PrintedValue
+from app.checks import labels
+from app.schema.result import LINE, Check, EmptyValue, Extra, Invoice, LineItem, PrintedValue
 
 # For amounts that were each rounded. Never a share of the amount, which would hide mistakes.
 CENT = Decimal("0.01")
+NAMES = frozenset({"line_adds_up", "lines_add_up", "total_adds_up"})
 # More discounts and charges than this would let almost any total come out.
 MOST_EXTRAS = 4
 
@@ -23,7 +24,7 @@ MOST_EXTRAS = 4
 class Sum:
     """An amount that changes the total, but has no field of its own, such as shipping."""
 
-    kind: Extra
+    kind: labels.Extra
     value: Decimal
 
     @property
@@ -36,9 +37,32 @@ def check(invoice: Invoice, extras: Sequence[Sum] = ()) -> Invoice:
     lines = invoice.line_items
     if isinstance(lines, tuple):
         lines = tuple(_multiplied(line) for line in lines)
-    checked = invoice.model_copy(update={"line_items": lines})
+    # Kept with the invoice, because the sums are checked again when a person changes a value.
+    kept = tuple(Extra(kind=extra.kind, value=extra.value) for extra in extras)
+    checked = invoice.model_copy(update={"line_items": lines, "extras": kept})
     changes = _changes(extras)
     return _total(_lines(checked, changes), changes)
+
+
+def check_again(invoice: Invoice) -> Invoice:
+    """The same checks, after a value has changed."""
+
+    def cleared(value: Any) -> Any:
+        if not isinstance(value, PrintedValue | EmptyValue):
+            return value
+        others = tuple(one for one in value.checks if one.name not in NAMES)
+        return value.model_copy(update={"checks": others})
+
+    update: dict[str, Any] = {
+        name: cleared(getattr(invoice, name)) for name in ("subtotal", "tax", "total")
+    }
+    if isinstance(invoice.line_items, tuple):
+        update["line_items"] = tuple(
+            line.model_copy(update={name: cleared(getattr(line, name)) for name in LINE})
+            for line in invoice.line_items
+        )
+    extras = [Sum(extra.kind, extra.value) for extra in invoice.extras]
+    return check(invoice.model_copy(update=update), extras)
 
 
 def _multiplied(line: LineItem) -> LineItem:

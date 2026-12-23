@@ -1,12 +1,15 @@
 """Saves a result in the invoice tables, and loads it back exactly as it was."""
 
-from typing import Any
+from collections.abc import Sequence
+from decimal import Decimal
+from typing import Any, LiteralString
 from uuid import UUID, uuid4
 
 from psycopg import sql
+from psycopg.types.json import Json
 
 from app.db import Connection
-from app.schema.result import HEADER, LINE, Check, DocumentResult, EmptyValue
+from app.schema.result import HEADER, LINE, Check, DocumentResult, EmptyValue, Invoice
 
 BOX = ("left", "top", "right", "bottom")
 
@@ -38,9 +41,59 @@ def save_page(
 
 
 def _add(db: Connection, owner: str, document: UUID, result: DocumentResult, first: int) -> None:
+    invoices = [
+        {
+            "id": uuid4(),
+            "owner_id": owner,
+            "document_id": document,
+            "position": position,
+            "schema_version": result.schema_version,
+            **_columns(invoice),
+        }
+        for position, invoice in enumerate(result.invoices, start=first)
+    ]
+    _insert(db, "invoices", invoices)
+    _add_values(
+        db,
+        owner,
+        [(row["id"], one) for row, one in zip(invoices, result.invoices, strict=True)],
+    )
+
+
+def replace(db: Connection, owner: str, invoice_id: UUID, invoice: Invoice) -> None:
+    """Save one invoice again, with the same ID, after a person changed it."""
+    db.execute("DELETE FROM evidence WHERE invoice_id = %s", [invoice_id])
+    db.execute("DELETE FROM line_items WHERE invoice_id = %s", [invoice_id])
+    db.execute("DELETE FROM invoice_checks WHERE invoice_id = %s", [invoice_id])
+    columns = _columns(invoice)
+    db.execute(
+        sql.SQL("UPDATE invoices SET revision = revision + 1, {} WHERE id = %(id)s").format(
+            sql.SQL(", ").join(
+                sql.SQL("{} = {}").format(sql.Identifier(name), sql.Placeholder(name))
+                for name in columns
+            )
+        ),
+        columns | {"id": invoice_id},
+    )
+    _add_values(db, owner, [(invoice_id, invoice)])
+
+
+def _columns(invoice: Invoice) -> dict[str, Any]:
+    """What is kept in the invoice's own row."""
+    return {
+        "pages": list(invoice.pages),
+        "extras": Json([extra.model_dump(mode="json") for extra in invoice.extras]),
+        "correction_id": invoice.decision.id if invoice.decision else None,
+        **{name: getattr(getattr(invoice, name), "value", None) for name in HEADER},
+    }
+
+
+def _add_values(db: Connection, owner: str, invoices: Sequence[tuple[UUID, Invoice]]) -> None:
+    """The lines, evidence and checks that belong to these invoices."""
     evidence: list[dict[str, Any]] = []
     checks: list[dict[str, Any]] = []
     whole: list[dict[str, Any]] = []
+    lines: list[dict[str, Any]] = []
 
     def explain(invoice: UUID, line: UUID | None, field: str, value: Any) -> None:
         place = getattr(value, "place", None)
@@ -62,6 +115,7 @@ def _add(db: Connection, owner: str, document: UUID, result: DocumentResult, fir
                 **{f"box_{side}": getattr(box, side, None) for side in BOX},
                 "sheet": getattr(place, "sheet", None),
                 "cell": getattr(place, "cell", None),
+                "correction_id": value.decision.id if value.decision else None,
             }
         )
         for position, check in enumerate(getattr(value, "checks", ()), start=1):
@@ -69,20 +123,7 @@ def _add(db: Connection, owner: str, document: UUID, result: DocumentResult, fir
                 {"owner_id": owner, "evidence_id": row, "position": position, **check.model_dump()}
             )
 
-    invoices, lines = [], []
-    for position, invoice in enumerate(result.invoices, start=first):
-        invoice_id = uuid4()
-        invoices.append(
-            {
-                "id": invoice_id,
-                "owner_id": owner,
-                "document_id": document,
-                "position": position,
-                "schema_version": result.schema_version,
-                "pages": list(invoice.pages),
-                **{name: getattr(getattr(invoice, name), "value", None) for name in HEADER},
-            }
-        )
+    for invoice_id, invoice in invoices:
         whole += [
             {"owner_id": owner, "invoice_id": invoice_id, "position": at, **check.model_dump()}
             for at, check in enumerate(invoice.checks, start=1)
@@ -106,60 +147,72 @@ def _add(db: Connection, owner: str, document: UUID, result: DocumentResult, fir
             for name in LINE:
                 explain(invoice_id, line_id, name, getattr(line, name))
 
-    _insert(db, "invoices", invoices)
     _insert(db, "line_items", lines)
     _insert(db, "evidence", evidence)
     _insert(db, "check_results", checks)
     _insert(db, "invoice_checks", whole)
 
 
-def ids(db: Connection, document: UUID) -> list[UUID]:
-    """The ID of each invoice, in the same order as in the result."""
-    query = "SELECT id FROM invoices WHERE document_id = %s ORDER BY position"
-    return [row["id"] for row in _rows(db, query, document)]
+def revisions(db: Connection, document: UUID) -> list[tuple[UUID, int]]:
+    """The ID and revision of each invoice, in the same order as in the result."""
+    query = "SELECT id, revision FROM invoices WHERE document_id = %s ORDER BY position"
+    return [(row["id"], row["revision"]) for row in db.execute(query, [document])]
 
 
-def load(db: Connection, document: UUID) -> DocumentResult:
-    """Rebuild the result. The format rejects anything that no longer fits together."""
-    invoices = _rows(
-        db, "SELECT * FROM invoices WHERE document_id = %s ORDER BY position", document
+def load(db: Connection, document: UUID, only: UUID | None = None) -> DocumentResult:
+    """Rebuild the result, or one invoice of it. The format rejects anything that no longer fits
+    together."""
+
+    chosen = sql.SQL(
+        "document_id = %(document)s AND (%(only)s::uuid IS NULL OR invoices.id = %(only)s)"
     )
-    lines = _rows(
-        db,
+
+    def rows(query: LiteralString) -> list[dict[str, Any]]:
+        return db.execute(
+            sql.SQL(query).format(chosen=chosen), {"document": document, "only": only}
+        ).fetchall()
+
+    decisions = {
+        row.pop("id"): row
+        for row in db.execute(
+            "SELECT id, old_value AS before, created_by AS by, created_at AS at "
+            "FROM corrections WHERE document_id = %s",
+            [document],
+        ).fetchall()
+    }
+    invoices = rows("SELECT * FROM invoices WHERE {chosen} ORDER BY position")
+    lines = rows(
         "SELECT line_items.* FROM line_items JOIN invoices ON invoices.id = invoice_id "
-        "WHERE document_id = %s ORDER BY line_items.position",
-        document,
+        "WHERE {chosen} ORDER BY line_items.position"
     )
     checks: dict[UUID, list[dict[str, Any]]] = {}
-    for row in _rows(
-        db,
+    for row in rows(
         "SELECT check_results.* FROM check_results JOIN evidence ON evidence.id = evidence_id "
-        "JOIN invoices ON invoices.id = invoice_id WHERE document_id = %s "
-        "ORDER BY check_results.position",
-        document,
+        "JOIN invoices ON invoices.id = invoice_id WHERE {chosen} ORDER BY check_results.position"
     ):
         checks.setdefault(row["evidence_id"], []).append(_check(row))
     whole: dict[UUID, list[dict[str, Any]]] = {}
-    for row in _rows(
-        db,
+    for row in rows(
         "SELECT invoice_checks.* FROM invoice_checks JOIN invoices ON invoices.id = invoice_id "
-        "WHERE document_id = %s ORDER BY invoice_checks.position",
-        document,
+        "WHERE {chosen} ORDER BY invoice_checks.position"
     ):
         whole.setdefault(row["invoice_id"], []).append(_check(row))
     evidence = {
         (row["invoice_id"], row["line_item_id"], row["field"]): row
-        for row in _rows(
-            db,
+        for row in rows(
             "SELECT evidence.* FROM evidence JOIN invoices ON invoices.id = invoice_id "
-            "WHERE document_id = %s",
-            document,
+            "WHERE {chosen}"
         )
     }
 
+    def decision(row: dict[str, Any]) -> dict[str, Any] | None:
+        known = row["correction_id"]
+        return {"id": known, **decisions[known]} if known else None
+
     def value(row: dict[str, Any], line: UUID | None, field: str) -> dict[str, Any]:
         invoice = row["invoice_id"] if line else row["id"]
-        return _value(evidence[invoice, line, field], row.get(field), checks)
+        seen = evidence[invoice, line, field]
+        return _value(seen, row.get(field), checks) | {"decision": decision(seen)}
 
     def items(invoice: dict[str, Any]) -> Any:
         if (invoice["id"], None, "line_items") in evidence:
@@ -176,6 +229,11 @@ def load(db: Connection, document: UUID) -> DocumentResult:
                     "line_items": items(invoice),
                     "pages": invoice["pages"],
                     "checks": whole.get(invoice["id"], []),
+                    "extras": [
+                        {"kind": extra["kind"], "value": Decimal(extra["value"])}
+                        for extra in invoice["extras"]
+                    ],
+                    "decision": decision(invoice),
                 }
                 for invoice in invoices
             ],
@@ -201,10 +259,6 @@ def _value(row: dict[str, Any], value: Any, checks: dict[UUID, Any]) -> dict[str
     found |= {"printed": row["printed"], "label": row["label"], "place": place}
     found |= {"checks": checks.get(row["id"], [])}
     return found | ({"value": value} if row["kind"] == "printed" else {"reason": row["reason"]})
-
-
-def _rows(db: Connection, query: Any, document: UUID) -> list[dict[str, Any]]:
-    return db.execute(query, [document]).fetchall()
 
 
 def _insert(db: Connection, table: str, rows: list[dict[str, Any]]) -> None:

@@ -159,7 +159,8 @@ def test_results_are_in_the_agreed_format(db: Connection) -> None:
 
     found = get(f"/documents/{document}/results")
     ids = [invoice.pop("id") for invoice in found["invoices"]]
-    assert ids == [str(one) for one in results.ids(db, document)]
+    assert {invoice.pop("revision") for invoice in found["invoices"]} == {1}
+    assert ids == [str(one) for one in [one for one, _ in results.revisions(db, document)]]
     # The format refuses an unknown field, a missing one and a status its checks don't support.
     sent = json.dumps({"schema_version": 1, "invoices": found["invoices"]})
     assert DocumentResult.model_validate_json(sent) == result

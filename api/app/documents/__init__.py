@@ -8,14 +8,12 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Path, Query
 from pydantic import AfterValidator, BaseModel, Field
 
-from app import results
 from app.auth import Owner, load
-from app.checks import duplicates
+from app.corrections.router import InvoiceFound, LostCorrection, found, lost
 from app.db import connect
 from app.documents import progress, uploads
 from app.extraction.tables import SheetReport
 from app.jobs import LAST, redo, start_worker
-from app.schema.result import Invoice
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -193,10 +191,6 @@ def choose_start(
     return get_document(document_id, owner)
 
 
-class InvoiceFound(Invoice):
-    id: UUID = Field(description="Changes when the file is read or put together again")
-
-
 class Results(BaseModel):
     """Each value has its own `status`. Only `confirmed` ones may be taken as fact."""
 
@@ -209,6 +203,9 @@ class Results(BaseModel):
     count: int = Field(description="How many invoices there are, on every page of this list")
     invoices: list[InvoiceFound]
     next: int | None = Field(description="Send it as `skip` for more. Null at the end")
+    lost_corrections: list[LostCorrection] = Field(
+        description="Decisions about values that are gone since the file was read again"
+    )
 
 
 @router.get("/{document_id}/results")
@@ -223,17 +220,15 @@ def get_results(
         # One moment for all of it, also while a worker is saving more.
         db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
         document = load(db, "documents", document_id, owner)
-        found = duplicates.flag(db, document_id, results.load(db, document_id)).invoices
-        ids = results.ids(db, document_id)
+        invoices = found(db, document_id)
+        gone = lost(db, document_id)
     last = skip + limit
     return Results(
         document_id=document_id,
         status=document["status"],
         complete=document["status"] == "done",
-        count=len(found),
-        invoices=[
-            InvoiceFound.model_validate({"id": one, **dict(invoice)})
-            for one, invoice in list(zip(ids, found, strict=True))[skip:last]
-        ],
-        next=last if last < len(found) else None,
+        count=len(invoices),
+        invoices=invoices[skip:last],
+        next=last if last < len(invoices) else None,
+        lost_corrections=gone,
     )

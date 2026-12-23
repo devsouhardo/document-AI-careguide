@@ -5,8 +5,10 @@ from collections.abc import Iterable
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal, Self
+from uuid import UUID
 
 from pydantic import (
+    AwareDatetime,
     BaseModel,
     BeforeValidator,
     ConfigDict,
@@ -121,8 +123,29 @@ def _status(checks: Iterable[Check]) -> Status:
     return "needs_review"
 
 
+class Decision(Model):
+    """What a person decided. It outranks every reading and every check."""
+
+    id: UUID
+    before: str | None = Field(description="What had been read. Null when nothing was")
+    by: str
+    at: AwareDatetime
+
+
+# Left out of the saved result when there is none.
+Decided = Annotated[
+    Decision | None,
+    Field(
+        exclude_if=lambda decision: decision is None,
+        description="Set once a person accepted or changed it. It is then confirmed",
+    ),
+]
+
+
 class _Value(Model):
     """Status is always worked out, so no one can set it and it can't go stale."""
+
+    decision: Decided = None
 
     def _work_out_status(self) -> Status:
         return "needs_review"
@@ -130,7 +153,7 @@ class _Value(Model):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def status(self) -> Status:
-        return self._work_out_status()
+        return "confirmed" if self.decision else self._work_out_status()
 
     @model_validator(mode="wrap")
     @classmethod
@@ -151,8 +174,14 @@ class PrintedValue[T](_Value):
     printed: Text = Field(description="The text exactly as printed")
     value: T
     label: Text | None = Field(description="The label or column heading, null when there is none")
-    place: Place
+    place: Place | None = Field(description="Null only when a person added the value")
     checks: Checks
+
+    @model_validator(mode="after")
+    def _comes_from_somewhere(self) -> Self:
+        if self.place is None and self.decision is None:
+            raise ValueError("a value that was read needs its place")
+        return self
 
     def _work_out_status(self) -> Status:
         if isinstance(self.place, PagePlace) and self.place.box is None:
@@ -204,6 +233,13 @@ class LineItem(Model):
     amount: Amount
 
 
+class Extra(Model):
+    """An amount that may be part of the total, but has no field of its own."""
+
+    kind: Literal["discount", "charge", "rounding"]
+    value: ExactDecimal
+
+
 class Invoice(Model):
     invoice_number: Read[Text]
     invoice_date: Read[CalendarDate]
@@ -222,11 +258,19 @@ class Invoice(Model):
     checks: Checks = Field(
         default=(), description="Checks of the invoice as a whole, such as how pages were joined"
     )
+    extras: Annotated[tuple[Extra, ...], Field(strict=False)] = Field(
+        default=(),
+        exclude_if=lambda extras: not extras,
+        description="Discounts, shipping and such that the document prints. Left out when empty",
+    )
+    decision: Decided = None
 
 
 # The single values of an invoice and of a line, in order.
 HEADER = tuple(
-    name for name in Invoice.model_fields if name not in ("line_items", "pages", "checks")
+    name
+    for name in Invoice.model_fields
+    if name not in ("line_items", "pages", "checks", "extras", "decision")
 )
 LINE = tuple(LineItem.model_fields)
 

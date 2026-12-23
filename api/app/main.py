@@ -8,6 +8,7 @@ from google.auth.exceptions import GoogleAuthError
 from requests import RequestException
 
 from app.auth.token import owner
+from app.corrections import router as corrections
 from app.db import connect
 from app.documents import router as documents
 from app.settings import get_settings
@@ -38,6 +39,7 @@ def health() -> dict[str, str]:
 # Everything below needs a signed-in person.
 private = APIRouter(dependencies=[Depends(owner)])
 private.include_router(documents)
+private.include_router(corrections)
 
 
 @private.get("/ready")

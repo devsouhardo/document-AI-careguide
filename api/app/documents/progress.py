@@ -30,15 +30,19 @@ def to_review(db: Connection, documents: Collection[UUID]) -> dict[UUID, int]:
     rows = db.execute(
         """
         WITH found AS (
-            SELECT invoices.id, document_id, status = 'processing' AS being_read
+            SELECT invoices.id, document_id, status = 'processing' AS being_read, correction_id
             FROM invoices JOIN documents ON documents.id = document_id
             WHERE document_id = ANY(%(documents)s)
         ), questions AS (
             SELECT document_id FROM found JOIN evidence ON invoice_id = found.id
             WHERE status = 'needs_review' AND NOT (being_read AND kind = 'empty')
             UNION ALL
-            SELECT document_id FROM found WHERE NOT being_read AND EXISTS (
+            SELECT document_id FROM found
+            WHERE NOT being_read AND correction_id IS NULL AND EXISTS (
                 SELECT 1 FROM invoice_checks WHERE invoice_id = found.id AND result = 'fail')
+            UNION ALL
+            SELECT document_id FROM corrections WHERE document_id = ANY(%(documents)s)
+                AND NOT placed AND dismissed_at IS NULL
         )
         SELECT document_id, count(*) AS questions FROM questions GROUP BY document_id
         """,
