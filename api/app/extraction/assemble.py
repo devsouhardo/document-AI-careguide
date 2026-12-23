@@ -3,6 +3,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from app.extraction import reread
 from app.extraction.grouping import Choice, Part, group
 from app.extraction.interpret import read_page
 from app.extraction.reply import PageReply
@@ -18,16 +19,29 @@ class ReadPage:
     text: str
     words: Sequence[Word]
     reply: PageReply
+    # What other models read, when its checks failed.
+    others: tuple[PageReply, ...] = ()
 
 
 def assemble(
     pages: Sequence[ReadPage], choices: Mapping[int, Choice] | None = None
 ) -> DocumentResult:
-    parts = [
-        Part(page.number, one.invoice, copied.columns, page.text, one.extras, (one.rows,))
-        for page in pages
-        for copied, one in zip(
-            page.reply.invoices, read_page(page.reply, page.words, page.number), strict=True
-        )
-    ]
+    parts = []
+    for page in pages:
+        settled = reread.settle(page.reply, page.others, page.words, page.number)
+        found = read_page(settled.reply, page.words, page.number)
+        parts += [
+            Part(
+                page=page.number,
+                invoice=one.invoice,
+                columns=copied.columns,
+                text=page.text,
+                extras=one.extras,
+                checks=(one.rows,),
+                agreed=agreed,
+            )
+            for copied, one, agreed in zip(
+                settled.reply.invoices, found, settled.agreed, strict=True
+            )
+        ]
     return DocumentResult(schema_version=1, invoices=tuple(group(parts, choices)))

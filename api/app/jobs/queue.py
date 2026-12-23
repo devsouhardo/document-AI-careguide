@@ -15,11 +15,19 @@ TRIES = len(WAITS) + 1
 
 # The task that puts a file together. It waits until the file has no other task left.
 LAST = "build_result"
+# Tasks for the whole file that each wait until no earlier task is left, in this order.
+IN_TURN = ("check_result", "check_again", LAST)
+# These can only improve a result. Without them the file is still complete.
+OPTIONAL = ["check_result", "check_again", "reread_page", "reread_hard_page"]
+_order = "ARRAY[" + ", ".join(f"'{kind}'" for kind in IN_TURN) + "]"
+# Any other kind has no position, so it counts as earlier than all of these.
 READY = f"""
-    (kind <> '{LAST}' OR NOT EXISTS (
+    (array_position({_order}, kind) IS NULL OR NOT EXISTS (
         SELECT 1 FROM jobs other WHERE other.document_id = jobs.document_id
-            AND other.id <> jobs.id AND other.status IN ('waiting', 'running')))
-"""  # noqa: S608 - LAST is the fixed text above
+            AND other.status IN ('waiting', 'running')
+            AND coalesce(array_position({_order}, other.kind), 0)
+                < array_position({_order}, jobs.kind)))
+"""  # noqa: S608 - the kinds are the fixed texts above
 
 
 @dataclass(frozen=True)
@@ -182,6 +190,7 @@ def _close_document(db: Connection, job: Job) -> None:
                 count(DISTINCT page_number) AS pages,
                 min(error) FILTER (WHERE status = 'failed' AND page_number IS NULL) AS file_error
             FROM jobs WHERE document_id = %(document)s
+                AND NOT (status = 'failed' AND kind = ANY(%(optional)s))
         )
         UPDATE documents SET finished_at = now(),
             status = CASE WHEN file_error IS NOT NULL
@@ -196,5 +205,5 @@ def _close_document(db: Connection, job: Job) -> None:
                     CASE WHEN cardinality(failed_pages) > 10 THEN ' and more' ELSE '' END) END
         FROM tasks WHERE id = %(document)s AND left_to_do = 0
         """,
-        {"document": job.document_id},
+        {"document": job.document_id, "optional": OPTIONAL},
     )

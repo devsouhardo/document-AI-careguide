@@ -33,4 +33,5 @@ def count_words(job: Job) -> Save:
 - It may run more than once. Anything it writes outside the database must be safe to repeat.
 - Raise `JobError("plain words", retry=...)` for a failure a person should understand. Never quote the file in it.
 - To queue the next step, call `add(...)` in the function that saves.
-- One step is special: `build_result` is only taken when the file has no other task left, because it puts the pages together.
+- Three steps are for the whole file and take turns: `check_result`, `check_again`, then `build_result`. Each is only taken when the file has no earlier task left. The first two may add more pages to [read again](extraction.md#reading-a-page-again).
+- A step listed in `OPTIONAL` can fail without the file being marked as partly done.

@@ -29,6 +29,8 @@ SILENCE = 20
 # Well inside the time a task may be held for.
 TIMEOUT = 120
 MOST_TOKENS = 16_384
+# Models that can't answer without thinking first.
+THINKS = {"gemini-3.8-flash": "LOW"}
 
 type Outcome = Literal["ok", "cut_off", "invalid", "error"]
 
@@ -83,17 +85,31 @@ def wrap(
     }
 
 
-def fingerprint(request: dict[str, Any]) -> str:
+def for_model(request: dict[str, Any], model: str) -> dict[str, Any]:
+    """The same request, as this model takes it."""
+    if model not in THINKS:
+        return request
+    settings = request["generationConfig"] | {
+        "thinkingConfig": {"thinkingLevel": THINKS[model]},
+        # Thinking counts too.
+        "maxOutputTokens": 2 * request["generationConfig"]["maxOutputTokens"],
+    }
+    return request | {"generationConfig": settings}
+
+
+def fingerprint(request: dict[str, Any], model: str | None = None) -> str:
     """The same page, prompt, model and format always give the same one."""
-    whole = json.dumps([MODEL, request], sort_keys=True, ensure_ascii=False)
+    whole = json.dumps([model or MODEL, request], sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(whole.encode()).hexdigest()
 
 
-def ask(request: dict[str, Any], shape: type[BaseModel] = PageReply) -> Answer:
+def ask(
+    request: dict[str, Any], shape: type[BaseModel] = PageReply, model: str | None = None
+) -> Answer:
     started = monotonic()
     try:
         with requests.post(
-            URL.format(model=MODEL),
+            URL.format(model=model or MODEL),
             json=request,
             headers={"x-goog-api-key": get_settings().gemini_api_key},
             timeout=SILENCE,

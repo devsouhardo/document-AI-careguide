@@ -109,6 +109,19 @@ Pages in a mixed-up order aren't sorted. Their pieces are flagged.
 
 A file with failed pages is `done`, and its `error` says "Partly done" and names them. If the page after an invoice failed and the invoice has no total yet, the invoice is flagged too.
 
+## Reading a page again
+
+When a check fails, the AI may have misread the page, so another model reads it too. [`reread.py`](../api/app/extraction/reread.py) decides which pages and what to keep.
+
+1. `gemini-3.5-flash-lite` reads every page with a failed check that a misreading could cause, up to 10 in a file.
+2. `gemini-3.8-flash` reads the pages where those two disagree on a number and a check still fails, up to 3 in a file. Google allows 20 a day. When none are left, a person checks the page.
+
+- **The other model gets no hint.** Its request is made from the page alone, just as the first one was. It never holds an earlier value or what failed.
+- **Only the page can settle a value.** A new value replaces one with a failed check, and only when its own label confirms it, or when OCR agrees with it on a scan. Making the maths come out is never a reason.
+- **When two readings agree on every number and a sum is still wrong**, the invoice gets a failed `inconsistent` check: the document itself is wrong. Its printed total stays as it is.
+- **Every reading is kept** in `ai_calls`. `pages.reread_hashes` names the later ones in order.
+- **It can only help.** If another model can't answer, the first result stands and the file isn't marked as failed.
+
 ## Was it uploaded before
 
 An invoice with the same supplier, number, date and total as an earlier one is flagged with `duplicate`, even in another file or format. The number alone is never enough, because suppliers share them. [`duplicates.py`](../api/app/checks/duplicates.py) works this out when a result is shown, so the flag goes away when the first one is deleted.

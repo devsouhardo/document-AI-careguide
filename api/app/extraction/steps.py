@@ -9,23 +9,48 @@ from pydantic import BaseModel
 from app import results
 from app.checks import coverage
 from app.db import Connection, connect
-from app.extraction import gemini, headings, tables
+from app.extraction import gemini, headings, reread, tables
 from app.extraction.assemble import ReadPage, assemble
 from app.extraction.places import Places
 from app.extraction.reply import PageReply
 from app.files import apart, sheets
 from app.files.page import WORDS, UnreadableFile, Word
 from app.files.steps import SCAN, download, image_key, kind_of, words_key
-from app.jobs import Job, JobError, Save, add
-from app.schema.result import Box
+from app.jobs import Job, JobError, Save, add, limits
+from app.jobs.queue import TRIES, record
+from app.schema.result import Box, DocumentResult
 from app.storage import bucket
 
 AMOUNTS = ("quantity", "unit_price", "amount")
+REREAD, CHECK_AGAIN, REREAD_HARD = "reread_page", "check_again", "reread_hard_page"
+# Google's free limit for the strongest model.
+HARDEST_A_DAY = 20
 
 
 def extract_page(job: Job) -> Save:
     """Make sure a usable reply for this page is saved. An earlier one is used again."""
-    assert job.page_number  # noqa: S101 - this step is only queued for pages
+    page = _page(job)
+    if not page["text"].strip():
+        # A blank page. There is nothing to ask about.
+        return lambda db: None
+    request, prompt = _request(job, page)
+    reply = _reply(job, request, prompt, PageReply)
+    doubtful = page["text_source"] == "digital" and sees_other_amounts(reply, page["text"])
+
+    def save(db: Connection) -> None:
+        # Another reading of the page belongs to what it said before.
+        db.execute(
+            "UPDATE pages SET request_hash = %s, reread_hashes = '{}' "
+            "WHERE document_id = %s AND page_number = %s",
+            [gemini.fingerprint(request), job.document_id, job.page_number],
+        )
+        if doubtful:
+            add(db, job.owner_id, job.document_id, SCAN, [job.page_number or 0])
+
+    return save
+
+
+def _page(job: Job) -> dict[str, Any]:
     with connect() as db:
         page = db.execute(
             "SELECT text, text_source FROM pages WHERE document_id = %s AND page_number = %s",
@@ -33,23 +58,83 @@ def extract_page(job: Job) -> Save:
         ).fetchone()
     if page is None:
         raise JobError("This page was not read", retry=False)
-    if not page["text"].strip():
-        # A blank page. There is nothing to ask about.
-        return lambda db: None
+    return page
+
+
+def _request(job: Job, page: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    """What any model is asked about a page. It is made from the page alone, so a second reading
+    can't learn what the first one said."""
+    assert job.page_number  # noqa: S101 - only called for pages
     image = bucket().blob(image_key(job.document_id, job.page_number)).download_as_bytes(timeout=30)
-    digital = page["text_source"] == "digital"
-    request = gemini.build(page["text"] if digital else None, image)
-    prompt = gemini.PROMPT if digital else gemini.SCAN_PROMPT
-    reply = _reply(job, request, prompt, PageReply)
-    doubtful = digital and sees_other_amounts(reply, page["text"])
+    if page["text_source"] == "digital":
+        return gemini.build(page["text"], image), gemini.PROMPT
+    return gemini.build(None, image), gemini.SCAN_PROMPT
+
+
+def reread_page(job: Job) -> Save:
+    return _reread(job, reread.SECOND)
+
+
+def reread_hard_page(job: Job) -> Save:
+    return _reread(job, reread.HARDEST)
+
+
+def _reread(job: Job, model: str) -> Save:
+    """Have another model read the page. Without an answer the page simply goes to a person."""
+    request, prompt = _request(job, _page(job))
+    request = gemini.for_model(request, model)
+    try:
+        _reply(job, request, prompt, PageReply, model)
+    except JobError as error:
+        if error.retry and job.attempts < TRIES:
+            raise
+        why = str(error)
+        return lambda db: record(db, job, "reread_given_up", why)
 
     def save(db: Connection) -> None:
         db.execute(
-            "UPDATE pages SET request_hash = %s WHERE document_id = %s AND page_number = %s",
-            [gemini.fingerprint(request), job.document_id, job.page_number],
+            "UPDATE pages SET reread_hashes = reread_hashes || %s "
+            "WHERE document_id = %s AND page_number = %s AND NOT reread_hashes @> %s",
+            [
+                hashes := [gemini.fingerprint(request, model)],
+                job.document_id,
+                job.page_number,
+                hashes,
+            ],
         )
-        if doubtful:
-            add(db, job.owner_id, job.document_id, SCAN, [job.page_number or 0])
+
+    return save
+
+
+def check_result(job: Job) -> Save:
+    """Choose the pages that another model should read, before the result is shown."""
+    result = _assembled(job.document_id)[1]
+    pages = reread.doubtful_pages(result)[: reread.MOST_PAGES[reread.SECOND]]
+
+    def save(db: Connection) -> None:
+        if pages:
+            add(db, job.owner_id, job.document_id, REREAD, pages)
+            add(db, job.owner_id, job.document_id, CHECK_AGAIN)
+
+    return save
+
+
+def check_again(job: Job) -> Save:
+    """The strongest model reads only what is still doubtful and where the two others disagree.
+    When they agree, a third reading has nothing to settle."""
+    read, result = _assembled(job.document_id)
+    split = {
+        page.number
+        for page in read
+        if page.others
+        and not all(reread.settle(page.reply, page.others, page.words, page.number).agreed)
+    }
+    doubtful = [page for page in reread.doubtful_pages(result) if page in split]
+    pages = doubtful[: reread.MOST_PAGES[reread.HARDEST]]
+
+    def save(db: Connection) -> None:
+        if pages:
+            add(db, job.owner_id, job.document_id, REREAD_HARD, pages)
 
     return save
 
@@ -69,9 +154,11 @@ def sees_other_amounts(reply: PageReply, text: str) -> bool:
     return any(cell.printed and not places.find(cell.printed) for cell in cells)
 
 
-def _reply[R: BaseModel](job: Job, request: dict[str, Any], prompt: str, shape: type[R]) -> R:
+def _reply[R: BaseModel](
+    job: Job, request: dict[str, Any], prompt: str, shape: type[R], model: str | None = None
+) -> R:
     """The saved reply to exactly this request, or a new one."""
-    fingerprint = gemini.fingerprint(request)
+    fingerprint = gemini.fingerprint(request, model)
     with connect() as db:
         known = db.execute(
             "SELECT reply FROM ai_calls WHERE document_id = %s "
@@ -81,7 +168,9 @@ def _reply[R: BaseModel](job: Job, request: dict[str, Any], prompt: str, shape: 
         ).fetchone()
     if known:
         return shape.model_validate_json(known["reply"])
-    answer = gemini.ask(request, shape)
+    if model == reread.HARDEST and not limits.reserve(model, limits.day(), HARDEST_A_DAY):
+        raise JobError("Today's readings by the strongest model are used up", retry=False)
+    answer = gemini.ask(request, shape, model)
     # Saved at once, whatever happens next, so that no paid-for reply is lost or repeated.
     with connect() as db:
         db.execute(
@@ -91,7 +180,7 @@ def _reply[R: BaseModel](job: Job, request: dict[str, Any], prompt: str, shape: 
             "FROM documents WHERE id = %s ON CONFLICT DO NOTHING",
             [
                 job.page_number,
-                gemini.MODEL,
+                model or gemini.MODEL,
                 prompt,
                 fingerprint,
                 answer.outcome,
@@ -146,17 +235,8 @@ def read_sheets(job: Job) -> Save:
 
 def build_result(job: Job) -> Save:
     """Turn every page's reply into one result, with a person's choices about its pages."""
+    pages, result = _assembled(job.document_id)
     with connect() as db:
-        replies = db.execute(
-            "SELECT page_number, text, reply FROM pages JOIN ai_calls "
-            "USING (document_id, page_number, request_hash) "
-            "WHERE document_id = %s AND outcome = 'ok' ORDER BY page_number",
-            [job.document_id],
-        ).fetchall()
-        choices = db.execute(
-            "SELECT page_number, choice FROM page_choices WHERE document_id = %s",
-            [job.document_id],
-        ).fetchall()
         count = db.execute(
             "SELECT page_count FROM documents WHERE id = %s", [job.document_id]
         ).fetchone()
@@ -170,17 +250,7 @@ def build_result(job: Job) -> Save:
             "AND status = 'failed' AND page_number IS NOT NULL GROUP BY page_number",
             [job.document_id],
         ).fetchall()
-    pages = [
-        ReadPage(
-            number=row["page_number"],
-            text=row["text"],
-            words=_words(job.document_id, row["page_number"]),
-            reply=PageReply.model_validate_json(row["reply"]),
-        )
-        for row in replies
-    ]
     failed = {row["page_number"]: row["error"] for row in failures}
-    result = assemble(pages, {row["page_number"]: row["choice"] for row in choices})
     result = coverage.beside_failed(result, failed)
     words = {page.number: page.words for page in pages}
     seen = {
@@ -207,6 +277,42 @@ def build_result(job: Job) -> Save:
             )
 
     return save
+
+
+def _assembled(document: UUID) -> tuple[list[ReadPage], DocumentResult]:
+    """Every page that was read, with all its readings, and what they make together."""
+    with connect() as db:
+        replies = db.execute(
+            "SELECT page_number, text, reply, reread_hashes FROM pages JOIN ai_calls "
+            "USING (document_id, page_number, request_hash) "
+            "WHERE document_id = %s AND outcome = 'ok' ORDER BY page_number",
+            [document],
+        ).fetchall()
+        others = db.execute(
+            "SELECT pages.page_number, reply FROM pages JOIN ai_calls USING (document_id, "
+            "page_number) WHERE document_id = %s AND outcome = 'ok' "
+            "AND ai_calls.request_hash = ANY(reread_hashes) "
+            "ORDER BY array_position(reread_hashes, ai_calls.request_hash)",
+            [document],
+        ).fetchall()
+        choices = db.execute(
+            "SELECT page_number, choice FROM page_choices WHERE document_id = %s", [document]
+        ).fetchall()
+    pages = [
+        ReadPage(
+            number=row["page_number"],
+            text=row["text"],
+            words=_words(document, row["page_number"]),
+            reply=PageReply.model_validate_json(row["reply"]),
+            others=tuple(
+                PageReply.model_validate_json(other["reply"])
+                for other in others
+                if other["page_number"] == row["page_number"]
+            ),
+        )
+        for row in replies
+    ]
+    return pages, assemble(pages, {row["page_number"]: row["choice"] for row in choices})
 
 
 def _words(document: UUID, page: int) -> tuple[Word, ...]:

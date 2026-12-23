@@ -21,6 +21,10 @@ STEPS: Mapping[str, Step] = {
     files.SCAN: files.scan_page,
     files.EXTRACT: extraction.extract_page,
     files.SHEETS: extraction.read_sheets,
+    files.CHECK: extraction.check_result,
+    extraction.REREAD: extraction.reread_page,
+    extraction.CHECK_AGAIN: extraction.check_again,
+    extraction.REREAD_HARD: extraction.reread_hard_page,
     files.BUILD: extraction.build_result,
 }
 

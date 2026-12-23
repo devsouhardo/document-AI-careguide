@@ -17,6 +17,10 @@ def month() -> str:
     return f"{now().astimezone(GOOGLE):%Y-%m}"
 
 
+def day() -> str:
+    return f"{now().astimezone(GOOGLE):%Y-%m-%d}"
+
+
 def reserve(name: str, period: str, most: int) -> bool:
     """Take one place out of `most`, or say that none is left. One statement, so never too many."""
     with connect() as db:
