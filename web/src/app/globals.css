@@ -204,3 +204,15 @@ button,
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+.sheets {
+  margin: 1rem 0 0;
+  padding: 0.75rem 0 0;
+  list-style: none;
+  color: var(--quiet);
+  border-top: 1px solid var(--line);
+}
+
+.sheets summary {
+  cursor: pointer;
+}

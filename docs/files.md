@@ -12,6 +12,8 @@ Boxes are fractions of the page as displayed, from its top left corner, as in th
 
 Two steps do it: `open_file` counts the pages and queues `read_page` for each. What the pages say is then read by [extraction](extraction.md). See [jobs.md](jobs.md).
 
+A spreadsheet has no pages. See [Spreadsheets](#spreadsheets).
+
 ## Digital PDFs
 
 [`app/files/pdf.py`](../api/app/files/pdf.py) uses PDFium, the PDF engine in Chrome.
@@ -53,3 +55,16 @@ Good to know:
 - **When the service is down,** the page is tried again as in [jobs.md](jobs.md), then fails alone.
 
 The service was chosen after a test on 12 hard pages: see #20. To use it on your machine, sign in with `gcloud auth application-default login` and set `OCR_PROCESSOR`. The tests use replies saved in [`api/tests/replies/`](../api/tests/replies/) and never call it.
+
+## Spreadsheets
+
+XLSX, XLS and CSV files are read in one step, `read_sheets`. [`app/files/sheets.py`](../api/app/files/sheets.py) opens them as plain grids of cells, and [`app/extraction/tables.py`](../api/app/extraction/tables.py) turns those into invoices. Every value points at its cell.
+
+- **Headings decide.** The words in [`app/checks/labels.py`](../api/app/checks/labels.py) say which column holds what. Only when an important column is missing and a heading is unknown is the AI asked, and it sees the headings and three rows, not the file.
+- **Three layouts work:** one invoice in each row, one line in each row (with the invoice's number, on the same or another sheet), and a sheet laid out like a printed invoice.
+- **Numbers keep every digit.** `00123` stays `00123`, whether it is text or a number shown in five digits. Dates are right in both of Excel's date systems.
+- **A totals row is not an invoice.** Its numbers are compared with the rows above it. When they match, the column is confirmed. When they don't, every value in it is flagged.
+- **`03/04/2026` and `1.234`** take the meaning that the other values of the sheet show. When nothing shows it, they stay `unclear`.
+- **Formulas aren't recalculated and macros never run.** The result saved by Excel is used. A formula without one is empty and flagged.
+- **Nothing is left out silently.** `GET /documents/{id}/sheets` lists every sheet, whether it was used, hidden or skipped, and every row that wasn't used, with the reason. Hidden sheets and rows aren't read.
+- **Limits:** 20,000 rows, 400,000 cells, and 80 MB once unpacked.

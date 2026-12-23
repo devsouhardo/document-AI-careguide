@@ -12,6 +12,7 @@ from app import results
 from app.auth import Owner, load
 from app.db import connect
 from app.documents import uploads
+from app.extraction.tables import SheetReport
 from app.schema.result import DocumentResult
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -85,6 +86,19 @@ def complete_upload(document_id: UUID, owner: Owner) -> dict[str, Any]:
 def get_document(document_id: UUID, owner: Owner) -> dict[str, Any]:
     with connect() as db:
         return load(db, "documents", document_id, owner)
+
+
+@router.get("/{document_id}/sheets")
+def get_sheets(document_id: UUID, owner: Owner) -> list[SheetReport]:
+    """What became of each sheet of a spreadsheet. Empty for every other kind of file."""
+    with connect() as db:
+        load(db, "documents", document_id, owner)
+        rows = db.execute(
+            "SELECT name, state, why, rows_used, rows_skipped FROM sheets WHERE document_id = %s "
+            "ORDER BY position",
+            [document_id],
+        ).fetchall()
+    return [SheetReport.model_validate(row) for row in rows]
 
 
 @router.get("/{document_id}/result")

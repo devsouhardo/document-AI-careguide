@@ -219,7 +219,7 @@ def test_the_fingerprint_follows_everything_that_can_change_a_reply(
     monkeypatch.setattr(gemini, "MODEL", "another")
     assert now() != first
     monkeypatch.undo()
-    monkeypatch.setattr(gemini, "prompt", lambda: "another")
+    monkeypatch.setattr(gemini, "prompt", lambda name: "another")
     assert now() != first
 
 
@@ -308,7 +308,7 @@ def asked(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     """Answer every page as if it were the first page of the sample. Keeps the requests."""
     requests: list[dict[str, Any]] = []
 
-    def ask(request: dict[str, Any]) -> gemini.Answer:
+    def ask(request: dict[str, Any], shape: object) -> gemini.Answer:
         requests.append(request)
         return answer("normal")
 
@@ -351,7 +351,7 @@ def test_nothing_is_shown_before_reading_has_finished(db: Connection) -> None:
 def test_an_unusable_reply_is_kept_and_the_page_fails(
     db: Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(gemini, "ask", lambda request: answer("cut-off"))
+    monkeypatch.setattr(gemini, "ask", lambda request, shape: answer("cut-off"))
     document = add_document(db)
     upload(db, document, (FIXTURES / "trap-two-dates.pdf").read_bytes())
     worker.run()

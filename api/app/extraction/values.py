@@ -99,8 +99,32 @@ TIME = re.compile(
 )
 
 
-def day(text: str) -> date:
-    """`14/03/2026` can only be March. `03/04/2026` is March or April, so it is unclear."""
+type Order = Literal["dmy", "mdy", "ymd"]
+
+
+def day(text: str, usual: Order | None = None) -> date:
+    """`14/03/2026` can only be March. `03/04/2026` is March or April, so it is unclear, unless
+    the document's other dates show its usual order."""
+    possible = _days(text)
+    if len(set(possible.values())) == 1:
+        return next(iter(possible.values()))
+    if usual in possible:
+        return possible[usual]
+    raise Unclear
+
+
+def date_order(texts: Iterable[str]) -> Order | None:
+    """The order a document uses, when its unambiguous dates all agree."""
+    orders: set[Order] = set()
+    for text in texts:
+        possible = _days(text)
+        if len(possible) == 1 and re.fullmatch(r"\d+\D\d+\D\d+", text.strip()):
+            orders |= possible.keys()
+    return orders.pop() if len(orders) == 1 else None
+
+
+def _days(text: str) -> dict[Order, date]:
+    """What the text means in each order that makes sense."""
     plain = TIME.sub("", unicodedata.normalize("NFKC", text).strip()).lower()
     parts = re.split(r"[\s./,\-]+", WEEKDAY.sub("", plain).strip(" .,"))
     parts = [re.sub(r"^(\d{1,2})(?:st|nd|rd|th)$", r"\1", part) for part in parts if part != "of"]
@@ -108,11 +132,9 @@ def day(text: str) -> date:
         # 14Mar2026
         parts = re.findall(r"\d+|[a-z]+", parts[0]) if re.search("[a-z]", parts[0]) else parts
     if len(parts) != 3:
-        raise Unclear
-    possible = {found for order in ("dmy", "mdy", "ymd") if (found := _in_order(parts, order))}
-    if len(possible) != 1:
-        raise Unclear
-    return possible.pop()
+        return {}
+    orders: tuple[Order, ...] = ("dmy", "mdy", "ymd")
+    return {order: found for order in orders if (found := _in_order(parts, order))}
 
 
 def _in_order(parts: list[str], order: str) -> date | None:

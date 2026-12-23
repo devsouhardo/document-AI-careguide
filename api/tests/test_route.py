@@ -151,7 +151,7 @@ def test_when_the_ai_sees_another_total_ocr_settles_it(
 ) -> None:
     asked: list[dict[str, Any]] = []
 
-    def ask(request: dict[str, Any]) -> gemini.Answer:
+    def ask(request: dict[str, Any], shape: object) -> gemini.Answer:
         asked.append(request)
         return seen("840.00")
 
@@ -169,7 +169,7 @@ def test_when_the_ai_sees_another_total_ocr_settles_it(
 def test_the_hidden_total_never_wins_when_ocr_is_not_available(
     db: Connection, monkeypatch: pytest.MonkeyPatch, patched: bytes
 ) -> None:
-    monkeypatch.setattr(gemini, "ask", lambda request: seen("840.00"))
+    monkeypatch.setattr(gemini, "ask", lambda request, shape: seen("840.00"))
 
     total, page = run(db, patched)
 
@@ -183,7 +183,7 @@ def test_the_hidden_total_never_wins_when_ocr_is_not_available(
 def test_a_page_that_agrees_is_not_scanned(
     db: Connection, monkeypatch: pytest.MonkeyPatch, patched: bytes
 ) -> None:
-    monkeypatch.setattr(gemini, "ask", lambda request: seen("340.00"))
+    monkeypatch.setattr(gemini, "ask", lambda request, shape: seen("340.00"))
     run(db, patched)
 
     kinds = db.execute("SELECT DISTINCT kind FROM jobs ORDER BY kind").fetchall()

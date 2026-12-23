@@ -3,6 +3,7 @@
 import { type DragEvent, useId, useState } from "react";
 
 import { Result } from "../result/result";
+import { Sheets } from "../result/sheets";
 import type { Progress } from "./upload-file";
 import { type Upload, useUploads } from "./use-uploads";
 
@@ -107,6 +108,7 @@ function Row({
       {step === "done" && open && (
         <div className="result">
           <Result documentId={progress.document.id} />
+          {progress.document.page_count === null && <Sheets documentId={progress.document.id} />}
         </div>
       )}
       {step === "sending" && (
@@ -132,7 +134,8 @@ function words(progress: Progress): string {
       return progress.message;
     case "done": {
       const { page_count: pages, error } = progress.document;
-      return error ?? `Done, ${pages} ${pages === 1 ? "page" : "pages"}`;
+      if (error) return error;
+      return pages === null ? "Done" : `Done, ${pages} ${pages === 1 ? "page" : "pages"}`;
     }
   }
 }
