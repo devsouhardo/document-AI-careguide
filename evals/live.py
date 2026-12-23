@@ -104,7 +104,9 @@ def main(document: str) -> None:
         db.read_only = True
         found = measure(db, UUID(document))
     name = found["file"].removesuffix(".pdf")
-    path = RUNS / f"live-{found['read_at'][:10]}-{name}.json"
+    # With the time, so that a second run on the same day doesn't replace the first.
+    day, time = found["read_at"][:10], found["read_at"][11:16].replace(":", "")
+    path = RUNS / f"live-{day}-{time}-{name}.json"
     path.write_text(json.dumps(found, indent=1, ensure_ascii=False, default=str) + "\n")
     print(json.dumps(found, indent=1, ensure_ascii=False, default=str))
     print(f"\nSaved in {path.relative_to(ROOT)}")
