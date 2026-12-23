@@ -142,3 +142,64 @@ button,
   margin-top: 0.5rem;
   accent-color: var(--accent);
 }
+
+.files .result {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 0.5rem 0 1rem;
+}
+
+.invoice h2 {
+  margin: 1rem 0 0;
+  font-size: 1rem;
+}
+
+.invoice dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.invoice dt,
+.invoice th {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--quiet);
+}
+
+.invoice dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.invoice small {
+  display: block;
+  color: var(--quiet);
+}
+
+.invoice .bad {
+  color: var(--bad);
+}
+
+.lines {
+  overflow-x: auto;
+}
+
+.lines table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.lines th,
+.lines td {
+  padding: 0.375rem 0.75rem 0.375rem 0;
+  text-align: left;
+  vertical-align: top;
+  border-top: 1px solid var(--line);
+}
+
+.lines :is(th, td):not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

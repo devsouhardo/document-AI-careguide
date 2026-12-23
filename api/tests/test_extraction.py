@@ -145,13 +145,31 @@ def test_a_reply_in_another_shape_is_not_used(text: str) -> None:
         (429, {}, True),
         (503, {}, True),
         (400, {}, False),
-        (200, {}, False),
+        (200, {}, True),
         (200, said('{"invoices": []}', "SAFETY"), False),
     ],
 )
 def test_other_failures(status: int, reply: dict[str, Any], retry: bool) -> None:
     refused = gemini.understand(status, reply)
     assert (refused.outcome, refused.retry) == ("error", retry)
+
+
+def test_a_reply_in_pieces_is_put_together() -> None:
+    text = answer("normal").text or ""
+    pieces: list[dict[str, Any]] = [
+        {"candidates": [{"content": {"parts": [{"text": text[:50]}]}}]},
+        {
+            "candidates": [{"content": {"parts": [{"text": text[50:]}]}, "finishReason": "STOP"}],
+            "usageMetadata": {"promptTokenCount": 7},
+        },
+    ]
+    whole = gemini.join(pieces)
+
+    assert gemini.understand(200, whole) == answer("normal")
+    assert whole["usageMetadata"] == {"promptTokenCount": 7}
+    # The connection closed before the last piece.
+    assert gemini.understand(200, gemini.join(pieces[:1])).outcome == "error"
+    assert gemini.understand(200, gemini.join([])).outcome == "error"
 
 
 def changed(name: str, change: Callable[[dict[str, Any]], None]) -> PageReply:
