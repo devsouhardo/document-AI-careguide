@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ApiError, sayWhy, useApi } from "@/lib/api";
-import { count, type DocumentStatus, nextLook } from "@/lib/documents";
+import { count, type DocumentStatus, nextLook, noSuchFile } from "@/lib/documents";
 import type { Invoice } from "@/lib/results";
 import { RECONNECTING, usePolled } from "@/lib/use-polled";
 
@@ -24,7 +24,7 @@ export function ReviewView() {
 
 function Review({ id }: { id: string }) {
   const file = usePolled<DocumentStatus>(`/documents/${encodeURIComponent(id)}/status`, newsIn);
-  if (file.problem) return <p role="alert">{file.problem}</p>;
+  if (file.problem) return <p role="alert">{noSuchFile(file.problem)}</p>;
   if (!file.data) {
     return (
       <p role="status" className="quiet">

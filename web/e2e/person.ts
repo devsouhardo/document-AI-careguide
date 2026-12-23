@@ -18,6 +18,19 @@ export class Person {
     readonly page: Page,
   ) {}
 
+  signIn() {
+    return this.page.addInitScript((name) => localStorage.setItem("person", name), this.name);
+  }
+
+  /** One step of a path. The report has its name and a screenshot of how it ended. */
+  async step(name: string, body: () => Promise<void>) {
+    await base.step(name, async () => {
+      await body();
+      const picture = await this.page.screenshot();
+      await base.info().attach(name, { body: picture, contentType: "image/png" });
+    });
+  }
+
   /** What this person's pages should do: wait until told otherwise, or fail. */
   async orders(orders: { hold?: number[]; fail?: number[] }) {
     const response = await this.page.request.put(`${API}/e2e/orders/${this.name}`, {
@@ -59,8 +72,9 @@ export interface Answer {
 export const test = base.extend<{ person: Person }>({
   person: async ({ page }, provide, info) => {
     const name = `person-${info.testId}-${info.repeatEachIndex}`;
-    await page.addInitScript((name) => localStorage.setItem("person", name), name);
-    await provide(new Person(name, page));
+    const person = new Person(name, page);
+    await person.signIn();
+    await provide(person);
   },
 });
 
