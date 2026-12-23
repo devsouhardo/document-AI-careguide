@@ -6,13 +6,12 @@ could still be an item's number, so it takes more to prove that it is the quanti
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from decimal import Decimal
-from itertools import pairwise
 from typing import Any
 
 from app.checks import labels, sums
-from app.checks.evidence import Evidence, is_sign
+from app.checks.evidence import WORD_GAP, Evidence, gap, is_sign
 from app.checks.sums import Sum
 from app.extraction import values
 from app.extraction.places import Places, around
@@ -31,8 +30,9 @@ from app.schema.result import (
 
 NAME = "layout"
 WITH_CENTS = re.compile(r"\D*\d[\d.,' ]*[.,]\d\d\D*")
-# A row may go on with a line when it is hardly further away than the lines are from each other.
-NEAR = 1.3
+# Larger numbers beside the same item are rather the size of its pack, such as 250 and 500 g.
+COUNT = re.compile(r"\d{1,2}")
+SUMS = frozenset(labels.SUMS)
 
 
 class _Unproven(Exception):
@@ -70,6 +70,33 @@ def asked_together(value: Any) -> bool:
         return False
     return any(one.name == NAME and one.result == "not_checked" for one in value.checks) and all(
         one.result != "fail" for one in value.checks
+    )
+
+
+def after_change(invoice: Invoice, line: int | None, field: str) -> Invoice:
+    """Take back what rested on a value that a person changed. The page isn't read again here, so
+    nothing can prove the others anew, and they go to a person."""
+    if line is None and field == "currency":
+        # The sign itself was read, and only what it stands for was missing.
+        return invoice
+    changed: dict[str, Any] = {
+        name: _taken_back(getattr(invoice, name)) for name in ("invoice_number", "customer")
+    }
+    if isinstance(invoice.line_items, tuple) and (line is not None or field in SUMS):
+        changed["line_items"] = tuple(
+            one.model_copy(update={name: _taken_back(getattr(one, name)) for name in LINE})
+            for one in invoice.line_items
+        )
+    return invoice.model_copy(update=changed)
+
+
+def _taken_back(value: Any) -> Any:
+    checks = getattr(value, "checks", ())
+    if not any(one.name == NAME and one.result == "pass" for one in checks):
+        return value
+    note = _not_checked("You changed a value that this was worked out from")
+    return value.model_copy(
+        update={"checks": tuple(note if one.name == NAME else one for one in checks)}
     )
 
 
@@ -113,36 +140,55 @@ def _prove_row(page: Evidence, line: LineItem, currency: str | None) -> Box:
     read = [id(word) for box in boxes for word in page.places.within(box)]
     if len(read) != len(set(read)):
         raise _Unproven("Two values were read from the same spot")
+    if page.is_apart(page.places.within(name)):
+        raise _Unproven(f"{_quote(text)} may be two values")
     row = page.row(name)
-    if left := [word for word in row if id(word) not in read and not _is_mark(word, currency)]:
+    amounts = _amounts(line)
+    if left := [
+        word for word in row if id(word) not in read and not _is_mark(word, currency, amounts)
+    ]:
         raise _Unproven(f"The line also shows {_quote(' '.join(word.text for word in left))}")
     return around([word.box for word in row])
 
 
 def _prove_block(page: Evidence, rows: Sequence[Box]) -> None:
-    """No other row stands between the lines, or so close that it may go on with one of them."""
-    places = page.places
+    """Nothing may stand between the lines, or between them and what is known to come before and
+    after. At any distance, words there could go on with a line."""
+    drop = page.places.drop
     first, last = rows[0], rows[-1]
-    steps = [places.drop(one, two) for one, two in pairwise(rows)]
-    near = NEAR * min(steps, default=1.5 * (first.bottom - first.top))
-    for word in places.words:
-        if any(places.same_row(row, word.box) for row in rows):
-            continue
-        above, below = -places.drop(first, word.box), places.drop(last, word.box)
-        if above > near or below > near:
-            continue
-        if (above < 0 and below < 0) or not _is_labelled(page, word):
-            raise _Unproven(f"{_quote(word.text)} stands so near that it may belong to a line")
+    others = [
+        word
+        for word in page.places.words
+        if not any(page.places.same_row(row, word.box) for row in rows)
+    ]
+    above = [word for word in others if drop(first, word.box) < 0]
+    below = [word for word in others if drop(last, word.box) > 0]
+    unknown = [word for word in others if drop(first, word.box) >= 0 >= drop(last, word.box)]
+    if above:
+        nearest = max(above, key=lambda word: drop(first, word.box)).box
+        row = [word for word in above if page.places.same_row(nearest, word.box)]
+        unknown += [word for word in row if not _is_labelled(page, word, {*labels.HEADER, *SUMS})]
+    sums_below = [drop(last, word.box) for word in below if _is_labelled(page, word, SUMS)]
+    end = min(sums_below, default=float("inf"))
+    unknown += [
+        word for word in below if drop(last, word.box) < end and not _is_labelled(page, word, SUMS)
+    ]
+    if unknown:
+        shown = " ".join(word.text for word in unknown)
+        raise _Unproven(f"{_quote(shown)} may belong to a line")
 
 
-def _is_labelled(page: Evidence, word: Word) -> bool:
+def _is_labelled(page: Evidence, word: Word, fields: Collection[str]) -> bool:
     """Whether this row is a sum or a value of the whole receipt, such as `Tax 1.20`."""
     row = page.row(word.box)
     return any(letter.isdigit() for one in row for letter in one.text) and any(
-        labels.meanings(label.text) & {*labels.HEADER, *labels.SUMS}
-        and page.places.same_row(word.box, label.box)
+        labels.meanings(label.text) & set(fields) and page.places.same_row(word.box, label.box)
         for label in page.known
     )
+
+
+def _amounts(line: LineItem) -> list[Box]:
+    return [box for one in (line.unit_price, line.amount) if (box := _box(one))]
 
 
 # --- Each value --------------------------------------------------------------------------------
@@ -192,7 +238,10 @@ def _is_count(line: LineItem) -> bool:
 def _counts(lines: Sequence[LineItem]) -> bool:
     """Whether the first column can only be the quantity: an item stands there twice with other
     numbers, and its amounts differ in just that proportion. An item's number would be the same."""
-    if not all(_is_count(line) for line in lines):
+    if not all(
+        _is_count(line) and COUNT.fullmatch(str(getattr(line.quantity, "printed", "")))
+        for line in lines
+    ):
         return False
     boxes = [box for line in lines if (box := _box(line.quantity))]
     height = min(box.bottom - box.top for box in boxes)
@@ -220,11 +269,20 @@ def _counts(lines: Sequence[LineItem]) -> bool:
 
 def _nothing_else(page: Evidence, invoices: Sequence[Invoice]) -> list[Invoice]:
     """When every word of the page is explained, what wasn't read isn't printed either."""
+    if len(invoices) > 1 and any(
+        isinstance(one, PrintedValue)
+        for invoice in invoices
+        for one in (invoice.invoice_number, invoice.customer)
+    ):
+        # It could belong to another one of them.
+        return list(invoices)
     read: set[int] = set()
+    amounts: list[Box] = []
     currencies = {getattr(invoice.currency, "value", None) for invoice in invoices}
     for invoice in invoices:
         assert isinstance(invoice.line_items, tuple)  # noqa: S101 - its lines were proven
         for line in invoice.line_items:
+            amounts += _amounts(line)
             read |= {id(word) for box in _boxes(line) for word in page.places.within(box)}
         for name in HEADER:
             value = getattr(invoice, name)
@@ -235,16 +293,18 @@ def _nothing_else(page: Evidence, invoices: Sequence[Invoice]) -> list[Invoice]:
             ):
                 return list(invoices)
             words = page.places.within(box)
-            # A name copied from two rows may have taken the customer's with it.
-            if any(not page.places.same_row(words[0].box, word.box) for word in words):
+            # A name copied from two places may have taken the customer's with it.
+            if name in ("supplier", "customer") and page.is_apart(words):
                 return list(invoices)
             read |= {id(word) for word in words}
+            if name in SUMS:
+                amounts.append(box)
             for label in page.known:
                 beside = page.places.same_row(box, label.box) and label.box.left < box.left
                 if beside and labels.fit(name, label.text) == "yes":
                     read |= {id(word) for word in page.places.within(label.box)}
     if any(
-        id(word) not in read and not any(_is_mark(word, one) for one in currencies)
+        id(word) not in read and not any(_is_mark(word, one, amounts) for one in currencies)
         for word in page.places.words
     ):
         return list(invoices)
@@ -275,16 +335,24 @@ def _is_on_top(invoice: Invoice) -> bool:
 # --- Small parts -------------------------------------------------------------------------------
 
 
-def _is_mark(word: Word, currency: str | None) -> bool:
-    """A sign that needs no reading. `PEN` is also a word, so letters must be the currency."""
+def _is_mark(word: Word, currency: str | None, amounts: Sequence[Box]) -> bool:
+    """A sign that needs no reading. `CAD` is also a word, so letters must be the currency and
+    stand beside an amount."""
     if not is_sign(word.text):
         return False
     if not any(map(str.isalpha, word.text)):
         return True
+    near = WORD_GAP * (word.box.bottom - word.box.top)
+    if not any(gap(word.box, box) <= near for box in amounts if _is_level(word.box, box)):
+        return False
     try:
         return values.currency(word.text) == currency
     except values.Unclear:
         return False
+
+
+def _is_level(one: Box, other: Box) -> bool:
+    return one.top < other.bottom and other.top < one.bottom
 
 
 def _is_understood(value: Any) -> bool:

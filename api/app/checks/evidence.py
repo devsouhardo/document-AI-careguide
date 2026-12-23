@@ -9,6 +9,7 @@ import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cached_property
+from itertools import pairwise
 from typing import Any
 
 from app.checks import labels
@@ -163,7 +164,7 @@ class Evidence:
             return True
         height = box.bottom - box.top
         row = [word for word in self.row(box) if word not in here]
-        near = [word for word in row if _gap(word.box, box) <= WORD_GAP * height]
+        near = [word for word in row if gap(word.box, box) <= WORD_GAP * height]
         if any(is_number(word.text) for word in near):
             return True
         # `Total (USD)` says what the amount beside it is in.
@@ -248,6 +249,17 @@ class Evidence:
         above = [one for one in far if one[0] > height / 2]
         return min(above, key=lambda one: one[0])[1] if above else None
 
+    @staticmethod
+    def is_apart(words: Sequence[Word]) -> bool:
+        """Whether these words stand on several rows, or too far from each other to be one text."""
+        across = sorted(words, key=lambda word: word.box.left)
+        return any(
+            gap(one.box, other.box) > WORD_GAP * (one.box.bottom - one.box.top)
+            or one.box.bottom <= other.box.top
+            or other.box.bottom <= one.box.top
+            for one, other in pairwise(across)
+        )
+
     def _in_a_row(self, label: Label) -> bool:
         """Whether other labels stand beside this one, as they do above a row of values."""
         return any(one.box != label.box and self._level(label.box, one.box) for one in self.known)
@@ -277,7 +289,7 @@ class Evidence:
                 if (
                     id(other) in left
                     and other.box.left >= last.left
-                    and _gap(last, other.box) <= WORD_GAP * height
+                    and gap(last, other.box) <= WORD_GAP * height
                 ):
                     phrase.append(left.pop(id(other)))
             phrases.append(phrase)
@@ -362,7 +374,7 @@ class Evidence:
         phrase: list[Word] = []
         for word in reversed(words):
             height = word.box.bottom - word.box.top
-            if phrase and _gap(word.box, phrase[0].box) > WORD_GAP * height:
+            if phrase and gap(word.box, phrase[0].box) > WORD_GAP * height:
                 break
             phrase.insert(0, word)
         for start in range(len(phrase)):
@@ -498,7 +510,7 @@ def _text(words: Sequence[Word]) -> str:
     return " ".join(word.text for word in words)
 
 
-def _gap(one: Box, other: Box) -> float:
+def gap(one: Box, other: Box) -> float:
     return max(0.0, other.left - one.right, one.left - other.right)
 
 

@@ -1,13 +1,16 @@
 """What the layout of a receipt proves about lines without column headings, and what it can't."""
 
+from datetime import UTC, datetime
 from typing import Any
+from uuid import uuid4
 
 import pytest
 
 from app.checks.layout import NAME, asked_together
+from app.corrections.decide import with_value
 from app.extraction.interpret import read_page
 from app.extraction.reply import PageReply
-from app.schema.result import LINE, Invoice, LineItem
+from app.schema.result import LINE, Decision, Invoice, LineItem
 from tests.test_evidence import Row, copied, printed
 
 type Page = tuple[Row, ...]
@@ -103,9 +106,12 @@ def test_the_number_of_a_line_or_an_item_is_not_a_quantity(numbers: str) -> None
         (rows((*SOLD[:2], ("Flat white", "1", "4.40", "4.50"))), 'also shows "4.40"'),
         # A part of the description that it left out.
         (rows((SOLD[0], ("Banana bread toasted", *SOLD[1][1:]), SOLD[2])), 'shows "toasted"'),
-        ((*rows(SOLD[:1]), ((0.35, "oat milk"),), *rows(SOLD[1:])), '"oat" stands so near'),
-        ((*rows(), ((0.35, "to go"),)), '"to" stands so near'),
-        ((((0.35, "Large"),), *rows()), '"Large" stands so near'),
+        (
+            (*rows(SOLD[:1]), ((0.35, "oat milk"),), *rows(SOLD[1:])),
+            '"oat milk" may belong to a line',
+        ),
+        ((*rows(), ((0.35, "to go"),)), '"to go" may belong to a line'),
+        ((((0.35, "Large"),), *rows()), '"Large" may belong to a line'),
     ],
 )
 def test_something_left_over_proves_nothing(page: Page, why: str) -> None:
@@ -169,6 +175,147 @@ def test_a_name_copied_from_two_rows_leaves_the_customer_open() -> None:
     found = read(page, supplier="Corner Cafe Ana Example")
 
     assert found.invoice_number.status == found.customer.status == "needs_review"
+
+
+def one_line(*between: Row, name: str = "Coffee", before: tuple[Row, ...] = ()) -> Page:
+    line = ((0.35, name), (0.7, "3.00"))
+    return (*SHOP, *before, line, *between, ((0.3, "TOTAL"), (0.7, "3.00")))
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        one_line((), (), ((0.35, "oat milk"),), ()),
+        one_line((), before=(((0.35, "Large"),), (), ())),
+        # As far as it may be, nothing says that it isn't part of the line.
+        (*SHOP, *rows(), (), (), ((0.35, "oat milk"),), *END),
+    ],
+)
+def test_words_on_the_way_to_the_sum_leave_the_lines_open(page: Page) -> None:
+    if page[-1] == END[-1]:
+        found = read(page)
+    else:
+        found = read(page, (("Coffee", None, None, "3.00"),), total="3.00", currency=None)
+    assert confirmed(found, "description") == {False}
+
+
+def test_a_line_alone_is_proven_when_the_sum_comes_next() -> None:
+    sold = (("Coffee", None, None, "3.00"),)
+    assert confirmed(read(one_line((), ()), sold, total="3.00", currency=None), "description") == {
+        True
+    }
+
+
+def test_two_names_far_apart_on_one_row_leave_the_customer_open() -> None:
+    page = (((0.3, "Corner Cafe"), (0.7, "Ana Example")), *SHOP[1:], *rows(), *END)
+    found = read(page, supplier="Corner Cafe Ana Example")
+
+    assert found.invoice_number.status == found.customer.status == "needs_review"
+
+
+def test_two_texts_far_apart_are_not_one_description() -> None:
+    page = (*SHOP, ((0.3, "Coffee"), (0.5, "Takeaway"), (0.7, "3.00")), one_line()[-1])
+    sold = (("Coffee Takeaway", None, None, "3.00"),)
+    assert confirmed(read(page, sold, total="3.00", currency=None), "description") == {False}
+
+
+@pytest.mark.parametrize(
+    ("line", "proven"),
+    [
+        (((0.3, "CAD drawing"), (0.7, "3.00")), False),
+        # Beside a quantity it isn't beside an amount.
+        (((0.3, "3 CAD drawing"), (0.7, "3.00")), False),
+        (((0.3, "drawing"), (0.67, "CAD 3.00")), True),
+    ],
+)
+def test_a_currency_counts_as_a_sign_only_beside_an_amount(line: Row, proven: bool) -> None:
+    page = (*SHOP, line, (), ((0.3, "TOTAL"), (0.67, "CAD 3.00")))
+    count = "3" if line[0][1].startswith("3") else None
+    sold = (("drawing", count, None, "3.00"),)
+    found = read(page, sold, total="3.00", currency="CAD")
+
+    assert confirmed(found, "description") == {proven}
+
+
+def test_sizes_of_a_pack_are_not_quantities() -> None:
+    sold = (("Olive oil", "250", None, "4.50"), ("Olive oil", "500", None, "9.00"))
+    page = (*SHOP, *rows(sold), (), ((0.3, "TOTAL"), (0.7, "13.50")))
+    found = read(page, sold, total="13.50", currency=None)
+
+    assert confirmed(found, "description") == {True}
+    assert confirmed(found, "quantity") == {False}
+
+
+def test_a_customer_of_the_other_receipt_leaves_this_one_open() -> None:
+    """It could be this one's. When a person then moves it, nothing here would change."""
+    sold = (("Green salad", None, None, "9.00"), ("Lentil soup", None, None, "6.00"))
+    other: Page = (
+        ((0.3, "Dune Deli"),),
+        ((0.3, "Date"), (0.4, "2 May 2026")),
+        (),
+        *rows(sold),
+        (),
+        ((0.3, "TOTAL"), (0.65, "$"), (0.7, "15.00")),
+    )
+    named = {"supplier": "Dune Deli", "invoice_date": "2 May 2026", "total": "15.00"}
+
+    def second(*between: Row, customer: str | None) -> Invoice:
+        words = printed((*SHOP, *rows(), *END, (), (), *between, *other))
+        both = (reply(customer=customer).invoices[0], reply(sold, **named).invoices[0])
+        return read_page(PageReply(invoices=both), words, 1)[1].invoice
+
+    assert second(customer=None).customer.status == "confirmed"
+    found = second(((0.3, "Ana Example"),), customer="Ana Example")
+    assert confirmed(found, "description") == {True}
+    assert found.customer.status == "needs_review"
+
+
+# --- After a person changed something -----------------------------------------------------------
+
+
+def change(invoice: Invoice, line: int | None, field: str, text: str | None) -> Invoice:
+    decision = Decision(id=uuid4(), before=None, by="ana", at=datetime.now(UTC))
+    return with_value(invoice, line, field, text, decision)
+
+
+@pytest.mark.parametrize(
+    ("line", "field", "text"),
+    [
+        (0, "amount", "13.60"),
+        (0, "description", "Flat white, large"),
+        (0, "quantity", "4"),
+        (0, "unit_price", "4.50"),
+        (None, "total", "28.60"),
+        (None, "tax", "1.00"),
+    ],
+)
+def test_a_change_takes_back_what_rested_on_it(line: int | None, field: str, text: str) -> None:
+    found = change(read(), line, field, text)
+
+    assert getattr(lines(found)[0] if line == 0 else found, field).status == "confirmed"
+    for name in ("description", "quantity", "unit_price"):
+        value = getattr(lines(found)[1], name)
+        assert value.status == "needs_review", name
+        assert layout(value)[0] == "not_checked"
+    assert found.invoice_number.status == found.customer.status == "needs_review"
+
+
+def test_accepting_a_value_takes_nothing_back() -> None:
+    found = change(read(), 0, "amount", "13.50")
+    assert confirmed(found, "description") == {True}
+    assert found.customer.status == "confirmed"
+
+
+def test_another_shop_takes_back_only_what_is_not_printed() -> None:
+    found = change(read(), None, "supplier", "Corner Cafe Ltd")
+    assert confirmed(found, "description") == {True}
+    assert found.invoice_number.status == found.customer.status == "needs_review"
+
+
+def test_naming_the_currency_takes_nothing_back() -> None:
+    found = change(read(), None, "currency", "USD")
+    assert confirmed(found, "description") == {True}
+    assert found.customer.status == "confirmed"
 
 
 def test_a_number_that_could_be_the_price_leaves_the_price_open() -> None:

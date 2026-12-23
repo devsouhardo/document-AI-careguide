@@ -29,6 +29,16 @@ It takes only values that lack nothing but a heading, and refuses the whole answ
 
 The answer is the invoice as it is now. The [sums](extraction.md#does-it-add-up) and the search for duplicates have run again, so a change that breaks another sum shows at once. Checks of how the old text was read are dropped with that text.
 
+What the [layout of a receipt](extraction.md#lines-without-column-headings) proved is taken back when a value it rested on changes, and is asked about again:
+
+| Changed | No longer confirmed by the layout |
+| --- | --- |
+| Any value of a line, the subtotal, the tax or the total | Every value of the lines, and a missing invoice number or customer |
+| The supplier, customer, number or date | A missing invoice number or customer |
+| The currency | Nothing. The sign was read, and only its meaning was missing |
+
+Accepting a value changes nothing here, and what a person decided stays decided.
+
 The value then has a `decision` with what was read before, who decided and when, and counts as `confirmed`. The first reading stays the original, however often it is changed.
 
 ## When the file is read again

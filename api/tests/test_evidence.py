@@ -180,17 +180,16 @@ def test_a_part_of_a_number_is_not_that_number() -> None:
     assert "less than zero" in (problem(read(negative).total, "position") or "")
 
 
-def test_without_a_label_no_number_is_confirmed() -> None:
+def test_without_a_label_nothing_is_confirmed() -> None:
     page = without("Total", "Invoice date", "Description", "Qty", "Unit price", "Amount")
     invoice = read(page)
 
     assert result_of(invoice.total) == result_of(invoice.invoice_date) == "not_checked"
     assert isinstance(invoice.line_items, tuple)
     for line in invoice.line_items:
-        assert {result_of(getattr(line, name)) for name in LINE} == {"not_checked"}
-        assert {getattr(line, name).status for name in LINE[1:]} == {"needs_review"}
-        # The lines add up to the subtotal, and these are all the words in them.
-        assert result_of(line.description, "layout") == "pass"
+        for name in LINE:
+            value = getattr(line, name)
+            assert (result_of(value), value.status) == ("not_checked", "needs_review")
 
 
 @pytest.mark.parametrize("label", ["Zahlbetrag", "Grand sum of it all:"])
