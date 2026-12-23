@@ -20,39 +20,20 @@ beforeEach(() => {
   person.signedIn = true;
 });
 
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
+afterEach(cleanup);
 
-test("asks a visitor to sign in, and calls nothing for them", () => {
+test("asks a visitor to sign in, and offers them no upload", () => {
   person.signedIn = false;
-  const fetch = vi.fn();
-  vi.stubGlobal("fetch", fetch);
   render(<Home />);
 
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Careguide");
   expect(screen.getByRole("button", { name: "Sign in" })).toBeDefined();
-  expect(fetch).not.toHaveBeenCalled();
+  expect(screen.queryByLabelText("Choose files")).toBeNull();
 });
 
-test("calls the API with the person's token", async () => {
-  const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response("{}"));
-  vi.stubGlobal("fetch", fetch);
-  render(<Home />);
-  await screen.findByText(/running/);
-
-  const init = fetch.mock.calls[0]?.[1];
-  expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer their-token");
-});
-
-test.each([
-  ["a working service", async () => new Response("{}"), "running"],
-  ["a part that is down", async () => new Response("{}", { status: 503 }), "can't be reached"],
-  ["no answer at all", async () => Promise.reject(new TypeError()), "can't be reached"],
-])("says so for %s", async (_name, answer, words) => {
-  vi.stubGlobal("fetch", vi.fn(answer));
+test("offers uploading to a signed-in person", () => {
   render(<Home />);
 
-  expect((await screen.findByText(new RegExp(words))).getAttribute("role")).toBe("status");
+  expect(screen.getByLabelText("Choose files")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
 });

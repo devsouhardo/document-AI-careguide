@@ -19,6 +19,13 @@ from tests.test_database import add_document
 
 client = TestClient(app)
 
+
+def add_finished_document(db: Connection, owner: str) -> UUID:
+    document = add_document(db, owner)
+    db.execute("UPDATE documents SET status = 'done' WHERE id = %s", [document])
+    return document
+
+
 # Open to anyone, on purpose.
 PUBLIC = {
     ("GET", "/health"),
@@ -31,7 +38,9 @@ PUBLIC = {
 # Every other endpoint, and how to make the record it loads. None when it loads no record.
 PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
     ("GET", "/ready"): None,
+    ("POST", "/documents"): None,
     ("GET", "/documents/{document_id}"): add_document,
+    ("POST", "/documents/{document_id}/complete"): add_finished_document,
 }
 
 

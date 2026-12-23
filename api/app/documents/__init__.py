@@ -1,16 +1,53 @@
-"""Uploaded files. Uploading arrives with #13."""
+"""Uploaded files. See docs/uploads.md."""
 
+import re
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import AfterValidator, BaseModel, Field
 
 from app.auth import Owner, load
 from app.db import connect
+from app.documents import uploads
 
 router = APIRouter(prefix="/documents", tags=["documents"])
+
+
+def _bare_name(name: str) -> str:
+    """Only the name, for showing. Never a folder, and never used to find the stored file."""
+    name = re.sub(r"[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]", "", re.split(r"[/\\]", name)[-1])
+    if not name.strip():
+        raise ValueError("a file needs a name")
+    return name.strip()
+
+
+class NewFile(BaseModel):
+    filename: Annotated[str, Field(max_length=255), AfterValidator(_bare_name)]
+    size_bytes: int = Field(ge=0)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class NewFiles(BaseModel):
+    files: list[NewFile] = Field(min_length=1, max_length=20)
+
+
+class UploadLink(BaseModel):
+    """Send the file with PUT and exactly these headers."""
+
+    url: str
+    headers: dict[str, str]
+
+
+class Begun(BaseModel):
+    """Either an ID with a link, or the reason this one file can't be uploaded."""
+
+    filename: str
+    id: UUID | None = None
+    upload: UploadLink | None = None
+    error: str | None = None
+    duplicate_of: UUID | None = None
 
 
 class Document(BaseModel):
@@ -20,6 +57,26 @@ class Document(BaseModel):
     page_count: int | None
     error: str | None
     created_at: datetime
+
+
+@router.post("", status_code=201)
+def begin_uploads(new: NewFiles, owner: Owner) -> list[Begun]:
+    """Return a short-lived upload link for each file, in the same order."""
+    with connect() as db:
+        begun = [
+            uploads.begin(db, owner, file.filename, file.size_bytes, file.sha256)
+            for file in new.files
+        ]
+    return [Begun.model_validate(one) for one in begun]
+
+
+@router.post("/{document_id}/complete", response_model=Document)
+def complete_upload(document_id: UUID, owner: Owner) -> dict[str, Any]:
+    """Check the stored file and start processing. Calling it again changes nothing."""
+    with connect() as db:
+        document = load(db, "documents", document_id, owner)
+    uploads.complete(document)
+    return get_document(document_id, owner)
 
 
 @router.get("/{document_id}", response_model=Document)

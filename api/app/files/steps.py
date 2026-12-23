@@ -23,6 +23,12 @@ _folder = Path(tempfile.gettempdir()) / f"careguide-worker-{os.getpid()}"
 
 def open_file(job: Job) -> Save:
     """Check that the file opens, count its pages and queue one task for each."""
+    with connect() as db:
+        row = db.execute(
+            "SELECT content_type FROM documents WHERE id = %s", [job.document_id]
+        ).fetchone()
+    if row and row["content_type"] != "application/pdf":
+        raise JobError("Only PDF files can be read so far", retry=False)
     try:
         pages = pdf.count_pages(download(job.document_id))
     except UnreadableFile as error:

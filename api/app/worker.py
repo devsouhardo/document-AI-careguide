@@ -6,6 +6,7 @@ import traceback
 from collections.abc import Mapping
 from datetime import timedelta
 
+from app.documents.uploads import remove_unfinished
 from app.files import steps
 from app.jobs import Job, JobError, Step, start_worker
 from app.jobs.queue import TRIES, claim, fail, finish, next_due
@@ -23,6 +24,8 @@ NAP = timedelta(seconds=10)
 
 def run(known: Mapping[str, Step] = STEPS, shift: timedelta = SHIFT) -> int:
     """Return how many tasks were done."""
+    if removed := remove_unfinished():
+        log.info("Removed unfinished uploads: %d", removed)
     done = 0
     ends = time.monotonic() + shift.total_seconds()
     while True:
