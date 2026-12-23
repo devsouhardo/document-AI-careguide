@@ -13,4 +13,12 @@ Everything is the real thing (website, API, database, storage, queue and worker)
 
 - Every test is a new person, so tests can't see each other's files and can run at the same time.
 - `person.orders({ hold: [4], fail: [2] })` makes page 4 wait until told otherwise and page 2 fail. That is how a test looks at a file that is half read, without a fixed wait.
-- Nothing is retried. When a test fails, its screenshot, the step it stopped at and a full trace are in `web/e2e/results`. In CI they are in the `browser-tests` artifact.
+- Nothing is retried, and nothing waits for a fixed time: a test waits until what it expects is there.
+- `person.step("upload", …)` names a step and keeps a screenshot of how it ended. In CI, the report with every step is in the `browser-tests` artifact for a week. When a test fails, the report also has the step it stopped at, its screenshot and a full trace. Locally they are in `web/e2e/results`.
+
+| File | Tests |
+| --- | --- |
+| [`main.spec.ts`](../web/e2e/main.spec.ts) | The main paths: upload and progress, fixing a value, a corrupted file, retrying a page, a second person |
+| [`review.spec.ts`](../web/e2e/review.spec.ts) | Clearing a file by keyboard, where the mark lands, and that every page works for everyone in light and dark |
+
+The saved replies prove that the parts fit together, not that Google still answers the same. The [live check](deploy.md) after each deployment covers that.

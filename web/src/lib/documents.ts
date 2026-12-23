@@ -65,6 +65,11 @@ export function describe(document: StoredDocument): string {
   }
 }
 
+/** The API gives the same answer for a file that is someone else's. */
+export function noSuchFile(problem: string): string {
+  return problem === "Not found" ? "There is no such file." : problem;
+}
+
 /** Nothing for the first try, so that a number means that trying again hasn't helped. */
 export function tries(attempts: number): string {
   return attempts > 1 ? ` (tried ${attempts} times)` : "";

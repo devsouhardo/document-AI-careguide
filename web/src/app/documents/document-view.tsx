@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
-import { count, describe, type DocumentStatus, nextLook, tries } from "@/lib/documents";
+import { count, describe, type DocumentStatus, nextLook, noSuchFile, tries } from "@/lib/documents";
 import { RECONNECTING, usePolled } from "@/lib/use-polled";
 
 import { Result } from "../result/result";
@@ -25,7 +25,7 @@ function OneDocument({ id }: { id: string }) {
     newsIn,
   );
   if (!data) {
-    if (problem) return <p role="alert">{problem === "Not found" ? "There is no such file." : problem}</p>;
+    if (problem) return <p role="alert">{noSuchFile(problem)}</p>;
     return (
       <p role="status" className="quiet">
         {reconnecting ? RECONNECTING : "Loading…"}
