@@ -23,6 +23,8 @@ make eval-compare BEFORE=evals/runs/one.json AFTER=evals/runs/two.json
 
 [`planted/`](planted/README.md) plants mistakes in correct readings and counts what the checks notice. It runs in CI.
 
+[`grouping/`](grouping/README.md) combines known invoices into mixed files and counts how their pages are grouped. It runs in CI too.
+
 ## What is scored
 
 [`score.py`](score.py) compares every labelled value of a file with what the system found: the eight fields of each invoice, and the four of each line.

@@ -1,0 +1,12 @@
+{
+ "model": "gemini-3.1-flash-lite",
+ "prompt": "read-invoice-v1",
+ "outcome": "ok",
+ "text": "{\n  \"invoices\": [\n    {\n      \"invoice_number\": {\n        \"printed\": \"F81-0002\",\n        \"why_empty\": null,\n        \"label\": \"Reference\"\n      },\n      \"invoice_date\": {\n        \"printed\": \"2026-06-08\",\n        \"why_empty\": null,\n        \"label\": \"Date of issue\"\n      },\n      \"supplier\": {\n        \"printed\": \"Alder Stationery Ltd\",\n        \"why_empty\": null,\n        \"label\": null\n      },\n      \"customer\": {\n        \"printed\": \"Example Clinic\",\n        \"why_empty\": null,\n        \"label\": \"Customer\"\n      },\n      \"currency\": {\n        \"printed\": \"EUR\",\n        \"why_empty\": null,\n        \"label\": \"Currency\"\n      },\n      \"subtotal\": {\n        \"printed\": null,\n        \"why_empty\": \"not_printed\",\n        \"label\": null\n      },\n      \"tax\": {\n        \"printed\": null,\n        \"why_empty\": \"not_printed\",\n        \"label\": null\n      },\n      \"total\": {\n        \"printed\": \"475.00\",\n        \"why_empty\": null,\n        \"label\": \"Amount payable\"\n      },\n      \"columns\": {\n        \"description\": \"Description\",\n        \"quantity\": \"Qty\",\n        \"unit_price\": \"Unit price\",\n        \"amount\": \"Amount\"\n      },\n      \"lines\": [\n        {\n          \"description\": {\n            \"printed\": \"Hedge trimming\",\n            \"why_empty\": null\n          },\n          \"quantity\": {\n            \"printed\": \"5\",\n            \"why_empty\": null\n          },\n          \"unit_price\": {\n            \"printed\": \"95.00\",\n            \"why_empty\": null\n          },\n          \"amount\": {\n            \"printed\": \"475.00\",\n            \"why_empty\": null\n          }\n        }\n      ]\n    }\n  ]\n}",
+ "problem": null,
+ "retry": false,
+ "limit": null,
+ "input_tokens": 1832,
+ "output_tokens": 493,
+ "milliseconds": 3357
+}

@@ -105,7 +105,7 @@ Pages in a mixed-up order aren't sorted. Their pieces are flagged.
 | --- | --- |
 | `used` | It is part of an invoice |
 | `irrelevant` | It is empty, or has no invoice |
-| `flagged` | It has a total but no invoice was found, a row is missing, or a scan shows nothing |
+| `flagged` | It has a total or a column of amounts but no invoice was found, a row is missing, or a scan shows nothing |
 | `failed` | It couldn't be read, with the reason |
 
 A file with failed pages is `done`, and its `error` says "Partly done" and names them. If the page after an invoice failed and the invoice has no total yet, the invoice is flagged too.

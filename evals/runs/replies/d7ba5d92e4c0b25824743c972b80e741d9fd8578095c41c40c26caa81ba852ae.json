@@ -1,0 +1,12 @@
+{
+ "model": "gemini-3.1-flash-lite",
+ "prompt": "read-invoice-v1",
+ "outcome": "ok",
+ "text": "{\n  \"invoices\": []\n}",
+ "problem": null,
+ "retry": false,
+ "limit": null,
+ "input_tokens": 1917,
+ "output_tokens": 10,
+ "milliseconds": 3089
+}
