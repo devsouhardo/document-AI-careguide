@@ -16,3 +16,4 @@ One page per subject, added by the issue that builds it:
 | [`browser-tests.md`](browser-tests.md) | #36 |
 | [`corrections.md`](corrections.md) | #37 |
 | [`review.md`](review.md) | #38 |
+| [`comparisons.md`](comparisons.md) | #42 |
