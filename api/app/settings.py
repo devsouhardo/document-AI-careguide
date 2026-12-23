@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     bucket: str
     # Where the website is served from. Browsers on any other site can't call the API.
     site_origin: str
+    # The Clerk app that signs people in. Tokens from any other are refused.
+    clerk_issuer: str
     # Set only for local work and tests, where a stand-in replaces Google Cloud Storage.
     storage_emulator_url: str | None = None
 

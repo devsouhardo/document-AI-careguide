@@ -73,6 +73,8 @@ Settings that aren't secret:
 | --- | --- | --- |
 | `BUCKET` | Bucket that holds uploaded files | `.env.example`, GitHub Actions variables |
 | `SITE_ORIGIN` | The website allowed to call the API | `.env.example`, GitHub Actions variables |
+| `CLERK_ISSUER` | The Clerk app whose tokens the API accepts | `.env.example`, GitHub Actions variables |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | The same Clerk app, for the website | `.env.example`, GitHub Actions variable `CLERK_PUBLISHABLE_KEY` |
 | `STORAGE_EMULATOR_URL` | Local stand-in for the bucket | `.env.example` only |
 
 To add one: set it in Doppler, add its name to this table and to `api/app/settings.py`, and put a harmless local default in `.env.example` if one exists. Never commit a real value: only `.env.example` is tracked, and CI scans every commit.

@@ -11,6 +11,7 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from app.db import Connection, connect
 from app.db.migrate import migrate
 from app.settings import get_settings
+from tests.auth import Keys
 
 SERVER = get_settings().database_url
 if conninfo_to_dict(SERVER).get("host") not in ("localhost", "127.0.0.1"):
@@ -39,6 +40,12 @@ def database() -> str:
     os.environ["DATABASE_URL"] = url
     get_settings.cache_clear()
     return url
+
+
+@pytest.fixture(autouse=True)
+def clerk(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Accept tokens from tests/auth.py, so no test needs the network."""
+    monkeypatch.setattr("app.auth.token.signing_keys", Keys)
 
 
 @pytest.fixture

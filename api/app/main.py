@@ -1,13 +1,15 @@
 import logging
 
 import psycopg
-from fastapi import FastAPI, Response
+from fastapi import APIRouter, Depends, FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from google.api_core.exceptions import GoogleAPIError
 from google.auth.exceptions import GoogleAuthError
 from requests import RequestException
 
+from app.auth.token import owner
 from app.db import connect
+from app.documents import router as documents
 from app.settings import get_settings
 from app.storage import bucket
 
@@ -28,7 +30,12 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/ready")
+# Everything below needs a signed-in person.
+private = APIRouter(dependencies=[Depends(owner)])
+private.include_router(documents)
+
+
+@private.get("/ready")
 def ready(response: Response) -> dict[str, bool]:
     """Says whether the database and the bucket answer. Wakes the database, so call it rarely."""
     parts = {"database": _database_answers(), "storage": _storage_answers()}
@@ -53,3 +60,6 @@ def _storage_answers() -> bool:
     except GoogleAPIError, GoogleAuthError, RequestException:
         log.exception("The bucket did not answer")
         return False
+
+
+app.include_router(private)
