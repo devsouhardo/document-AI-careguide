@@ -14,7 +14,7 @@ All need a [token](auth.md), and someone else's file is `404`.
 
 `limit` is at most 100. When `next` isn't null, send it as `before` for older files. A file whose upload never finished isn't listed.
 
-`to_review` counts what a person should still check: every value that is `needs_review`, every invoice with a failed check about the invoice as a whole, and every correction that no longer fits. A possible duplicate is shown with the result, but isn't counted.
+`to_review` counts the questions a person should still answer: every value that is `needs_review`, every invoice with a failed check about the invoice as a whole, and every correction that no longer fits. A possible duplicate is shown with the result, but isn't counted. Values in the lines of one invoice that lack nothing but a [column heading](extraction.md#lines-without-column-headings) count as one question together.
 
 ## Status
 

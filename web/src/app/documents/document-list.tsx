@@ -61,7 +61,7 @@ function Row({ document }: { document: StoredDocument }) {
         {filename}
       </Link>
       <span className="state">{describe(document)}</span>
-      {left > 0 && <span className="left">{count(left, "value")} to check</span>}
+      {left > 0 && <span className="left">{count(left, "question")}</span>}
       {left === 0 && status === "done" && <span className="left quiet">Nothing to check</span>}
     </li>
   );

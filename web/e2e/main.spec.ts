@@ -11,7 +11,7 @@ const invoice = (page: Page, number: number) =>
 
 /** Skips to the wrong total of the receipt and corrects it, with the keyboard alone. */
 async function fixTheTotal(page: Page) {
-  await page.getByRole("link", { name: /^Check \d+ values$/ }).focus();
+  await page.getByRole("link", { name: /^Answer \d+ questions$/ }).focus();
   await page.keyboard.press("Enter");
   const question = page.locator("[role=group]");
   await expect(question).toBeFocused();
@@ -61,7 +61,7 @@ test("upload the 5-page file, watch its progress and see the results", async ({ 
 
   await person.step("back in the list", async () => {
     await page.getByRole("link", { name: "All files" }).click();
-    await expect(row(page, "sample.pdf")).toContainText(/Done, 5 pages\d+ values to check/);
+    await expect(row(page, "sample.pdf")).toContainText(/Done, 5 pages\d+ questions/);
   });
 });
 

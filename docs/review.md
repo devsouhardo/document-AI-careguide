@@ -2,7 +2,8 @@
 
 `/review?id=…` asks one question at a time about the values that couldn't be confirmed, with the evidence beside it. The parts are in [`web/src/app/review/`](../web/src/app/review/).
 
-- **What is asked.** [`questions.ts`](../web/src/app/review/questions.ts) picks the same items that `to_review` [counts](documents.md#the-list), in reading order: corrections that no longer fit, doubts about an invoice as a whole, then its values. There is no way to accept them all at once.
+- **What is asked.** [`questions.ts`](../web/src/app/review/questions.ts) picks the same items that `to_review` [counts](documents.md#the-list), in reading order: corrections that no longer fit, doubts about an invoice as a whole, then its values. There is no way to accept the whole file at once.
+- **Lines without column headings**, as on a till receipt, are one question for each invoice. It shows every line, and the values that the answer covers are links: choosing one asks about it alone, so it can be fixed, and then the rest is asked again. Accepting names exactly the values that were shown. A value with a failed check is never among them, and gets a question of its own.
 - **The reason** is the detail of each failed check, such as "The lines add up to 24.00, not 26.00". When two readings disagree, that detail has both.
 - **The spot.** `GET /documents/{id}/pages/{n}/image` gives a link to the page's picture that works for 15 minutes. The mark is drawn from the value's `box`, which is in fractions of that same picture, so it also fits scans that were straightened and pages that are stored sideways. Without a box the whole page is shown and the reason said; a spot is never guessed. For a spreadsheet, the row is shown with its cell marked.
 - **Answers** go to [`PATCH /invoices/{id}`](corrections.md). The invoice that comes back has been checked again, so fixing one value can settle others. If someone changed it in the meantime, the page shows it as it is now and asks again.

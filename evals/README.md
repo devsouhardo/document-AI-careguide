@@ -60,7 +60,7 @@ It only reads the live database, and saves when the first and last task of each 
 ## The two numbers that matter
 
 - **Silent errors:** values that are not right and not flagged, out of all values not flagged. These are the mistakes nobody would look for. An overlooked invoice is silent, because no flag points at it.
-- **Sent to review:** the share of values flagged for a person.
+- **Sent to review:** the share of values flagged for a person. Several of them can be [one question](../docs/documents.md#the-list), which this share doesn't show.
 
 They are always shown together, because either one alone is easy to cheat. Flagging everything gives no silent errors and 100% review.
 

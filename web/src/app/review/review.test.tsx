@@ -1,7 +1,7 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import type { Invoice, LostCorrection, Results, Value } from "@/lib/results";
+import type { Invoice, Line, LostCorrection, Results, Value } from "@/lib/results";
 
 import { itemsOf } from "./questions";
 import { ReviewView } from "./review-view";
@@ -92,7 +92,7 @@ const press = (key: string, more = {}) => act(async () => void fireEvent.keyDown
 test("asks one question at a time, with the reason and the spot, and goes on by itself", async () => {
   render(<ReviewView />);
   await screen.findByRole("heading", { name: "Tax" });
-  expect(document.activeElement).toBe(group());
+  await waitFor(() => expect(document.activeElement).toBe(group()));
   expect(screen.getByText("Nothing else in the file confirms this")).toBeDefined();
   expect((await screen.findByTestId("mark")).style.top).toBe("20%");
 
@@ -100,7 +100,7 @@ test("asks one question at a time, with the reason and the spot, and goes on by 
   expect(screen.getByRole("heading", { name: "Total" })).toBeDefined();
   expect(document.activeElement).toBe(group());
   expect(screen.getByText("The lines add up to 940.00, not 950.00")).toBeDefined();
-  expect(screen.getByRole("status").textContent).toBe("1 value left to check");
+  expect(screen.getByRole("status").textContent).toBe("1 question left");
   expect(sent).toEqual([
     ["PATCH", "/invoices/i", { revision: 4, field: "tax", line: null, action: "accept" }],
   ]);
@@ -203,4 +203,89 @@ test("asks what the API counts as open", () => {
   // Something that is missing may still be on a page that is being read.
   expect(open(false, { checks: [joined] })).toEqual(["Total"]);
   expect(open(true, { line_items: missing })).toEqual(["Tax", "Total", "Lines"]);
+});
+
+const unheaded = (value: Value): Value => ({
+  ...value,
+  status: "needs_review",
+  checks: [{ name: "layout", result: "not_checked", detail: "Nothing says so" }],
+});
+const nothing: Value = { kind: "empty", reason: "not_printed", place: null, status: "needs_review" };
+const till: Invoice = {
+  ...invoice,
+  tax: good("9.00"),
+  total: good("950.00"),
+  line_items: [
+    {
+      description: unheaded(good("Paper")),
+      quantity: unheaded(good("7")),
+      unit_price: unheaded(nothing),
+      amount: good("940.00"),
+    },
+  ],
+};
+
+const inLines = () => within(screen.getByRole("region", { name: "The lines" }));
+
+test("asks once about lines without headings, and shows every value it covers", async () => {
+  found = { invoices: [till] };
+  reply = () => {
+    found = { invoices: [{ ...invoice, tax: good("9.00"), total: good("950.00") }] };
+    return Response.json(found.invoices?.[0]);
+  };
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: "A line without column headings" });
+  expect(screen.getByRole("status").textContent).toBe("1 question left");
+  const covered = inLines().getAllByRole("button");
+  expect(covered.map((one) => one.getAttribute("aria-label"))).toEqual([
+    "Line 1, Description: Paper",
+    "Line 1, Quantity: 7",
+    "Line 1, Unit price: Not printed",
+  ]);
+
+  await press("a");
+  const values = ["description", "quantity", "unit_price"].map((field) => ({ line: 1, field }));
+  expect(sent).toEqual([["POST", "/invoices/i/accept", { revision: 4, values }]]);
+  expect(screen.getByRole("heading", { name: "Everything is checked" })).toBeDefined();
+});
+
+test("one value of a joint question can be fixed alone, and the rest is asked again", async () => {
+  found = { invoices: [till] };
+  reply = () => {
+    const [line] = till.line_items as Line[];
+    const lines = [{ ...line, quantity: good("1") }] as Line[];
+    found = { invoices: [{ ...till, revision: 5, line_items: lines }] };
+    return Response.json(found.invoices?.[0]);
+  };
+  render(<ReviewView />);
+  const wrong = await screen.findByRole("button", { name: "Line 1, Quantity: 7" });
+  await act(async () => wrong.click());
+  expect(screen.getByRole("heading", { name: "Quantity" })).toBeDefined();
+  expect(document.activeElement).toBe(group());
+
+  await press("f");
+  const input = screen.getByLabelText("The right value");
+  fireEvent.change(input, { target: { value: "1" } });
+  await act(async () => void fireEvent.submit(input));
+  expect(sent).toEqual([
+    ["PATCH", "/invoices/i", { revision: 4, field: "quantity", line: 1, action: "change", value: "1" }],
+  ]);
+  expect(screen.getByRole("heading", { name: "A line without column headings" })).toBeDefined();
+  expect(inLines().getAllByRole("button")).toHaveLength(2);
+});
+
+test("a line value with a fault is asked about alone", () => {
+  const [line] = till.line_items as Line[];
+  const faulty = doubtful("7", "The AI read 7, but OCR read 1");
+  faulty.checks?.push({ name: "layout", result: "not_checked", detail: "Nothing says so" });
+  const items = itemsOf({
+    complete: true,
+    next: null,
+    lost_corrections: [],
+    invoices: [{ ...till, line_items: [{ ...line, quantity: faulty } as Line] }],
+  });
+  expect(items.filter((one) => one.open && !one.askedIn).map((one) => one.name)).toEqual([
+    "A line without column headings",
+    "Quantity",
+  ]);
 });

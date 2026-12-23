@@ -87,11 +87,11 @@ test("says in words where every file is, and how much is left to check", async (
     minute: "2-digit",
   });
   expect(rows.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
-    "1.pdfDone, 2 pages12 values to check",
+    "1.pdfDone, 2 pages12 questions",
     "2.pdfDone, 2 pagesNothing to check",
     "3.pdfReading",
     `4.pdfPaused. Today's free AI readings are used up. It goes on by itself after ${when}`,
-    "5.pdfPartly done. Page 4 could not be read1 value to check",
+    "5.pdfPartly done. Page 4 could not be read1 question",
     "6.pdfThis file is locked",
   ]);
   expect(rows.getByRole("link", { name: "1.pdf" }).getAttribute("href")).toBe("/documents?id=1");
@@ -162,7 +162,7 @@ test("shows each page in words, and why one failed", async () => {
     "· Page 4Waiting",
   ]);
   expect(progress.getByText("Page 2: The AI didn't answer (tried 5 times)")).toBeDefined();
-  expect(screen.getByText("Reading, 1 of 4 pages finished · 3 values to check")).toBeDefined();
+  expect(screen.getByText("Reading, 1 of 4 pages finished · 3 questions")).toBeDefined();
 });
 
 test("says so when there is no such file", async () => {
