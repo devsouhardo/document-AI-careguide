@@ -1,0 +1,1507 @@
+{
+ "planted": {
+  "every value confirmed": {
+   "a PDF": {
+    "another currency | `currency`": {
+     "certain": 16
+    },
+    "another date | `invoice_date`": {
+     "certain": 18
+    },
+    "another name | `customer`": {
+     "certain": 19
+    },
+    "another name | `line_items.description`": {
+     "certain": 22
+    },
+    "another name | `supplier`": {
+     "certain": 24
+    },
+    "another one of two similar invoices (other date and number) in each file | `invoice`": {
+     "certain": 18
+    },
+    "another one of two similar invoices (other date, and no number) in each file | `invoice`": {
+     "certain": 24
+    },
+    "another one of two similar invoices (other number) in each file | `invoice`": {
+     "unsure": 18
+    },
+    "another quantity, same amount | `line_items.quantity`": {
+     "certain": 21
+    },
+    "day and month swapped | `invoice_date`": {
+     "certain": 12
+    },
+    "extra invoice | `invoice`": {
+     "certain": 112
+    },
+    "extra line | `line_items`": {
+     "certain": 12
+    },
+    "invoice twice | `invoice`": {
+     "unsure": 43
+    },
+    "line twice | `line_items`": {
+     "certain": 12
+    },
+    "missing invoice | `invoice`": {
+     "certain": 105
+    },
+    "missing line | `line_items`": {
+     "certain": 12
+    },
+    "moved decimal point | `line_items.amount`": {
+     "certain": 19,
+     "unsure": 1
+    },
+    "moved decimal point | `line_items.unit_price`": {
+     "certain": 23
+    },
+    "moved decimal point | `subtotal`": {
+     "certain": 17
+    },
+    "moved decimal point | `tax`": {
+     "certain": 24
+    },
+    "moved decimal point | `total`": {
+     "certain": 22
+    },
+    "one cent in one of two similar invoices (other date and number) | `total`": {
+     "certain": 9
+    },
+    "one cent in one of two similar invoices (other date, and no number) | `total`": {
+     "certain": 12
+    },
+    "one cent in one of two similar invoices (other number) | `total`": {
+     "certain": 9
+    },
+    "one cent | `line_items.amount`": {
+     "certain": 27
+    },
+    "one cent | `line_items.unit_price`": {
+     "certain": 18
+    },
+    "one cent | `subtotal`": {
+     "certain": 16
+    },
+    "one cent | `tax`": {
+     "certain": 20
+    },
+    "one cent | `total`": {
+     "certain": 18
+    },
+    "one digit | `invoice_number`": {
+     "certain": 1,
+     "unsure": 12
+    },
+    "one letter | `customer`": {
+     "certain": 16
+    },
+    "one letter | `line_items.description`": {
+     "certain": 22
+    },
+    "one letter | `supplier`": {
+     "certain": 23
+    },
+    "one of two similar invoices (other date and number) missing | `invoice`": {
+     "certain": 18
+    },
+    "one of two similar invoices (other date, and no number) missing | `invoice`": {
+     "certain": 24
+    },
+    "one of two similar invoices (other number) missing | `invoice`": {
+     "certain": 18
+    },
+    "one of two similar lines missing | `line_items`": {
+     "certain": 12
+    },
+    "swapped digits | `line_items.amount`": {
+     "certain": 22
+    },
+    "swapped digits | `line_items.unit_price`": {
+     "certain": 19
+    },
+    "swapped digits | `subtotal`": {
+     "certain": 22
+    },
+    "swapped digits | `tax`": {
+     "certain": 16
+    },
+    "swapped digits | `total`": {
+     "certain": 25
+    },
+    "value left out | `currency`": {
+     "certain": 19
+    },
+    "value left out | `customer`": {
+     "certain": 20
+    },
+    "value left out | `invoice_date`": {
+     "certain": 15,
+     "unsure": 2
+    },
+    "value left out | `invoice_number`": {
+     "certain": 13
+    },
+    "value left out | `line_items.amount`": {
+     "certain": 20
+    },
+    "value left out | `line_items.description`": {
+     "certain": 28
+    },
+    "value left out | `line_items.quantity`": {
+     "certain": 25
+    },
+    "value left out | `line_items.unit_price`": {
+     "certain": 21
+    },
+    "value left out | `subtotal`": {
+     "certain": 18
+    },
+    "value left out | `supplier`": {
+     "certain": 23,
+     "unsure": 6
+    },
+    "value left out | `tax`": {
+     "certain": 25
+    },
+    "value left out | `total`": {
+     "certain": 17,
+     "unsure": 2
+    },
+    "zero instead of nothing | `subtotal`": {
+     "certain": 5
+    },
+    "zero instead of nothing | `tax`": {
+     "certain": 6
+    }
+   },
+   "a sheet with a row for each invoice": {
+    "another currency | `currency`": {
+     "not_compared": 16
+    },
+    "another date | `invoice_date`": {
+     "certain": 18
+    },
+    "another name | `customer`": {
+     "not_compared": 19
+    },
+    "another name | `line_items.description`": {
+     "not_compared": 22
+    },
+    "another name | `supplier`": {
+     "certain": 24
+    },
+    "another one of two similar invoices (other date and number) in each file | `invoice`": {
+     "certain": 18
+    },
+    "another one of two similar invoices (other date, and no number) in each file | `invoice`": {
+     "certain": 24
+    },
+    "another one of two similar invoices (other number) in each file | `invoice`": {
+     "unsure": 18
+    },
+    "another quantity, same amount | `line_items.quantity`": {
+     "not_compared": 21
+    },
+    "day and month swapped | `invoice_date`": {
+     "certain": 12
+    },
+    "extra invoice | `invoice`": {
+     "certain": 112
+    },
+    "extra line | `line_items`": {
+     "not_compared": 12
+    },
+    "invoice twice | `invoice`": {
+     "unsure": 43
+    },
+    "line twice | `line_items`": {
+     "not_compared": 12
+    },
+    "missing invoice | `invoice`": {
+     "certain": 105
+    },
+    "missing line | `line_items`": {
+     "not_compared": 12
+    },
+    "moved decimal point | `line_items.amount`": {
+     "not_compared": 19,
+     "unsure": 1
+    },
+    "moved decimal point | `line_items.unit_price`": {
+     "not_compared": 23
+    },
+    "moved decimal point | `subtotal`": {
+     "not_compared": 17
+    },
+    "moved decimal point | `tax`": {
+     "not_compared": 24
+    },
+    "moved decimal point | `total`": {
+     "certain": 22
+    },
+    "one cent in one of two similar invoices (other date and number) | `total`": {
+     "certain": 9
+    },
+    "one cent in one of two similar invoices (other date, and no number) | `total`": {
+     "certain": 12
+    },
+    "one cent in one of two similar invoices (other number) | `total`": {
+     "certain": 9
+    },
+    "one cent | `line_items.amount`": {
+     "not_compared": 27
+    },
+    "one cent | `line_items.unit_price`": {
+     "not_compared": 18
+    },
+    "one cent | `subtotal`": {
+     "not_compared": 16
+    },
+    "one cent | `tax`": {
+     "not_compared": 20
+    },
+    "one cent | `total`": {
+     "certain": 18
+    },
+    "one digit | `invoice_number`": {
+     "certain": 1,
+     "unsure": 12
+    },
+    "one letter | `customer`": {
+     "not_compared": 16
+    },
+    "one letter | `line_items.description`": {
+     "not_compared": 22
+    },
+    "one letter | `supplier`": {
+     "certain": 23
+    },
+    "one of two similar invoices (other date and number) missing | `invoice`": {
+     "certain": 18
+    },
+    "one of two similar invoices (other date, and no number) missing | `invoice`": {
+     "certain": 24
+    },
+    "one of two similar invoices (other number) missing | `invoice`": {
+     "certain": 18
+    },
+    "one of two similar lines missing | `line_items`": {
+     "not_compared": 12
+    },
+    "swapped digits | `line_items.amount`": {
+     "not_compared": 22
+    },
+    "swapped digits | `line_items.unit_price`": {
+     "not_compared": 19
+    },
+    "swapped digits | `subtotal`": {
+     "not_compared": 22
+    },
+    "swapped digits | `tax`": {
+     "not_compared": 16
+    },
+    "swapped digits | `total`": {
+     "certain": 25
+    },
+    "value left out | `currency`": {
+     "not_compared": 19
+    },
+    "value left out | `customer`": {
+     "not_compared": 20
+    },
+    "value left out | `invoice_date`": {
+     "certain": 15,
+     "unsure": 2
+    },
+    "value left out | `invoice_number`": {
+     "certain": 13
+    },
+    "value left out | `line_items.amount`": {
+     "not_compared": 20
+    },
+    "value left out | `line_items.description`": {
+     "certain": 1,
+     "not_compared": 27
+    },
+    "value left out | `line_items.quantity`": {
+     "certain": 1,
+     "not_compared": 24
+    },
+    "value left out | `line_items.unit_price`": {
+     "not_compared": 21
+    },
+    "value left out | `subtotal`": {
+     "not_compared": 18
+    },
+    "value left out | `supplier`": {
+     "certain": 23,
+     "unsure": 6
+    },
+    "value left out | `tax`": {
+     "not_compared": 25
+    },
+    "value left out | `total`": {
+     "certain": 17,
+     "unsure": 2
+    }
+   },
+   "a sheet with a row for each line": {
+    "another currency | `currency`": {
+     "certain": 16
+    },
+    "another date | `invoice_date`": {
+     "certain": 18
+    },
+    "another name | `customer`": {
+     "not_compared": 19
+    },
+    "another name | `line_items.description`": {
+     "certain": 22
+    },
+    "another name | `supplier`": {
+     "certain": 24
+    },
+    "another one of two similar invoices (other date and number) in each file | `invoice`": {
+     "certain": 18
+    },
+    "another one of two similar invoices (other date, and no number) in each file | `invoice`": {
+     "certain": 24
+    },
+    "another one of two similar invoices (other number) in each file | `invoice`": {
+     "unsure": 18
+    },
+    "another quantity, same amount | `line_items.quantity`": {
+     "certain": 21
+    },
+    "day and month swapped | `invoice_date`": {
+     "certain": 12
+    },
+    "extra invoice | `invoice`": {
+     "certain": 112
+    },
+    "extra line | `line_items`": {
+     "certain": 12
+    },
+    "invoice twice | `invoice`": {
+     "unsure": 43
+    },
+    "line twice | `line_items`": {
+     "certain": 12
+    },
+    "missing invoice | `invoice`": {
+     "certain": 105
+    },
+    "missing line | `line_items`": {
+     "certain": 12
+    },
+    "moved decimal point | `line_items.amount`": {
+     "certain": 19,
+     "unsure": 1
+    },
+    "moved decimal point | `line_items.unit_price`": {
+     "not_compared": 23
+    },
+    "moved decimal point | `subtotal`": {
+     "not_compared": 17
+    },
+    "moved decimal point | `tax`": {
+     "certain": 24
+    },
+    "moved decimal point | `total`": {
+     "certain": 22
+    },
+    "one cent in one of two similar invoices (other date and number) | `total`": {
+     "certain": 9
+    },
+    "one cent in one of two similar invoices (other date, and no number) | `total`": {
+     "certain": 12
+    },
+    "one cent in one of two similar invoices (other number) | `total`": {
+     "certain": 9
+    },
+    "one cent | `line_items.amount`": {
+     "certain": 27
+    },
+    "one cent | `line_items.unit_price`": {
+     "not_compared": 18
+    },
+    "one cent | `subtotal`": {
+     "not_compared": 16
+    },
+    "one cent | `tax`": {
+     "certain": 20
+    },
+    "one cent | `total`": {
+     "certain": 18
+    },
+    "one digit | `invoice_number`": {
+     "certain": 1,
+     "unsure": 12
+    },
+    "one letter | `customer`": {
+     "not_compared": 16
+    },
+    "one letter | `line_items.description`": {
+     "certain": 22
+    },
+    "one letter | `supplier`": {
+     "certain": 23
+    },
+    "one of two similar invoices (other date and number) missing | `invoice`": {
+     "certain": 18
+    },
+    "one of two similar invoices (other date, and no number) missing | `invoice`": {
+     "certain": 24
+    },
+    "one of two similar invoices (other number) missing | `invoice`": {
+     "certain": 18
+    },
+    "one of two similar lines missing | `line_items`": {
+     "certain": 12
+    },
+    "swapped digits | `line_items.amount`": {
+     "certain": 22
+    },
+    "swapped digits | `line_items.unit_price`": {
+     "not_compared": 19
+    },
+    "swapped digits | `subtotal`": {
+     "not_compared": 22
+    },
+    "swapped digits | `tax`": {
+     "certain": 16
+    },
+    "swapped digits | `total`": {
+     "certain": 25
+    },
+    "value left out | `currency`": {
+     "certain": 19
+    },
+    "value left out | `customer`": {
+     "not_compared": 20
+    },
+    "value left out | `invoice_date`": {
+     "certain": 15,
+     "unsure": 2
+    },
+    "value left out | `invoice_number`": {
+     "certain": 13
+    },
+    "value left out | `line_items.amount`": {
+     "certain": 20
+    },
+    "value left out | `line_items.description`": {
+     "certain": 28
+    },
+    "value left out | `line_items.quantity`": {
+     "certain": 25
+    },
+    "value left out | `line_items.unit_price`": {
+     "not_compared": 21
+    },
+    "value left out | `subtotal`": {
+     "not_compared": 18
+    },
+    "value left out | `supplier`": {
+     "certain": 23,
+     "unsure": 6
+    },
+    "value left out | `tax`": {
+     "certain": 25
+    },
+    "value left out | `total`": {
+     "certain": 17,
+     "unsure": 2
+    },
+    "zero instead of nothing | `tax`": {
+     "certain": 6
+    }
+   }
+  },
+  "some values not confirmed": {
+   "a PDF": {
+    "another currency | `currency`": {
+     "certain": 9,
+     "unsure": 7
+    },
+    "another date | `invoice_date`": {
+     "certain": 8,
+     "unsure": 10
+    },
+    "another name | `customer`": {
+     "certain": 6,
+     "unsure": 13
+    },
+    "another name | `line_items.description`": {
+     "certain": 10,
+     "unsure": 12
+    },
+    "another name | `supplier`": {
+     "certain": 9,
+     "unsure": 15
+    },
+    "another one of two similar invoices (other date and number) in each file | `invoice`": {
+     "certain": 18
+    },
+    "another one of two similar invoices (other date, and no number) in each file | `invoice`": {
+     "certain": 21,
+     "unsure": 3
+    },
+    "another one of two similar invoices (other number) in each file | `invoice`": {
+     "unsure": 18
+    },
+    "another quantity, same amount | `line_items.quantity`": {
+     "certain": 9,
+     "unsure": 12
+    },
+    "day and month swapped | `invoice_date`": {
+     "certain": 5,
+     "unsure": 7
+    },
+    "extra invoice | `invoice`": {
+     "certain": 107,
+     "unsure": 5
+    },
+    "extra line | `line_items`": {
+     "certain": 10,
+     "unsure": 2
+    },
+    "invoice twice | `invoice`": {
+     "unsure": 43
+    },
+    "line twice | `line_items`": {
+     "certain": 9,
+     "unsure": 3
+    },
+    "missing invoice | `invoice`": {
+     "certain": 95,
+     "unsure": 10
+    },
+    "missing line | `line_items`": {
+     "certain": 10,
+     "unsure": 2
+    },
+    "moved decimal point | `line_items.amount`": {
+     "certain": 10,
+     "unsure": 10
+    },
+    "moved decimal point | `line_items.unit_price`": {
+     "certain": 14,
+     "unsure": 9
+    },
+    "moved decimal point | `subtotal`": {
+     "certain": 7,
+     "unsure": 10
+    },
+    "moved decimal point | `tax`": {
+     "certain": 15,
+     "unsure": 9
+    },
+    "moved decimal point | `total`": {
+     "certain": 13,
+     "unsure": 9
+    },
+    "one cent in one of two similar invoices (other date and number) | `total`": {
+     "certain": 7,
+     "unsure": 2
+    },
+    "one cent in one of two similar invoices (other date, and no number) | `total`": {
+     "certain": 5,
+     "unsure": 7
+    },
+    "one cent in one of two similar invoices (other number) | `total`": {
+     "certain": 5,
+     "unsure": 4
+    },
+    "one cent | `line_items.amount`": {
+     "certain": 15,
+     "unsure": 12
+    },
+    "one cent | `line_items.unit_price`": {
+     "certain": 9,
+     "unsure": 9
+    },
+    "one cent | `subtotal`": {
+     "certain": 9,
+     "unsure": 7
+    },
+    "one cent | `tax`": {
+     "certain": 9,
+     "unsure": 11
+    },
+    "one cent | `total`": {
+     "certain": 10,
+     "unsure": 8
+    },
+    "one digit | `invoice_number`": {
+     "certain": 1,
+     "unsure": 12
+    },
+    "one letter | `customer`": {
+     "certain": 8,
+     "unsure": 8
+    },
+    "one letter | `line_items.description`": {
+     "certain": 7,
+     "unsure": 15
+    },
+    "one letter | `supplier`": {
+     "certain": 12,
+     "unsure": 11
+    },
+    "one of two similar invoices (other date and number) missing | `invoice`": {
+     "certain": 18
+    },
+    "one of two similar invoices (other date, and no number) missing | `invoice`": {
+     "certain": 16,
+     "unsure": 8
+    },
+    "one of two similar invoices (other number) missing | `invoice`": {
+     "certain": 17,
+     "unsure": 1
+    },
+    "one of two similar lines missing | `line_items`": {
+     "certain": 11,
+     "unsure": 1
+    },
+    "swapped digits | `line_items.amount`": {
+     "certain": 14,
+     "unsure": 8
+    },
+    "swapped digits | `line_items.unit_price`": {
+     "certain": 12,
+     "unsure": 7
+    },
+    "swapped digits | `subtotal`": {
+     "certain": 12,
+     "unsure": 10
+    },
+    "swapped digits | `tax`": {
+     "certain": 8,
+     "unsure": 8
+    },
+    "swapped digits | `total`": {
+     "certain": 14,
+     "unsure": 11
+    },
+    "value left out | `currency`": {
+     "certain": 11,
+     "unsure": 8
+    },
+    "value left out | `customer`": {
+     "certain": 9,
+     "unsure": 11
+    },
+    "value left out | `invoice_date`": {
+     "certain": 9,
+     "unsure": 8
+    },
+    "value left out | `invoice_number`": {
+     "certain": 5,
+     "unsure": 8
+    },
+    "value left out | `line_items.amount`": {
+     "certain": 8,
+     "unsure": 12
+    },
+    "value left out | `line_items.description`": {
+     "certain": 15,
+     "unsure": 13
+    },
+    "value left out | `line_items.quantity`": {
+     "certain": 16,
+     "unsure": 9
+    },
+    "value left out | `line_items.unit_price`": {
+     "certain": 12,
+     "unsure": 9
+    },
+    "value left out | `subtotal`": {
+     "certain": 6,
+     "unsure": 12
+    },
+    "value left out | `supplier`": {
+     "certain": 11,
+     "unsure": 18
+    },
+    "value left out | `tax`": {
+     "certain": 15,
+     "unsure": 10
+    },
+    "value left out | `total`": {
+     "certain": 5,
+     "unsure": 14
+    },
+    "zero instead of nothing | `subtotal`": {
+     "certain": 1,
+     "unsure": 4
+    },
+    "zero instead of nothing | `tax`": {
+     "certain": 2,
+     "unsure": 4
+    }
+   },
+   "a sheet with a row for each invoice": {
+    "another currency | `currency`": {
+     "not_compared": 16
+    },
+    "another date | `invoice_date`": {
+     "certain": 10,
+     "unsure": 8
+    },
+    "another name | `customer`": {
+     "not_compared": 19
+    },
+    "another name | `line_items.description`": {
+     "not_compared": 22
+    },
+    "another name | `supplier`": {
+     "certain": 7,
+     "unsure": 17
+    },
+    "another one of two similar invoices (other date and number) in each file | `invoice`": {
+     "certain": 18
+    },
+    "another one of two similar invoices (other date, and no number) in each file | `invoice`": {
+     "certain": 23,
+     "unsure": 1
+    },
+    "another one of two similar invoices (other number) in each file | `invoice`": {
+     "unsure": 18
+    },
+    "another quantity, same amount | `line_items.quantity`": {
+     "not_compared": 21
+    },
+    "day and month swapped | `invoice_date`": {
+     "certain": 4,
+     "unsure": 8
+    },
+    "extra invoice | `invoice`": {
+     "certain": 99,
+     "unsure": 13
+    },
+    "extra line | `line_items`": {
+     "not_compared": 12
+    },
+    "invoice twice | `invoice`": {
+     "unsure": 43
+    },
+    "line twice | `line_items`": {
+     "not_compared": 12
+    },
+    "missing invoice | `invoice`": {
+     "certain": 95,
+     "unsure": 10
+    },
+    "missing line | `line_items`": {
+     "not_compared": 12
+    },
+    "moved decimal point | `line_items.amount`": {
+     "not_compared": 19,
+     "unsure": 1
+    },
+    "moved decimal point | `line_items.unit_price`": {
+     "not_compared": 23
+    },
+    "moved decimal point | `subtotal`": {
+     "not_compared": 17
+    },
+    "moved decimal point | `tax`": {
+     "not_compared": 24
+    },
+    "moved decimal point | `total`": {
+     "certain": 7,
+     "unsure": 15
+    },
+    "one cent in one of two similar invoices (other date and number) | `total`": {
+     "certain": 2,
+     "unsure": 7
+    },
+    "one cent in one of two similar invoices (other date, and no number) | `total`": {
+     "certain": 2,
+     "unsure": 10
+    },
+    "one cent in one of two similar invoices (other number) | `total`": {
+     "certain": 2,
+     "unsure": 7
+    },
+    "one cent | `line_items.amount`": {
+     "not_compared": 27
+    },
+    "one cent | `line_items.unit_price`": {
+     "not_compared": 18
+    },
+    "one cent | `subtotal`": {
+     "not_compared": 16
+    },
+    "one cent | `tax`": {
+     "not_compared": 20
+    },
+    "one cent | `total`": {
+     "certain": 5,
+     "unsure": 13
+    },
+    "one digit | `invoice_number`": {
+     "unsure": 13
+    },
+    "one letter | `customer`": {
+     "not_compared": 16
+    },
+    "one letter | `line_items.description`": {
+     "not_compared": 22
+    },
+    "one letter | `supplier`": {
+     "certain": 11,
+     "unsure": 12
+    },
+    "one of two similar invoices (other date and number) missing | `invoice`": {
+     "certain": 18
+    },
+    "one of two similar invoices (other date, and no number) missing | `invoice`": {
+     "certain": 16,
+     "unsure": 8
+    },
+    "one of two similar invoices (other number) missing | `invoice`": {
+     "certain": 15,
+     "unsure": 3
+    },
+    "one of two similar lines missing | `line_items`": {
+     "not_compared": 12
+    },
+    "swapped digits | `line_items.amount`": {
+     "not_compared": 22
+    },
+    "swapped digits | `line_items.unit_price`": {
+     "not_compared": 19
+    },
+    "swapped digits | `subtotal`": {
+     "not_compared": 22
+    },
+    "swapped digits | `tax`": {
+     "not_compared": 16
+    },
+    "swapped digits | `total`": {
+     "certain": 14,
+     "unsure": 11
+    },
+    "value left out | `currency`": {
+     "not_compared": 19
+    },
+    "value left out | `customer`": {
+     "not_compared": 20
+    },
+    "value left out | `invoice_date`": {
+     "certain": 9,
+     "unsure": 8
+    },
+    "value left out | `invoice_number`": {
+     "certain": 3,
+     "unsure": 10
+    },
+    "value left out | `line_items.amount`": {
+     "not_compared": 20
+    },
+    "value left out | `line_items.description`": {
+     "certain": 1,
+     "not_compared": 27
+    },
+    "value left out | `line_items.quantity`": {
+     "not_compared": 24,
+     "unsure": 1
+    },
+    "value left out | `line_items.unit_price`": {
+     "not_compared": 21
+    },
+    "value left out | `subtotal`": {
+     "not_compared": 18
+    },
+    "value left out | `supplier`": {
+     "certain": 10,
+     "unsure": 19
+    },
+    "value left out | `tax`": {
+     "not_compared": 25
+    },
+    "value left out | `total`": {
+     "certain": 7,
+     "unsure": 12
+    }
+   },
+   "a sheet with a row for each line": {
+    "another currency | `currency`": {
+     "certain": 9,
+     "unsure": 7
+    },
+    "another date | `invoice_date`": {
+     "certain": 8,
+     "unsure": 10
+    },
+    "another name | `customer`": {
+     "not_compared": 19
+    },
+    "another name | `line_items.description`": {
+     "certain": 10,
+     "unsure": 12
+    },
+    "another name | `supplier`": {
+     "certain": 9,
+     "unsure": 15
+    },
+    "another one of two similar invoices (other date and number) in each file | `invoice`": {
+     "certain": 18
+    },
+    "another one of two similar invoices (other date, and no number) in each file | `invoice`": {
+     "certain": 21,
+     "unsure": 3
+    },
+    "another one of two similar invoices (other number) in each file | `invoice`": {
+     "unsure": 18
+    },
+    "another quantity, same amount | `line_items.quantity`": {
+     "certain": 9,
+     "unsure": 12
+    },
+    "day and month swapped | `invoice_date`": {
+     "certain": 5,
+     "unsure": 7
+    },
+    "extra invoice | `invoice`": {
+     "certain": 107,
+     "unsure": 5
+    },
+    "extra line | `line_items`": {
+     "certain": 10,
+     "unsure": 2
+    },
+    "invoice twice | `invoice`": {
+     "unsure": 43
+    },
+    "line twice | `line_items`": {
+     "certain": 9,
+     "unsure": 3
+    },
+    "missing invoice | `invoice`": {
+     "certain": 95,
+     "unsure": 10
+    },
+    "missing line | `line_items`": {
+     "certain": 10,
+     "unsure": 2
+    },
+    "moved decimal point | `line_items.amount`": {
+     "certain": 10,
+     "unsure": 10
+    },
+    "moved decimal point | `line_items.unit_price`": {
+     "not_compared": 23
+    },
+    "moved decimal point | `subtotal`": {
+     "not_compared": 17
+    },
+    "moved decimal point | `tax`": {
+     "certain": 15,
+     "unsure": 9
+    },
+    "moved decimal point | `total`": {
+     "certain": 13,
+     "unsure": 9
+    },
+    "one cent in one of two similar invoices (other date and number) | `total`": {
+     "certain": 7,
+     "unsure": 2
+    },
+    "one cent in one of two similar invoices (other date, and no number) | `total`": {
+     "certain": 5,
+     "unsure": 7
+    },
+    "one cent in one of two similar invoices (other number) | `total`": {
+     "certain": 5,
+     "unsure": 4
+    },
+    "one cent | `line_items.amount`": {
+     "certain": 15,
+     "unsure": 12
+    },
+    "one cent | `line_items.unit_price`": {
+     "not_compared": 18
+    },
+    "one cent | `subtotal`": {
+     "not_compared": 16
+    },
+    "one cent | `tax`": {
+     "certain": 9,
+     "unsure": 11
+    },
+    "one cent | `total`": {
+     "certain": 10,
+     "unsure": 8
+    },
+    "one digit | `invoice_number`": {
+     "certain": 1,
+     "unsure": 12
+    },
+    "one letter | `customer`": {
+     "not_compared": 16
+    },
+    "one letter | `line_items.description`": {
+     "certain": 7,
+     "unsure": 15
+    },
+    "one letter | `supplier`": {
+     "certain": 12,
+     "unsure": 11
+    },
+    "one of two similar invoices (other date and number) missing | `invoice`": {
+     "certain": 18
+    },
+    "one of two similar invoices (other date, and no number) missing | `invoice`": {
+     "certain": 16,
+     "unsure": 8
+    },
+    "one of two similar invoices (other number) missing | `invoice`": {
+     "certain": 17,
+     "unsure": 1
+    },
+    "one of two similar lines missing | `line_items`": {
+     "certain": 11,
+     "unsure": 1
+    },
+    "swapped digits | `line_items.amount`": {
+     "certain": 14,
+     "unsure": 8
+    },
+    "swapped digits | `line_items.unit_price`": {
+     "not_compared": 19
+    },
+    "swapped digits | `subtotal`": {
+     "not_compared": 22
+    },
+    "swapped digits | `tax`": {
+     "certain": 8,
+     "unsure": 8
+    },
+    "swapped digits | `total`": {
+     "certain": 14,
+     "unsure": 11
+    },
+    "value left out | `currency`": {
+     "certain": 11,
+     "unsure": 8
+    },
+    "value left out | `customer`": {
+     "not_compared": 20
+    },
+    "value left out | `invoice_date`": {
+     "certain": 9,
+     "unsure": 8
+    },
+    "value left out | `invoice_number`": {
+     "certain": 5,
+     "unsure": 8
+    },
+    "value left out | `line_items.amount`": {
+     "certain": 8,
+     "unsure": 12
+    },
+    "value left out | `line_items.description`": {
+     "certain": 15,
+     "unsure": 13
+    },
+    "value left out | `line_items.quantity`": {
+     "certain": 16,
+     "unsure": 9
+    },
+    "value left out | `line_items.unit_price`": {
+     "not_compared": 21
+    },
+    "value left out | `subtotal`": {
+     "not_compared": 18
+    },
+    "value left out | `supplier`": {
+     "certain": 11,
+     "unsure": 18
+    },
+    "value left out | `tax`": {
+     "certain": 15,
+     "unsure": 10
+    },
+    "value left out | `total`": {
+     "certain": 5,
+     "unsure": 14
+    },
+    "zero instead of nothing | `tax`": {
+     "certain": 2,
+     "unsure": 4
+    }
+   }
+  }
+ },
+ "untouched": {
+  "every value confirmed": {
+   "a PDF": {
+    "beside a difference": {
+     "matched": 5212
+    },
+    "invoice number after the word Invoice": {
+     "matched": 7,
+     "unsure": 25
+    },
+    "invoice number in small letters": {
+     "matched": 32
+    },
+    "invoice number with spaces": {
+     "matched": 31,
+     "unsure": 1
+    },
+    "invoice number without its letters": {
+     "matched": 31,
+     "unsure": 1
+    },
+    "invoices in another order": {
+     "matched": 96
+    },
+    "lines in another order": {
+     "matched": 96
+    },
+    "nothing changed": {
+     "matched": 32
+    },
+    "similar invoices (other date and number)": {
+     "matched": 81
+    },
+    "similar invoices (other date, and no number)": {
+     "matched": 108
+    },
+    "similar invoices (other number)": {
+     "matched": 81
+    },
+    "the same invoice twice in both files": {
+     "matched": 28,
+     "unsure": 8
+    },
+    "written differently: 1,234.50 and 14 March 2026": {
+     "matched": 32
+    },
+    "written differently: 1.234,50 and 14.03.2026": {
+     "matched": 32
+    },
+    "written differently: 1234.5 and Mar 14, 2026": {
+     "matched": 32
+    },
+    "written differently: names in capitals": {
+     "matched": 32
+    }
+   },
+   "a sheet with a row for each invoice": {
+    "beside a difference": {
+     "matched": 5131
+    },
+    "invoice number after the word Invoice": {
+     "matched": 7,
+     "unsure": 25
+    },
+    "invoice number in small letters": {
+     "matched": 32
+    },
+    "invoice number with spaces": {
+     "matched": 31,
+     "unsure": 1
+    },
+    "invoice number without its letters": {
+     "matched": 31,
+     "unsure": 1
+    },
+    "invoices in another order": {
+     "matched": 96
+    },
+    "lines in another order": {
+     "matched": 96
+    },
+    "nothing changed": {
+     "matched": 32
+    },
+    "similar invoices (other date and number)": {
+     "matched": 81
+    },
+    "similar invoices (other date, and no number)": {
+     "matched": 108
+    },
+    "similar invoices (other number)": {
+     "matched": 81
+    },
+    "the same invoice twice in both files": {
+     "matched": 28,
+     "unsure": 8
+    },
+    "written differently: 1,234.50 and 14 March 2026": {
+     "matched": 32
+    },
+    "written differently: 1.234,50 and 14.03.2026": {
+     "matched": 32
+    },
+    "written differently: 1234.5 and Mar 14, 2026": {
+     "matched": 32
+    },
+    "written differently: names in capitals": {
+     "matched": 32
+    }
+   },
+   "a sheet with a row for each line": {
+    "beside a difference": {
+     "matched": 5174
+    },
+    "invoice number after the word Invoice": {
+     "matched": 7,
+     "unsure": 25
+    },
+    "invoice number in small letters": {
+     "matched": 32
+    },
+    "invoice number with spaces": {
+     "matched": 31,
+     "unsure": 1
+    },
+    "invoice number without its letters": {
+     "matched": 31,
+     "unsure": 1
+    },
+    "invoices in another order": {
+     "matched": 96
+    },
+    "lines in another order": {
+     "matched": 96
+    },
+    "nothing changed": {
+     "matched": 32
+    },
+    "similar invoices (other date and number)": {
+     "matched": 81
+    },
+    "similar invoices (other date, and no number)": {
+     "matched": 108
+    },
+    "similar invoices (other number)": {
+     "matched": 81
+    },
+    "the same invoice twice in both files": {
+     "matched": 28,
+     "unsure": 8
+    },
+    "written differently: 1,234.50 and 14 March 2026": {
+     "matched": 32
+    },
+    "written differently: 1.234,50 and 14.03.2026": {
+     "matched": 32
+    },
+    "written differently: 1234.5 and Mar 14, 2026": {
+     "matched": 32
+    },
+    "written differently: names in capitals": {
+     "matched": 32
+    }
+   }
+  },
+  "some values not confirmed": {
+   "a PDF": {
+    "beside a difference": {
+     "matched": 1043,
+     "unsure": 4169
+    },
+    "invoice number after the word Invoice": {
+     "unsure": 32
+    },
+    "invoice number in small letters": {
+     "matched": 8,
+     "unsure": 24
+    },
+    "invoice number with spaces": {
+     "matched": 6,
+     "unsure": 26
+    },
+    "invoice number without its letters": {
+     "matched": 5,
+     "unsure": 27
+    },
+    "invoices in another order": {
+     "matched": 19,
+     "unsure": 77
+    },
+    "lines in another order": {
+     "matched": 21,
+     "unsure": 75
+    },
+    "nothing changed": {
+     "matched": 7,
+     "unsure": 25
+    },
+    "similar invoices (other date and number)": {
+     "matched": 18,
+     "unsure": 63
+    },
+    "similar invoices (other date, and no number)": {
+     "matched": 27,
+     "unsure": 81
+    },
+    "similar invoices (other number)": {
+     "matched": 18,
+     "unsure": 63
+    },
+    "the same invoice twice in both files": {
+     "matched": 5,
+     "unsure": 31
+    },
+    "written differently: 1,234.50 and 14 March 2026": {
+     "matched": 8,
+     "unsure": 24
+    },
+    "written differently: 1.234,50 and 14.03.2026": {
+     "matched": 6,
+     "unsure": 26
+    },
+    "written differently: 1234.5 and Mar 14, 2026": {
+     "matched": 9,
+     "unsure": 23
+    },
+    "written differently: names in capitals": {
+     "matched": 4,
+     "unsure": 28
+    }
+   },
+   "a sheet with a row for each invoice": {
+    "beside a difference": {
+     "matched": 3696,
+     "unsure": 1435
+    },
+    "invoice number after the word Invoice": {
+     "matched": 5,
+     "unsure": 27
+    },
+    "invoice number in small letters": {
+     "matched": 27,
+     "unsure": 5
+    },
+    "invoice number with spaces": {
+     "matched": 22,
+     "unsure": 10
+    },
+    "invoice number without its letters": {
+     "matched": 22,
+     "unsure": 10
+    },
+    "invoices in another order": {
+     "matched": 57,
+     "unsure": 39
+    },
+    "lines in another order": {
+     "matched": 66,
+     "unsure": 30
+    },
+    "nothing changed": {
+     "matched": 24,
+     "unsure": 8
+    },
+    "similar invoices (other date and number)": {
+     "matched": 53,
+     "unsure": 28
+    },
+    "similar invoices (other date, and no number)": {
+     "matched": 82,
+     "unsure": 26
+    },
+    "similar invoices (other number)": {
+     "matched": 62,
+     "unsure": 19
+    },
+    "the same invoice twice in both files": {
+     "matched": 19,
+     "unsure": 17
+    },
+    "written differently: 1,234.50 and 14 March 2026": {
+     "matched": 22,
+     "unsure": 10
+    },
+    "written differently: 1.234,50 and 14.03.2026": {
+     "matched": 22,
+     "unsure": 10
+    },
+    "written differently: 1234.5 and Mar 14, 2026": {
+     "matched": 22,
+     "unsure": 10
+    },
+    "written differently: names in capitals": {
+     "matched": 24,
+     "unsure": 8
+    }
+   },
+   "a sheet with a row for each line": {
+    "beside a difference": {
+     "matched": 1486,
+     "unsure": 3688
+    },
+    "invoice number after the word Invoice": {
+     "matched": 1,
+     "unsure": 31
+    },
+    "invoice number in small letters": {
+     "matched": 11,
+     "unsure": 21
+    },
+    "invoice number with spaces": {
+     "matched": 8,
+     "unsure": 24
+    },
+    "invoice number without its letters": {
+     "matched": 8,
+     "unsure": 24
+    },
+    "invoices in another order": {
+     "matched": 29,
+     "unsure": 67
+    },
+    "lines in another order": {
+     "matched": 27,
+     "unsure": 69
+    },
+    "nothing changed": {
+     "matched": 10,
+     "unsure": 22
+    },
+    "similar invoices (other date and number)": {
+     "matched": 23,
+     "unsure": 58
+    },
+    "similar invoices (other date, and no number)": {
+     "matched": 33,
+     "unsure": 75
+    },
+    "similar invoices (other number)": {
+     "matched": 24,
+     "unsure": 57
+    },
+    "the same invoice twice in both files": {
+     "matched": 7,
+     "unsure": 29
+    },
+    "written differently: 1,234.50 and 14 March 2026": {
+     "matched": 8,
+     "unsure": 24
+    },
+    "written differently: 1.234,50 and 14.03.2026": {
+     "matched": 7,
+     "unsure": 25
+    },
+    "written differently: 1234.5 and Mar 14, 2026": {
+     "matched": 11,
+     "unsure": 21
+    },
+    "written differently: names in capitals": {
+     "matched": 7,
+     "unsure": 25
+    }
+   }
+  }
+ },
+ "made_up": 0
+}

@@ -29,6 +29,7 @@ The website is at <http://localhost:3000> and the API at <http://localhost:8000/
 | `make build` | Build the static website into `web/out` |
 | `make planted` | Plant mistakes and count what the checks notice |
 | `make grouping` | Count how the pages of mixed files are grouped |
+| `make comparisons` | Plant differences between two files and count what is found |
 | `make searches` | Run known searches and report what they find |
 | `make secrets` | Scan the git history for secrets |
 | `make check` | Everything CI runs |

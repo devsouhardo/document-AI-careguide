@@ -10,7 +10,7 @@ Says where two files agree, where they don't, and what nobody can be sure of. Ei
 
 Someone else's file or comparison is `404`. A file that is still being read, or couldn't be read, is `409`: half a file would look like one with missing invoices.
 
-No AI is involved. [`compare.py`](../api/app/comparisons/compare.py) takes two [results](result-format.md) and returns the answer, without a database, so known values can be compared too.
+No AI is involved. [`compare.py`](../api/app/comparisons/compare.py) takes two [results](result-format.md) and returns the answer, without a database, so known values can be compared too. [`evals/comparisons/`](../evals/comparisons/README.md) does that with planted differences, and shows what would be missed.
 
 ## The answer
 
