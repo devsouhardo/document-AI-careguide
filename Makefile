@@ -80,8 +80,11 @@ typecheck-web:
 
 test: test-api test-web ## Run the tests
 
+# How many tests run at once. CI has 4 cores.
+JOBS ?= 4
+
 test-api: db
-	cd api && uv run pytest --numprocesses 4
+	cd api && uv run pytest --numprocesses $(JOBS)
 
 test-web:
 	cd web && pnpm test
