@@ -14,6 +14,8 @@ from fastapi.testclient import TestClient
 
 from app import results
 from app.db import Connection
+from app.files.steps import OPEN
+from app.jobs import add
 from app.main import app
 from app.schema.result import DocumentResult
 from app.settings import ROOT
@@ -26,6 +28,12 @@ client = TestClient(app)
 def add_finished_document(db: Connection, owner: str) -> UUID:
     document = add_document(db, owner)
     db.execute("UPDATE documents SET status = 'done', page_count = 2 WHERE id = %s", [document])
+    return document
+
+
+def add_opened_document(db: Connection, owner: str) -> UUID:
+    document = add_finished_document(db, owner)
+    add(db, owner, document, OPEN)
     return document
 
 
@@ -66,6 +74,7 @@ PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
     ("GET", "/documents/{document_id}/results"): add_document,
     ("GET", "/documents/{document_id}/sheets"): add_document,
     ("PUT", "/documents/{document_id}/pages/{page}/start"): add_finished_document,
+    ("POST", "/documents/{document_id}/reprocess"): add_opened_document,
     ("PATCH", "/invoices/{invoice_id}"): add_invoice,
     ("DELETE", "/corrections/{correction_id}"): add_lost_correction,
 }
@@ -74,6 +83,7 @@ PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
 # What an endpoint needs besides the record, so that only the record can be missing.
 BODIES = {
     ("PUT", "/documents/{document_id}/pages/{page}/start"): {"choice": "join"},
+    ("POST", "/documents/{document_id}/reprocess"): {"what": "all"},
     ("PATCH", "/invoices/{invoice_id}"): {"revision": 1, "field": "total", "action": "accept"},
 }
 

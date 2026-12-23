@@ -29,6 +29,8 @@ The document, and one entry for each page:
 
 `outcome` says [what became of the page](extraction.md#is-anything-missing). It is null until the whole file has been put together. A spreadsheet has no pages.
 
+`attempts` counts how often a page, or the whole file, failed for the reason that is shown.
+
 ## Results
 
 Each invoice is in the [result format](result-format.md), with an `id`. **Every value carries its own `status`. Only a `confirmed` one may be taken as fact.**
@@ -40,6 +42,17 @@ While a file is still being read, `complete` is false and the results hold the p
 An invoice's `id` changes whenever its file is read or put together again. Its `revision` goes up with every [correction](corrections.md).
 
 `lost_corrections` lists decisions about values that are gone since the file was read again.
+
+## Reading a file again
+
+`POST /documents/{id}/reprocess` with `{"what": "failed"}` reads only what failed, and `{"what": "all"}` everything from the start. While the file is being read it does nothing, so pressing twice starts one job.
+
+- **Retrying touches no other page.** Only the failed tasks run again, then the file is put together from all pages. A second reading is only considered for the pages that were just read.
+- **Saved answers from the AI and OCR are used again**, so reading everything costs nothing unless the prompt has changed. `"fresh": true` asks again. An earlier answer stays in use until the fresh one arrives, so a limit or a failure in the middle loses nothing. If a fresh reading of a page fails, the page is marked as failed and shows its earlier values.
+- **The result stays in view** until the new one is complete. The one before is kept in `earlier_results`, and every AI answer in `ai_calls`.
+- **[Corrections](corrections.md) are put back** into the new result.
+
+A file that was refused when it arrived wasn't kept, so the answer is `409` and `can_read_again` is false.
 
 ## On the website
 

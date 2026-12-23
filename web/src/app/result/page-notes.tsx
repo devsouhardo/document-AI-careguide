@@ -1,8 +1,9 @@
 import type { PageProgress } from "@/lib/documents";
 
-/** Every page that is in no invoice, and why, so that none disappears silently. */
+/** Every page that is in no invoice, and why, so that none disappears silently. Those that failed
+ * are named with the progress. */
 export function PageNotes({ pages, shown }: { pages: PageProgress[]; shown: Set<number> }) {
-  const others = pages.filter(({ page, outcome }) => outcome !== null && !shown.has(page));
+  const others = pages.filter(({ page, state, outcome }) => state === "done" && outcome !== null && !shown.has(page));
   if (others.length === 0) return null;
   return (
     <ul className="sheets" aria-label="Pages without an invoice">

@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { DocumentStatus, StoredDocument } from "@/lib/documents";
@@ -12,6 +12,7 @@ vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("
 
 let replies: (() => Response)[];
 const asked = vi.fn();
+const sent: [string, unknown][] = [];
 const LOST = () => {
   throw new TypeError("Failed to fetch");
 };
@@ -24,7 +25,12 @@ function answers(...all: (() => Response)[]) {
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   asked.mockClear();
-  vi.stubGlobal("fetch", async (url: string) => {
+  sent.length = 0;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "POST") {
+      sent.push([new URL(url).pathname, JSON.parse(String(init.body))]);
+      return Response.json(file, { status: 202 });
+    }
     if (url.includes("/results")) {
       return Response.json({ complete: true, invoices: [], next: null });
     }
@@ -52,7 +58,7 @@ const file: StoredDocument = {
 const list = (documents: Partial<StoredDocument>[], next: string | null = null) => () =>
   Response.json({ documents: documents.map((one) => ({ ...file, ...one })), next });
 const status = (one: Partial<DocumentStatus>) => () =>
-  Response.json({ ...file, pages: [], ...one });
+  Response.json({ ...file, pages: [], attempts: 0, can_read_again: false, ...one });
 
 test("says in words where every file is, and how much is left to check", async () => {
   const until = "2026-07-02T07:00:00Z";
@@ -112,7 +118,7 @@ test("shows older files when asked", async () => {
 });
 
 test("a lost connection keeps the last known state, says so, and recovers", async () => {
-  const page = (state: "reading" | "done") => ({ page: 1, state, outcome: null, detail: null });
+  const page = (state: "reading" | "done") => ({ page: 1, state, outcome: null, detail: null, attempts: 0 });
   answers(
     status({ status: "processing", pages: [page("reading")] }),
     LOST,
@@ -140,10 +146,10 @@ test("shows each page in words, and why one failed", async () => {
       status: "processing",
       to_review: 3,
       pages: [
-        { page: 1, state: "done", outcome: null, detail: null },
-        { page: 2, state: "failed", outcome: null, detail: "The AI didn't answer" },
-        { page: 3, state: "reading", outcome: null, detail: null },
-        { page: 4, state: "waiting", outcome: null, detail: null },
+        { page: 1, state: "done", outcome: null, detail: null, attempts: 0 },
+        { page: 2, state: "failed", outcome: null, detail: "The AI didn't answer", attempts: 5 },
+        { page: 3, state: "reading", outcome: null, detail: null, attempts: 0 },
+        { page: 4, state: "waiting", outcome: null, detail: null, attempts: 0 },
       ],
     }),
   );
@@ -155,7 +161,7 @@ test("shows each page in words, and why one failed", async () => {
     "… Page 3Reading",
     "· Page 4Waiting",
   ]);
-  expect(progress.getByText("Page 2: The AI didn't answer")).toBeDefined();
+  expect(progress.getByText("Page 2: The AI didn't answer (tried 5 times)")).toBeDefined();
   expect(screen.getByText("Reading, 1 of 4 pages finished · 3 values to check")).toBeDefined();
 });
 
@@ -163,4 +169,44 @@ test("says so when there is no such file", async () => {
   answers(() => Response.json({ detail: "Not found" }, { status: 404 }));
   render(<DocumentView />);
   expect((await screen.findByRole("alert")).textContent).toBe("There is no such file.");
+});
+
+const failed = (page: number) => ({
+  page,
+  state: "failed" as const,
+  outcome: "failed" as const,
+  detail: "The AI didn't answer",
+  attempts: 1,
+});
+
+test.each([
+  [[failed(3)], "Retry page 3"],
+  [[failed(1), failed(3), failed(4)], "Retry pages 1, 3 and 4"],
+  [[], "Try this file again"],
+])("the retry button says what will run", async (pages, name) => {
+  answers(
+    status({ status: pages.length ? "done" : "failed", pages, can_read_again: true }),
+    status({ status: "processing" }),
+  );
+  render(<DocumentView />);
+  fireEvent.click(await screen.findByRole("button", { name }));
+  // It looks again at once, and there is nothing to press while the file is being read.
+  expect(await screen.findByText("Reading")).toBeDefined();
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(sent).toEqual([["/documents/a/reprocess", { what: "failed", fresh: false }]]);
+});
+
+test("reads everything again, with fresh readings only when asked", async () => {
+  answers(status({ can_read_again: true }));
+  render(<DocumentView />);
+  const all = { name: "Read all 2 pages again", hidden: true };
+  fireEvent.click(await screen.findByRole("button", all));
+  await pass(10);
+  fireEvent.click(screen.getByRole("checkbox", { hidden: true }));
+  fireEvent.click(screen.getByRole("button", all));
+  await pass(10);
+  expect(sent.map(([, body]) => body)).toEqual([
+    { what: "all", fresh: false },
+    { what: "all", fresh: true },
+  ]);
 });

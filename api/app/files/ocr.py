@@ -17,6 +17,7 @@ from app.files.page import PageContent, SavedPage, Word
 from app.files.pictures import plain, webp
 from app.jobs import Job, JobError
 from app.jobs.limits import month, reserve
+from app.jobs.queue import FRESH_SINCE
 from app.schema.result import Box
 from app.settings import get_settings
 from app.storage import bucket
@@ -31,7 +32,7 @@ FIELDS = "text,pages.dimension,pages.tokens,pages.image,pages.transforms,pages.i
 def read(job: Job, page: PageContent) -> PageContent:
     """The page with its words. A picture this person already had read is not sent again."""
     fingerprint = hashlib.sha256(VERSION.encode() + page.image).hexdigest()
-    if saved := _saved(job.owner_id, fingerprint):
+    if saved := _saved(job, fingerprint):
         return saved
     settings = get_settings()
     if not settings.ocr_processor:
@@ -51,7 +52,8 @@ def read(job: Job, page: PageContent) -> PageContent:
     with connect() as db:
         db.execute(
             "INSERT INTO ocr_results (owner_id, document_id, content_hash) "
-            "SELECT owner_id, id, %s FROM documents WHERE id = %s ON CONFLICT DO NOTHING",
+            "SELECT owner_id, id, %s FROM documents WHERE id = %s "
+            "ON CONFLICT (document_id, content_hash) DO UPDATE SET created_at = now()",
             [fingerprint, job.document_id],
         )
     return found
@@ -161,12 +163,13 @@ def _around(boxes: list[Box]) -> Box:
     )
 
 
-def _saved(owner: str, fingerprint: str) -> PageContent | None:
+def _saved(job: Job, fingerprint: str) -> PageContent | None:
     with connect() as db:
         rows = db.execute(
-            "SELECT document_id FROM ocr_results WHERE owner_id = %s AND content_hash = %s "
-            "ORDER BY created_at",
-            [owner, fingerprint],
+            "SELECT document_id FROM ocr_results "  # noqa: S608 - only a fixed text is put in
+            "WHERE owner_id = %s AND content_hash = %s "
+            f"AND created_at >= {FRESH_SINCE} ORDER BY created_at",
+            [job.owner_id, fingerprint, job.document_id],
         ).fetchall()
     for row in rows:
         try:

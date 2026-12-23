@@ -18,9 +18,16 @@ export interface PageProgress {
   state: "waiting" | "reading" | "done" | "failed";
   outcome: "used" | "irrelevant" | "flagged" | "failed" | null;
   detail: string | null;
+  /** How often it failed for the reason in `detail`. */
+  attempts: number;
 }
 
-export type DocumentStatus = StoredDocument & { pages: PageProgress[] };
+export type DocumentStatus = StoredDocument & {
+  pages: PageProgress[];
+  /** How often the whole file failed for the reason in `error`. */
+  attempts: number;
+  can_read_again: boolean;
+};
 
 const LOOK_AGAIN_MS = 2000;
 /** A paused file can take until tomorrow, and each look keeps the database awake. */
@@ -56,6 +63,11 @@ export function describe(document: StoredDocument): string {
       if (error) return error;
       return pages === null ? "Done" : `Done, ${count(pages, "page")}`;
   }
+}
+
+/** Nothing for the first try, so that a number means that trying again hasn't helped. */
+export function tries(attempts: number): string {
+  return attempts > 1 ? ` (tried ${attempts} times)` : "";
 }
 
 export function count(number: number, what: string): string {

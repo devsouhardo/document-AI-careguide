@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
-import { count, describe, type DocumentStatus, nextLook } from "@/lib/documents";
+import { count, describe, type DocumentStatus, nextLook, tries } from "@/lib/documents";
 import { RECONNECTING, usePolled } from "@/lib/use-polled";
 
 import { Result } from "../result/result";
 import { Sheets } from "../result/sheets";
 import { Pages } from "./pages";
+import { ReadAgain } from "./read-again";
 
 const newsIn = (data: DocumentStatus) => nextLook([data]);
 
@@ -19,7 +20,7 @@ export function DocumentView() {
 }
 
 function OneDocument({ id }: { id: string }) {
-  const { data, problem, reconnecting } = usePolled<DocumentStatus>(
+  const { data, problem, reconnecting, reload } = usePolled<DocumentStatus>(
     `/documents/${encodeURIComponent(id)}/status`,
     newsIn,
   );
@@ -43,16 +44,20 @@ function OneDocument({ id }: { id: string }) {
       <p role="status" data-step={status} className="summary">
         {reading && pages.length > 0
           ? `Reading, ${done} of ${count(pages.length, "page")} finished`
-          : describe(data)}
+          : describe(data) + (status === "failed" ? tries(data.attempts) : "")}
         {data.to_review > 0 && ` · ${count(data.to_review, "value")} to check`}
       </p>
       <p role="status" className="quiet">
         {reconnecting && RECONNECTING}
       </p>
       <Pages pages={pages} />
-      {status !== "failed" && (
-        <Result documentId={id} pages={pages} version={`${status} ${done}`} />
-      )}
+      <ReadAgain file={data} onStarted={reload} />
+      <Result
+        documentId={id}
+        pages={pages}
+        version={`${status} ${done}`}
+        reading={status === "processing"}
+      />
       {status === "done" && data.page_count === null && <Sheets documentId={id} />}
     </>
   );

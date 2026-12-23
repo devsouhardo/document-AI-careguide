@@ -41,3 +41,23 @@ test("nothing is wider than the screen", async ({ person, page }) => {
     page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   await expect.poll(beyond).toBeLessThanOrEqual(0);
 });
+
+test("a failed page is read again, and the others are left alone", async ({ person, page }) => {
+  await person.orders({ fail: [2] });
+  await page.goto("/");
+  await person.upload("sample.pdf");
+  await page.getByRole("link", { name: "sample.pdf" }).click();
+  await expect(page.getByText("Partly done. Page 2 could not be read")).toBeVisible();
+
+  const retry = page.getByRole("button", { name: "Retry page 2" });
+  await retry.click();
+  await expect(page.getByText("Page 2: The AI didn't answer (tried 2 times)")).toBeVisible();
+
+  await person.orders({ hold: [2] });
+  await retry.click();
+  const progress = page.getByRole("region", { name: "Progress" }).getByRole("listitem");
+  await expect(progress.filter({ hasText: "Finished" })).toHaveCount(4);
+  await person.orders({});
+  await expect(page.getByText("Done, 5 pages")).toBeVisible();
+  await expect(retry).toHaveCount(0);
+});

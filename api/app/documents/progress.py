@@ -65,19 +65,38 @@ def pages(db: Connection, document: UUID) -> list[dict[str, Any]]:
             FROM jobs WHERE document_id = %(document)s AND page_number IS NOT NULL
                 AND kind <> ALL(%(optional)s)
             GROUP BY page_number
+        ), known AS (
+            SELECT page,
+                CASE WHEN running OR (waiting AND begun) THEN 'reading'
+                    WHEN waiting THEN 'waiting'
+                    WHEN tasks.page_number IS NULL AND status = 'processing' THEN 'waiting'
+                    WHEN failed OR outcome = 'failed' THEN 'failed'
+                    ELSE 'done' END AS state,
+                outcome, coalesce(tasks.error, detail) AS detail
+            FROM documents CROSS JOIN generate_series(1, page_count) AS page
+            LEFT JOIN tasks ON tasks.page_number = page
+            LEFT JOIN page_outcomes ON page_outcomes.document_id = documents.id
+                AND page_outcomes.page_number = page
+            WHERE documents.id = %(document)s
         )
-        SELECT page,
-            CASE WHEN running OR (waiting AND begun) THEN 'reading'
-                WHEN waiting THEN 'waiting'
-                WHEN failed OR outcome = 'failed' THEN 'failed'
-                WHEN tasks.page_number IS NULL AND status = 'processing' THEN 'waiting'
-                ELSE 'done' END AS state,
-            outcome, coalesce(detail, tasks.error) AS detail
-        FROM documents CROSS JOIN generate_series(1, page_count) AS page
-        LEFT JOIN tasks ON tasks.page_number = page
-        LEFT JOIN page_outcomes ON page_outcomes.document_id = documents.id
-            AND page_outcomes.page_number = page
-        WHERE documents.id = %(document)s ORDER BY page
+        -- What became of a page last time says nothing while it is being read again.
+        SELECT page, state,
+            CASE WHEN state IN ('done', 'failed') THEN outcome END AS outcome,
+            CASE WHEN state IN ('done', 'failed') THEN detail END AS detail,
+            (SELECT count(*) FROM processing_history WHERE document_id = %(document)s
+                AND page_number = page AND state = 'failed'
+                AND processing_history.detail = known.detail) AS attempts
+        FROM known ORDER BY page
         """,
         {"document": document, "optional": OPTIONAL},
     ).fetchall()
+
+
+def attempts(db: Connection, document: UUID, error: str | None) -> int:
+    """How often the file as a whole failed for this reason."""
+    row = db.execute(
+        "SELECT count(*) AS times FROM processing_history "
+        "WHERE document_id = %s AND page_number IS NULL AND detail = %s",
+        [document, error],
+    ).fetchone()
+    return int(row["times"]) if row else 0
