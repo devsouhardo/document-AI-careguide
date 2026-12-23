@@ -13,6 +13,7 @@ from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 
 from app import results
+from app.comparisons import store
 from app.db import Connection
 from app.files.steps import OPEN
 from app.jobs import add
@@ -83,6 +84,11 @@ def add_lost_correction(db: Connection, owner: str) -> UUID:
     return UUID(str(row["id"]))
 
 
+def add_comparison(db: Connection, owner: str) -> UUID:
+    two = add_finished_document(db, owner), add_finished_document(db, owner)
+    return store.make(db, owner, *two)[0]
+
+
 # Open to anyone, on purpose.
 PUBLIC = {
     ("GET", "/health"),
@@ -108,6 +114,9 @@ PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
     ("PATCH", "/invoices/{invoice_id}"): add_invoice,
     ("POST", "/invoices/{invoice_id}/accept"): add_receipt,
     ("DELETE", "/corrections/{correction_id}"): add_lost_correction,
+    # Its two files are named in the body. test_comparisons.py tries those of someone else.
+    ("POST", "/comparisons"): None,
+    ("GET", "/comparisons/{comparison_id}"): add_comparison,
 }
 
 

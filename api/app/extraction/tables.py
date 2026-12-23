@@ -30,6 +30,13 @@ AMOUNTS = (*labels.SUMS, "quantity", "unit_price", "amount")
 TOTALS = re.compile(r"(?:grand |sub ?|sheet |overall )?totals?|sum")
 # A heading row is near the top, below a title or an address at most.
 HEADINGS_WITHIN = 60
+EMPTY = "This sheet is empty"
+REPEATED = "The headings are repeated"
+TOTALS_ROW = "The row holds totals, not an item"
+NO_HEADING = "Nothing is under a known heading"
+NO_AMOUNT = "The row has no amount or number"
+# Leaving these out loses no invoice and no line. Any other reason may.
+HARMLESS = frozenset({EMPTY, REPEATED, TOTALS_ROW, NO_HEADING, NO_AMOUNT})
 
 
 class Skipped(BaseModel):
@@ -179,7 +186,7 @@ def read(
                 name=sheet.name, state="hidden", why="This sheet is hidden, so it was not read"
             )
         elif not sheet.cells:
-            reports[position] = _skip(sheet, "This sheet is empty")
+            reports[position] = _skip(sheet, EMPTY)
         elif table := find_table(sheet, helped.get(sheet.name)):
             tables.append((position, table))
         else:
@@ -265,14 +272,14 @@ class _Reader:
             if row in self.sheet.hidden_rows:
                 self.skipped.append(Skipped(row=row, why="The row is hidden"))
             elif cells and {cell.text.casefold() for cell in cells} <= headings:
-                self.skipped.append(Skipped(row=row, why="The headings are repeated"))
+                self.skipped.append(Skipped(row=row, why=REPEATED))
             elif self._adds_up(table, cells):
                 totals.append(row)
-                self.skipped.append(Skipped(row=row, why="The row holds totals, not an item"))
+                self.skipped.append(Skipped(row=row, why=TOTALS_ROW))
             elif not any(cell.column in table.columns.values() for cell in cells):
-                self.skipped.append(Skipped(row=row, why="Nothing is under a known heading"))
+                self.skipped.append(Skipped(row=row, why=NO_HEADING))
             elif not self._has_amount(table, row):
-                self.skipped.append(Skipped(row=row, why="The row has no amount or number"))
+                self.skipped.append(Skipped(row=row, why=NO_AMOUNT))
             else:
                 body.append(row)
         return body, totals

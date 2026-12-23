@@ -24,7 +24,7 @@ Tests use their own databases, named `careguide_test_...`, which are rebuilt on 
 | `corrections` | What a person accepted or changed, and the spot it belongs to |
 | `jobs` | Background work, one row for each page |
 | `processing_history` | What happened to a file, in order |
-| `comparisons` | Two documents compared |
+| `comparisons` | Two documents [compared](comparisons.md), and what they looked like then |
 | `ai_calls` | Every AI request, and the replies that can be reused |
 | `sheets` | What became of each sheet of a spreadsheet, and the rows that weren't used |
 | `ocr_results` | Which pictures were already read, and by which document |
