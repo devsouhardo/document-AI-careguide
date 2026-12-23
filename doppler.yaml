@@ -1,0 +1,4 @@
+# `doppler setup --no-interactive` reads this, so nobody picks the wrong project.
+setup:
+  - project: careguide
+    config: dev

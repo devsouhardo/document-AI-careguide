@@ -1,0 +1,74 @@
+# One command each to install, run, lint, check types and test. CI runs these same targets.
+.DEFAULT_GOAL := help
+.PHONY: help install dev dev-api dev-web worker db db-stop \
+	lint lint-api lint-web typecheck typecheck-api typecheck-web \
+	test test-api test-web build secrets check
+
+GITLEAKS := ghcr.io/gitleaks/gitleaks:v8.30.1
+
+help: ## List the commands
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-11s %s\n", $$1, $$2}'
+
+install: ## Install everything and create .env
+	test -f .env || cp .env.example .env
+	cd api && uv sync --locked
+	cd web && pnpm install --frozen-lockfile
+
+dev: db ## Run the database, API (:8000) and website (:3000)
+	$(MAKE) -j2 dev-api dev-web
+
+dev-api:
+	cd api && uv run uvicorn app.main:app --reload --port 8000
+
+dev-web:
+	cd web && pnpm dev --port 3000
+
+worker: db ## Run the background worker once
+	cd api && uv run python -m app.worker
+
+db: ## Start the local database
+	docker compose up --detach --wait
+
+db-stop: ## Stop the local database and keep its data
+	docker compose down
+
+lint: lint-api lint-web ## Lint and check formatting
+
+lint-api:
+	cd api && uv run ruff check . && uv run ruff format --check .
+
+lint-web:
+	cd web && pnpm lint
+
+typecheck: typecheck-api typecheck-web ## Check types
+
+typecheck-api:
+	cd api && uv run mypy
+
+typecheck-web:
+	cd web && pnpm typecheck
+
+test: test-api test-web ## Run the tests
+
+test-api: db
+	cd api && uv run pytest
+
+test-web:
+	cd web && pnpm test
+
+build: ## Build the static website into web/out
+	cd web && pnpm build
+
+# The repo and its git directory keep their own paths, so this also works in a git worktree.
+secrets: ## Scan the whole git history for secrets
+	@tracked=$$(git ls-files | grep -E '(^|/)\.env($$|\.)' | grep -vE '(^|/)\.env\.example$$'); \
+	if [ -n "$$tracked" ]; then echo "Only .env.example may be tracked, found: $$tracked"; exit 1; fi
+	@common=$$(realpath "$$(git rev-parse --git-common-dir)"); \
+	docker run --rm --user "$$(id -u):$$(id -g)" \
+		-v "$(CURDIR):$(CURDIR):ro" -v "$$common:$$common:ro" -w "$(CURDIR)" \
+		$(GITLEAKS) git --redact --no-banner .
+
+# The build comes last because it and the type check both write to web/.next.
+check: ## Everything CI runs
+	$(MAKE) -j4 --output-sync=target lint typecheck test secrets
+	$(MAKE) build

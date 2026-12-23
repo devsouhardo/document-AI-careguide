@@ -1,0 +1,9 @@
+# Docs
+
+One page per subject, added by the issue that builds it:
+
+| Page | Issue |
+| --- | --- |
+| `result-format.md` | #8 |
+| `database.md` | #9 |
+| `deploy.md` | #10 |
