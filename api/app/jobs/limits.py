@@ -48,9 +48,9 @@ def day(at: datetime | None = None) -> str:
     return f"{(at or now()).astimezone(GOOGLE):%Y-%m-%d}"
 
 
-def tomorrow() -> datetime:
+def tomorrow(at: datetime | None = None) -> datetime:
     """When the counts for a day start again."""
-    after = now().astimezone(GOOGLE).date() + timedelta(days=1)
+    after = (at or now()).astimezone(GOOGLE).date() + timedelta(days=1)
     return datetime.combine(after, time(), GOOGLE).astimezone(UTC)
 
 
@@ -75,9 +75,10 @@ def _reserve(db: Connection, name: str, period: str, most: int) -> bool:
 def take_page(owner_id: str) -> None:
     """Count one page for this person, or raise `Paused`. So one person can't use up the day."""
     most = get_settings().pages_a_day_each
-    if not reserve(f"pages:{owner_id}", day(), most):
+    at = now()
+    if not reserve(f"pages:{owner_id}", day(at), most):
         why = f"You've reached today's limit of {most} pages"
-        raise Paused(why, tomorrow(), owner_only=True)
+        raise Paused(why, tomorrow(at), owner_only=True)
 
 
 def take_call(model: str) -> datetime:
@@ -95,7 +96,8 @@ def take_call(model: str) -> datetime:
         if len(recent) >= a_minute:
             raise Paused(BUSY, recent[-a_minute] + MINUTE)
         if not _reserve(db, model, day(at), a_day):
-            raise Paused(USED_UP, tomorrow())
+            # The day that is used up, even if midnight has passed since.
+            raise Paused(USED_UP, tomorrow(at))
         db.execute("UPDATE ai_limits SET recent = %s WHERE model = %s", [[*recent, at], model])
     return at
 

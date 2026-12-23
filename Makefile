@@ -80,8 +80,13 @@ typecheck-web:
 
 test: test-api test-web ## Run the tests
 
+# How many API tests run at once, which ones, and a name that keeps two runs at once apart.
+JOBS ?= 4
+TESTS ?=
+RUN ?=
+
 test-api: db
-	cd api && uv run pytest --numprocesses 4
+	cd api && TEST_RUN=$(RUN) uv run pytest --numprocesses $(JOBS) --dist worksteal $(TESTS)
 
 test-web:
 	cd web && pnpm test

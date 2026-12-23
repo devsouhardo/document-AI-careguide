@@ -87,6 +87,20 @@ def test_two_workers_never_go_over_a_limit(
         assert sum(start <= time < start + timedelta(minutes=1) for time in sent) <= 5
 
 
+def test_a_limit_reached_just_before_midnight_ends_at_that_midnight(
+    db: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    allow(monkeypatch, 5, 0)
+    # Each look at the clock is a second later, so midnight passes while the call is counted.
+    times = (MIDNIGHT + timedelta(seconds=late) for late in range(-1, 9))
+    monkeypatch.setattr(limits, "now", lambda: next(times))
+
+    with pytest.raises(Paused) as pause:
+        limits.take_call(MODEL)
+
+    assert pause.value.until == MIDNIGHT
+
+
 @pytest.mark.parametrize(
     ("now", "reset"),
     [
