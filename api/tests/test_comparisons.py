@@ -27,6 +27,7 @@ from app.schema.result import (
     LINE,
     Box,
     CalculatedValue,
+    CellPlace,
     Check,
     Decision,
     DocumentResult,
@@ -159,6 +160,8 @@ def test_numbers_that_are_written_differently(one: str, other: str, same: bool) 
         ("Box (50)", "box 50", True),
         ("Pipe 1.5 m", "Pipe 15 m", False),
         ("Pipe 1 5", "Pipe 15", False),
+        ("Pipe .5 m", "Pipe 5 m", False),
+        ("Lens -.5", "Lens .5", False),
         ("Lens -5", "Lens 5", False),
         ("Discount 10%", "Discount 10", False),
         ("\u0995\u09bf", "\u0995\u09be", False),
@@ -447,6 +450,13 @@ def test_an_empty_cell_in_a_column_is_a_difference() -> None:
     [_, two] = sides([bill("A-1"), bill("A-2")], [names, row("A-2")]).invoices
     assert two.status == "unsure"
     assert [doubt.field for doubt in two.doubts] == ["customer"]
+
+
+def test_a_column_that_is_empty_in_every_row_is_still_compared() -> None:
+    empty = with_checks(nothing().model_copy(update={"place": CellPlace(sheet=None, cell="E2")}))
+    [one] = sides([bill(tax=Decimal(0))], [row("A-1", tax=empty)]).invoices
+    assert (one.status, differing(one)) == ("different", ["tax"])
+    assert "tax" not in one.not_compared
 
 
 def test_nothing_is_matched_without_a_total() -> None:

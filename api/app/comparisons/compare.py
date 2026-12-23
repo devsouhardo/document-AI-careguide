@@ -140,7 +140,10 @@ def _lines_of(invoice: Invoice) -> tuple[LineItem, ...]:
 
 def _no_column(invoices: Sequence[Invoice]) -> frozenset[str]:
     def nowhere(values: Iterable[Any]) -> bool:
-        return all(_is_blank(value) and value.decision is None for value in values)
+        # An empty cell has a place. A column that isn't there has none.
+        return all(
+            _is_blank(value) and value.decision is None and value.place is None for value in values
+        )
 
     lines = [line for invoice in invoices for line in _lines_of(invoice)]
     none = {name for name in HEADER if nowhere(getattr(one, name) for one in invoices)}

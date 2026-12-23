@@ -49,7 +49,7 @@ Amounts are compared as exact decimals, so `372.6` is `372.60`, and a cent is a 
 
 An empty value is never zero. When one side is confirmed to print nothing, that is a difference. When it isn't confirmed, it is a doubt.
 
-**A spreadsheet often has fewer columns.** A field that none of its invoices has isn't compared, and `not_compared` lists it. So `matched` means "everything that both files have". An invoice without a total on both sides is never matched.
+**A spreadsheet often has fewer columns.** A field that it has no column for isn't compared, and `not_compared` lists it. A column whose cells are empty is compared. So `matched` means "everything that both files have". An invoice without a total on both sides is never matched.
 
 Discounts, shipping and other amounts [without a field of their own](result-format.md#the-invoice-as-a-whole) aren't compared. The total is.
 

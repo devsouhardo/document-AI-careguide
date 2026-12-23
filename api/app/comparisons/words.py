@@ -24,8 +24,11 @@ def plain(text: str) -> str:
         before, after = text[at - 1 : at], text[at + 1 : at + 2]
         if unicodedata.category(letter)[0] in "PZC" and letter != "%":
             between = before.isdigit() and after.isdigit()
-            minus = letter in "-\N{EN DASH}" and before in ("", " ") and after.isdigit()
-            if not between and not minus:
+            # `.5` is not `5`, and `-.5` is not `.5`.
+            point = letter in ".," and after.isdigit() and not before.isalnum()
+            figure = after.isdigit() or (after in (".", ",") and text[at + 2 : at + 3].isdigit())
+            minus = letter in "-\N{EN DASH}" and before in ("", " ") and figure
+            if not between and not point and not minus:
                 continue
         kept.append(letter)
     return "".join(kept) or text
