@@ -9,4 +9,5 @@ One page per subject, added by the issue that builds it:
 | [`deploy.md`](deploy.md) | #10 |
 | [`auth.md`](auth.md) | #11 |
 | [`jobs.md`](jobs.md) | #12 |
+| [`uploads.md`](uploads.md) | #13 |
 | [`files.md`](files.md) | #14 |

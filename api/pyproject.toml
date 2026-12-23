@@ -36,7 +36,7 @@ explicit_package_bases = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["google.cloud", "google.cloud.storage", "pypdfium2.*", "reportlab.*", "openpyxl.*"]
+module = ["google.cloud", "google.cloud.storage", "pypdfium2.*", "reportlab.*", "openpyxl.*", "google.oauth2.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

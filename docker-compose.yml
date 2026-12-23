@@ -24,6 +24,7 @@ services:
       - mkdir -p /storage/careguide-local &&
         exec fake-gcs-server -scheme http -port 4443 -public-host localhost:4443
         -external-url http://localhost:4443 -filesystem-root /storage
+        -cors-headers x-goog-content-length-range,x-goog-if-generation-match
     ports:
       - "127.0.0.1:4443:4443"
     volumes:

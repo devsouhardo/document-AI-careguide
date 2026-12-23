@@ -1,9 +1,14 @@
 """The private bucket that holds uploaded files. Locally, a stand-in runs in Docker."""
 
+from datetime import timedelta
 from functools import cache
+from typing import Any
 
+import google.auth
 from google.auth.credentials import AnonymousCredentials
+from google.auth.transport.requests import Request
 from google.cloud import storage
+from google.oauth2.service_account import Credentials
 
 from app.settings import get_settings
 
@@ -20,3 +25,56 @@ def bucket() -> storage.Bucket:
     else:
         client = storage.Client()
     return client.bucket(settings.bucket)
+
+
+def upload_link(key: str, content_type: str, size: int, lasts: timedelta) -> dict[str, Any]:
+    """A link that stores one new file of exactly this size and type, once."""
+    headers = {
+        "Content-Type": content_type,
+        "x-goog-content-length-range": f"{size},{size}",
+        # Refused when the file already exists, so a used link can't replace it.
+        "x-goog-if-generation-match": "0",
+    }
+    url = (
+        bucket()
+        .blob(key)
+        .generate_signed_url(
+            version="v4", method="PUT", expiration=lasts, headers=dict(headers), **_signer()
+        )
+    )
+    return {"url": url, "headers": headers}
+
+
+def _signer() -> dict[str, Any]:
+    """Sign as the app's own service account. There is no key file: Google signs on request."""
+    emulator = get_settings().storage_emulator_url
+    if emulator:
+        return {"credentials": _throwaway_signer(), "api_access_endpoint": emulator}
+    credentials: Any
+    credentials, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+    credentials.refresh(Request())
+    return {
+        "service_account_email": credentials.service_account_email,
+        "access_token": credentials.token,
+    }
+
+
+@cache
+def _throwaway_signer() -> Credentials:
+    """The local stand-in needs a signature but doesn't check it, so any new key will do."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048).private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    )
+    signer: Credentials = Credentials.from_service_account_info(
+        {
+            "client_email": "local@example.com",
+            "private_key": key.decode(),
+            "token_uri": "https://example.com/token",
+        }
+    )
+    return signer
