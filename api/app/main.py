@@ -1,9 +1,55 @@
-from fastapi import FastAPI
+import logging
+
+import psycopg
+from fastapi import FastAPI, Response
+from fastapi.middleware.cors import CORSMiddleware
+from google.api_core.exceptions import GoogleAPIError
+from google.auth.exceptions import GoogleAuthError
+from requests import RequestException
+
+from app.db import connect
+from app.settings import get_settings
+from app.storage import bucket
+
+log = logging.getLogger("api")
 
 app = FastAPI(title="Careguide API")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[get_settings().site_origin],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/health")
 def health() -> dict[str, str]:
     """Says the process is up. It leaves the database alone, so checks never keep it awake."""
     return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready(response: Response) -> dict[str, bool]:
+    """Says whether the database and the bucket answer. Wakes the database, so call it rarely."""
+    parts = {"database": _database_answers(), "storage": _storage_answers()}
+    if not all(parts.values()):
+        response.status_code = 503
+    return parts
+
+
+def _database_answers() -> bool:
+    try:
+        with connect() as db:
+            db.execute("SELECT 1 FROM documents LIMIT 1")
+    except psycopg.Error:
+        log.exception("The database did not answer")
+        return False
+    return True
+
+
+def _storage_answers() -> bool:
+    try:
+        return bool(bucket().exists(timeout=10, retry=None))
+    except GoogleAPIError, GoogleAuthError, RequestException:
+        log.exception("The bucket did not answer")
+        return False

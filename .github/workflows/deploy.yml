@@ -1,0 +1,81 @@
+# Called by ci.yml after every check has passed on main. docs/deploy.md explains the parts.
+name: Deploy
+
+on:
+  workflow_call:
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # Signs in to Google Cloud without a stored key
+    env:
+      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT }}/careguide/api:${{ github.sha }}
+      CLOUDSDK_CORE_PROJECT: ${{ vars.GCP_PROJECT }}
+      CLOUDSDK_RUN_REGION: ${{ vars.GCP_REGION }}
+      SETTINGS: BUCKET=${{ vars.BUCKET }},SITE_ORIGIN=${{ vars.SITE_ORIGIN }}
+      SECRETS: DATABASE_URL=DATABASE_URL:latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_IDENTITY_PROVIDER }}
+          service_account: careguide-deploy@${{ vars.GCP_PROJECT }}.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - run: gcloud auth configure-docker "${IMAGE%%/*}" --quiet
+      - run: docker build --tag "$IMAGE" api && docker push --quiet "$IMAGE"
+      - name: Update the background job
+        run: >
+          gcloud run jobs update careguide-worker --image "$IMAGE"
+          --command python --args=-m,app.worker
+          --set-env-vars "$SETTINGS" --set-secrets "$SECRETS"
+          --tasks 1 --max-retries 1 --task-timeout 30m --cpu 1 --memory 1Gi
+      - name: Migrate the database
+        run: >
+          gcloud run jobs execute careguide-worker --args=-m,app.db.migrate --task-timeout 5m --wait
+      - name: Deploy the API
+        run: >
+          gcloud run deploy careguide-api --image "$IMAGE"
+          --set-env-vars "$SETTINGS" --set-secrets "$SECRETS"
+          --min-instances 0 --max-instances 2 --concurrency 40 --timeout 60s --cpu 1 --memory 512Mi
+      - name: Check that the API, database and bucket answer
+        run: curl --fail --silent --show-error --retry 5 --retry-all-errors "${{ vars.API_URL }}/ready"
+
+  web:
+    needs: api
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
+      - run: make build
+        env:
+          NEXT_PUBLIC_API_URL: ${{ vars.API_URL }}
+      - run: pnpm exec wrangler deploy
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

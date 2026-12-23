@@ -12,6 +12,11 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
 
     database_url: str
+    bucket: str
+    # Where the website is served from. Browsers on any other site can't call the API.
+    site_origin: str
+    # Set only for local work and tests, where a stand-in replaces Google Cloud Storage.
+    storage_emulator_url: str | None = None
 
 
 @cache

@@ -16,5 +16,24 @@ services:
       timeout: 3s
       retries: 60
 
+  # Stands in for the private Google Cloud Storage bucket.
+  storage:
+    image: fsouza/fake-gcs-server:1.56.1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - mkdir -p /storage/careguide-local &&
+        exec fake-gcs-server -scheme http -port 4443 -public-host localhost:4443
+        -external-url http://localhost:4443 -filesystem-root /storage
+    ports:
+      - "127.0.0.1:4443:4443"
+    volumes:
+      - storage:/storage
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4443/_internal/healthcheck"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
 volumes:
   db:
+  storage:
