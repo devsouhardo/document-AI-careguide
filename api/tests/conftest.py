@@ -1,4 +1,4 @@
-"""Every test runs against a real database of its own, rebuilt from the migrations."""
+"""The tests run against a real database of their own, rebuilt from the migrations."""
 
 import os
 from collections.abc import Iterator
@@ -14,6 +14,8 @@ from app.settings import get_settings
 from tests.auth import Keys
 
 SERVER = get_settings().database_url
+# Tests run in several processes at once, each with a database of its own.
+NAME = f"careguide_test_{os.environ.get('PYTEST_XDIST_WORKER', 'main')}"
 if conninfo_to_dict(SERVER).get("host") not in ("localhost", "127.0.0.1"):
     raise RuntimeError("The tests drop and create databases, so they only run on a local one")
 
@@ -35,7 +37,7 @@ def drop(name: str) -> None:
 
 @pytest.fixture(scope="session", autouse=True)
 def database() -> str:
-    url = rebuild("careguide_test")
+    url = rebuild(NAME)
     migrate(url)
     os.environ["DATABASE_URL"] = url
     get_settings.cache_clear()
@@ -58,5 +60,5 @@ def db() -> Iterator[Connection]:
 
 @pytest.fixture
 def empty_database() -> Iterator[str]:
-    yield rebuild("careguide_test_migrations")
-    drop("careguide_test_migrations")
+    yield rebuild(f"{NAME}_migrations")
+    drop(f"{NAME}_migrations")

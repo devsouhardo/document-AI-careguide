@@ -25,18 +25,22 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101"]
+# Repeatable random numbers are the point there.
+"**/make_fixtures.py" = ["S101", "S311"]
 
 [tool.mypy]
 strict = true
-files = ["app", "tests"]
+files = ["app", "tests", "../scripts"]
+mypy_path = "."
+explicit_package_bases = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["google.cloud", "google.cloud.storage", "pypdfium2.*", "reportlab.*"]
+module = ["google.cloud", "google.cloud.storage", "pypdfium2.*", "reportlab.*", "openpyxl.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = ["app.storage", "app.jobs.start", "app.files.pdf", "tests.test_pdf"]
+module = ["app.storage", "app.jobs.start", "app.files.pdf", "tests.test_pdf", "make_fixtures", "scripts.make_fixtures"]
 disallow_untyped_calls = false
 
 [tool.pytest.ini_options]
@@ -49,7 +53,9 @@ filterwarnings = ["error"]
 dev = [
     "httpx2>=2.18.1",
     "mypy>=2.5.0",
+    "openpyxl>=3.1.5",
     "pytest>=9.2.0",
+    "pytest-xdist>=3.9.0",
     "reportlab>=5.2.0",
     "ruff>=0.17.8",
 ]

@@ -1,6 +1,6 @@
 # One command each to install, run, lint, check types and test. CI runs these same targets.
 .DEFAULT_GOAL := help
-.PHONY: help install dev dev-api dev-web worker db migrate db-diagram db-stop \
+.PHONY: help install dev dev-api dev-web worker db migrate db-diagram db-stop fixtures \
 	lint lint-api lint-web typecheck typecheck-api typecheck-web \
 	test test-api test-web build secrets check
 
@@ -35,13 +35,16 @@ migrate: db ## Update the local database to the latest schema
 db-diagram: migrate ## Redraw the schema in docs/database.md
 	cd api && uv run python -m app.db.diagram
 
+fixtures: ## Draw the test files again, with their answers
+	cd api && PYTHONPATH=. uv run python ../scripts/make_fixtures.py
+
 db-stop: ## Stop the local database and storage, and keep their data
 	docker compose down
 
 lint: lint-api lint-web ## Lint and check formatting
 
 lint-api:
-	cd api && uv run ruff check . && uv run ruff format --check .
+	cd api && uv run ruff check . ../scripts && uv run ruff format --check . ../scripts
 
 lint-web:
 	cd web && pnpm lint
@@ -57,7 +60,7 @@ typecheck-web:
 test: test-api test-web ## Run the tests
 
 test-api: db
-	cd api && uv run pytest
+	cd api && uv run pytest --numprocesses 4
 
 test-web:
 	cd web && pnpm test
