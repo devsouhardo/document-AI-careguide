@@ -5,17 +5,17 @@ from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Path
+from fastapi import APIRouter, HTTPException, Path, Query
 from pydantic import AfterValidator, BaseModel, Field
 
 from app import results
 from app.auth import Owner, load
 from app.checks import duplicates
 from app.db import connect
-from app.documents import uploads
+from app.documents import progress, uploads
 from app.extraction.tables import SheetReport
 from app.jobs import LAST, redo, start_worker
-from app.schema.result import DocumentResult
+from app.schema.result import Invoice
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -62,9 +62,39 @@ class Document(BaseModel):
     page_count: int | None
     error: str | None
     created_at: datetime
-    # Set while the file waits for a daily limit to reset.
-    paused_until: datetime | None
+    paused_until: datetime | None = Field(
+        description="Set while the file waits for a daily limit to reset"
+    )
     paused_why: str | None
+    to_review: int = Field(description="How many values and invoices a person should still check")
+
+
+class Documents(BaseModel):
+    documents: list[Document]
+    next: UUID | None = Field(description="Send it as `before` for older files. Null at the end")
+
+
+@router.get("")
+def list_documents(
+    owner: Owner,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    before: UUID | None = None,
+) -> Documents:
+    """Your files, newest first. One whose upload never finished isn't listed."""
+    with connect() as db:
+        if before:
+            load(db, "documents", before, owner)
+        rows = progress.newest(db, owner, limit + 1, before)
+        counts = progress.to_review(db, [row["id"] for row in rows[:limit]])
+    shown = [_shown(row, counts[row["id"]]) for row in rows[:limit]]
+    return Documents(documents=shown, next=shown[-1].id if len(rows) > limit else None)
+
+
+def _shown(row: dict[str, Any], questions: int) -> Document:
+    if row["paused_until"] and row["paused_until"] <= datetime.now(UTC):
+        # It goes on as soon as a worker takes it.
+        row = row | {"paused_until": None, "paused_why": None}
+    return Document.model_validate(row | {"to_review": questions})
 
 
 @router.post("", status_code=201)
@@ -78,8 +108,8 @@ def begin_uploads(new: NewFiles, owner: Owner) -> list[Begun]:
     return [Begun.model_validate(one) for one in begun]
 
 
-@router.post("/{document_id}/complete", response_model=Document)
-def complete_upload(document_id: UUID, owner: Owner) -> dict[str, Any]:
+@router.post("/{document_id}/complete")
+def complete_upload(document_id: UUID, owner: Owner) -> Document:
     """Check the stored file and start processing. Calling it again changes nothing."""
     with connect() as db:
         document = load(db, "documents", document_id, owner)
@@ -87,14 +117,11 @@ def complete_upload(document_id: UUID, owner: Owner) -> dict[str, Any]:
     return get_document(document_id, owner)
 
 
-@router.get("/{document_id}", response_model=Document)
-def get_document(document_id: UUID, owner: Owner) -> dict[str, Any]:
+@router.get("/{document_id}")
+def get_document(document_id: UUID, owner: Owner) -> Document:
     with connect() as db:
         document = load(db, "documents", document_id, owner)
-    if document["paused_until"] and document["paused_until"] <= datetime.now(UTC):
-        # It goes on as soon as a worker takes it.
-        document |= {"paused_until": None, "paused_why": None}
-    return document
+        return _shown(document, progress.to_review(db, [document_id])[document_id])
 
 
 @router.get("/{document_id}/sheets")
@@ -110,33 +137,38 @@ def get_sheets(document_id: UUID, owner: Owner) -> list[SheetReport]:
     return [SheetReport.model_validate(row) for row in rows]
 
 
-class PageOutcome(BaseModel):
+class PageProgress(BaseModel):
     page: int
-    outcome: Literal["used", "irrelevant", "flagged", "failed"]
-    detail: str | None
+    state: Literal["waiting", "reading", "done", "failed"]
+    outcome: Literal["used", "irrelevant", "flagged", "failed"] | None = Field(
+        description="What became of the page. Null until the whole file has been put together"
+    )
+    detail: str | None = Field(description="Why it failed, is flagged or has no invoice")
 
 
-@router.get("/{document_id}/pages")
-def get_pages(document_id: UUID, owner: Owner) -> list[PageOutcome]:
-    """What became of each page, once the file has been read. Empty for a spreadsheet."""
+class DocumentStatus(Document):
+    pages: list[PageProgress] = Field(
+        description="Every page. Empty for a spreadsheet, and until the file has been opened"
+    )
+
+
+@router.get("/{document_id}/status")
+def get_status(document_id: UUID, owner: Owner) -> DocumentStatus:
+    """How far the file has got, page by page."""
+    document = get_document(document_id, owner)
     with connect() as db:
-        load(db, "documents", document_id, owner)
-        rows = db.execute(
-            "SELECT page_number AS page, outcome, detail FROM page_outcomes "
-            "WHERE document_id = %s ORDER BY page_number",
-            [document_id],
-        ).fetchall()
-    return [PageOutcome.model_validate(row) for row in rows]
+        pages = progress.pages(db, document_id)
+    return DocumentStatus.model_validate(document.model_dump() | {"pages": pages})
 
 
 class PageChoice(BaseModel):
     choice: Literal["join", "split"]
 
 
-@router.put("/{document_id}/pages/{page}/start", status_code=202, response_model=Document)
+@router.put("/{document_id}/pages/{page}/start", status_code=202)
 def choose_start(
     document_id: UUID, page: Annotated[int, Path(ge=2)], new: PageChoice, owner: Owner
-) -> dict[str, Any]:
+) -> Document:
     """Say whether this page goes on with the invoice before it or begins another one. The file is
     put together again, without any new reading."""
     with connect() as db:
@@ -161,11 +193,47 @@ def choose_start(
     return get_document(document_id, owner)
 
 
-@router.get("/{document_id}/result")
-def get_result(document_id: UUID, owner: Owner) -> DocumentResult:
-    """What was read from the file, once it has been. No invoices is a normal answer."""
-    with connect() as db:
+class InvoiceFound(Invoice):
+    id: UUID = Field(description="Changes when the file is read or put together again")
+
+
+class Results(BaseModel):
+    """Each value has its own `status`. Only `confirmed` ones may be taken as fact."""
+
+    document_id: UUID
+    status: Literal["uploading", "processing", "done", "failed"]
+    complete: bool = Field(
+        description="False while pages are still being read. Until then each finished page has "
+        "invoices of its own, which may still be joined with those of other pages"
+    )
+    count: int = Field(description="How many invoices there are, on every page of this list")
+    invoices: list[InvoiceFound]
+    next: int | None = Field(description="Send it as `skip` for more. Null at the end")
+
+
+@router.get("/{document_id}/results")
+def get_results(
+    document_id: UUID,
+    owner: Owner,
+    limit: Annotated[int, Query(ge=1, le=100)] = 100,
+    skip: Annotated[int, Query(ge=0)] = 0,
+) -> Results:
+    """What was read from the file so far. No invoices is a normal answer."""
+    with connect() as db, db.transaction():
+        # One moment for all of it, also while a worker is saving more.
+        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
         document = load(db, "documents", document_id, owner)
-        if document["status"] != "done":
-            raise HTTPException(409, "This file hasn't been read")
-        return duplicates.flag(db, document_id, results.load(db, document_id))
+        found = duplicates.flag(db, document_id, results.load(db, document_id)).invoices
+        ids = results.ids(db, document_id)
+    last = skip + limit
+    return Results(
+        document_id=document_id,
+        status=document["status"],
+        complete=document["status"] == "done",
+        count=len(found),
+        invoices=[
+            InvoiceFound.model_validate({"id": one, **dict(invoice)})
+            for one, invoice in list(zip(ids, found, strict=True))[skip:last]
+        ],
+        next=last if last < len(found) else None,
+    )

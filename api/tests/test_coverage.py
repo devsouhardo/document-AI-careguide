@@ -174,11 +174,11 @@ def test_a_file_with_a_failed_page_is_partly_done_and_names_it(
     file = client.get(f"/documents/{partly}", headers=headers()).json()
     assert (file["status"], file["error"]) == ("done", "Partly done. Page 4 could not be read")
 
-    pages = client.get(f"/documents/{partly}/pages", headers=headers()).json()
+    pages = client.get(f"/documents/{partly}/status", headers=headers()).json()["pages"]
     assert len(pages) == file["page_count"] == 5
     assert {page["page"]: page["outcome"] for page in pages}[4] == "failed"
     assert pages[3]["detail"] == "The scan reader didn't answer"
-    assert client.get(f"/documents/{partly}/pages", headers=headers("ben")).status_code == 404
+    assert [page["state"] for page in pages] == ["done", "done", "done", "failed", "done"]
 
 
 def test_many_failed_pages_are_counted_and_the_first_are_named(db: Connection) -> None:

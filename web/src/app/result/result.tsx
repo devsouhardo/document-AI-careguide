@@ -53,7 +53,7 @@ const REASONS = {
 /** What was read from one file, fetched when it is first shown. */
 export function Result({ documentId }: { documentId: string }) {
   const { data, problem, reload } = useLoaded<{ invoices: Invoice[] }>(
-    `/documents/${documentId}/result`,
+    `/documents/${documentId}/results`,
   );
   const pages = usePageChoice(documentId, reload);
 

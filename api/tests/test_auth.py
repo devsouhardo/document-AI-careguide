@@ -38,12 +38,13 @@ PUBLIC = {
 # Every other endpoint, and how to make the record it loads. None when it loads no record.
 PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
     ("GET", "/ready"): None,
+    ("GET", "/documents"): None,
     ("POST", "/documents"): None,
     ("GET", "/documents/{document_id}"): add_document,
     ("POST", "/documents/{document_id}/complete"): add_finished_document,
-    ("GET", "/documents/{document_id}/result"): add_finished_document,
+    ("GET", "/documents/{document_id}/status"): add_document,
+    ("GET", "/documents/{document_id}/results"): add_document,
     ("GET", "/documents/{document_id}/sheets"): add_document,
-    ("GET", "/documents/{document_id}/pages"): add_document,
     ("PUT", "/documents/{document_id}/pages/{page}/start"): add_finished_document,
 }
 
@@ -149,7 +150,7 @@ def test_a_document_never_shows_its_owner_or_where_it_is_stored(db: Connection) 
     body = client.get(f"/documents/{add_document(db)}", headers=headers()).json()
 
     shown = {"id", "filename", "status", "page_count", "error", "created_at"}
-    assert body.keys() == shown | {"paused_until", "paused_why"}
+    assert body.keys() == shown | {"paused_until", "paused_why", "to_review"}
 
 
 def test_sign_in_that_cannot_be_checked_is_not_a_pass(monkeypatch: pytest.MonkeyPatch) -> None:

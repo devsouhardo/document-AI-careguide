@@ -2,17 +2,20 @@
 
 import { useLoaded } from "@/lib/use-loaded";
 
-export interface PageOutcome {
+export interface PageProgress {
   page: number;
-  outcome: "used" | "irrelevant" | "flagged" | "failed";
+  state: "waiting" | "reading" | "done" | "failed";
+  outcome: "used" | "irrelevant" | "flagged" | "failed" | null;
   detail: string | null;
 }
 
 /** Every page that is in no invoice, and why, so that none disappears silently. */
 export function PageNotes({ documentId, shown }: { documentId: string; shown: Set<number> }) {
-  const { data, problem } = useLoaded<PageOutcome[]>(`/documents/${documentId}/pages`);
+  const { data, problem } = useLoaded<{ pages: PageProgress[] }>(
+    `/documents/${documentId}/status`,
+  );
   if (problem) return <p role="alert">{problem}</p>;
-  const others = data?.filter(({ page }) => !shown.has(page)) ?? [];
+  const others = data?.pages.filter(({ page }) => !shown.has(page)) ?? [];
   if (others.length === 0) return null;
   return (
     <ul className="sheets" aria-label="Pages without an invoice">
