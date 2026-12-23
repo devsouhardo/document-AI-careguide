@@ -8,6 +8,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, replace
+from functools import partial
 from itertools import chain
 from pathlib import Path
 from typing import Any
@@ -32,6 +33,8 @@ Made by `make planted SAVE=1`. [README.md](README.md) explains it.
 """
 # For each kind and field, on each page. Enough for hundreds in all, and still quick.
 MOST = 2
+# Few receipts have lines without column headings, so every mistake in one is planted.
+ON_RECEIPTS = ("receipt, ",)
 
 SUMS = ("subtotal", "tax", "total")
 NUMBERS = ("quantity", "unit_price", "amount")
@@ -116,8 +119,13 @@ def mistakes(document: Document, index: int) -> Iterator[Mistake]:
         _plant_values(plant, place, invoice, page, page.number in document.scans, dice)
         _plant_lines(plant, place, invoice)
     _plant_merges(plant, document, index)
-    for group in groups.values():
-        yield from dice.sample(group, min(MOST, len(group)))
+    # Last, so that the choice of the others stays the same.
+    _plant_receipts(plant, page)
+    for (kind, _), group in groups.items():
+        if kind.startswith(ON_RECEIPTS):
+            yield from group
+        else:
+            yield from dice.sample(group, min(MOST, len(group)))
 
 
 type Plant = Callable[..., None]
@@ -242,6 +250,70 @@ def _plant_merges(plant: Plant, document: Document, index: int) -> None:
                 reply["invoices"][0][name] |= EMPTY
 
         plant("merged invoices", "over two pages", behead, what="joined with the page before")
+
+
+def _put_in_line(at: int, number: int, new: Mapping[str, str | None]) -> Callable[[Reply], None]:
+    def change(reply: Reply) -> None:
+        for name, text in new.items():
+            whole = {"printed": text, "why_empty": None} if text else EMPTY
+            reply["invoices"][at]["lines"][number][name] |= whole
+
+    return change
+
+
+def _plant_receipts(plant: Plant, page: ReadPage) -> None:
+    """What could go wrong in lines without column headings, where only the layout tells."""
+    invoices = json.loads(page.reply.model_dump_json())["invoices"]
+    for at, invoice in enumerate(invoices):
+        if any(invoice["columns"].values()):
+            continue
+        lines = invoice["lines"]
+
+        put = partial(_put_in_line, at)
+        for number, line in enumerate(lines):
+            name, count, price, amount = (
+                line[field]["printed"] for field in ("description", *NUMBERS)
+            )
+            others = [one for other, one in enumerate(lines) if other != number]
+            for other in sorted({one["quantity"]["printed"] or "" for one in others} - {count, ""}):
+                what = f"{other} instead of {count}, from another line"
+                change = put(number, {"quantity": other})
+                plant("receipt, wrong quantity", "line_items.quantity", change, what=what)
+            wrong = {one["description"]["printed"] or "" for one in others}
+            words = (name or "").split()
+            if len(words) > 1:
+                wrong |= {" ".join(words[1:]), " ".join(words[:-1])}
+            if count:
+                wrong.add(f"{count} {name}")
+            for text in sorted(wrong - {name, ""}):
+                what = f"{text} instead of {name}"
+                change = put(number, {"description": text})
+                plant("receipt, wrong description", "line_items.description", change, what=what)
+            for text in sorted({count or "", amount or ""} - {price, ""}):
+                what = f"{text} instead of {price}"
+                change = put(number, {"unit_price": text})
+                plant("receipt, wrong unit price", "line_items.unit_price", change, what=what)
+            if count and not price:
+                change = put(number, {"unit_price": count, "quantity": None})
+                what = f"the quantity {count} read as the unit price"
+                plant("receipt, wrong unit price", "quantity and unit_price", change, what=what)
+            for to in range(len(invoices)):
+                if to == at:
+                    continue
+                size = len(invoices[to]["lines"])
+                for place in (0, size):
+
+                    def move(reply: Reply, n: int = number, f: int = at, t: int = to,
+                             p: int = place, keep: bool = False) -> None:  # fmt: skip
+                        source = reply["invoices"][f]["lines"]
+                        reply["invoices"][t]["lines"].insert(
+                            p, source[n] if keep else source.pop(n)
+                        )
+
+                    what = f"{name}, to place {place + 1} of invoice {to + 1}"
+                    plant("receipt, line of the other one", "moved", move, what=what)
+                    copy = partial(move, keep=True)
+                    plant("receipt, line of the other one", "copied", copy, what=what)
 
 
 def _wrong_digit(text: str, dice: random.Random) -> str | None:

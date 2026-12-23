@@ -20,46 +20,58 @@ import { count } from "@/lib/documents";
 import { entries } from "@/lib/results";
 import { useLoaded } from "@/lib/use-loaded";
 
-import { Entry } from "./entry";
+import { type Decide, Entry, type Problem, type Spot } from "./entry";
 import { compare } from "./pick";
 
 /** Two files compared: what differs first, and what is the same folded away. */
 export function Answer({ id }: { id: string }) {
   const api = useApi();
   const path = `/comparisons/${encodeURIComponent(id)}`;
-  const { data, problem: notLoaded, reload, replace } = useLoaded<Comparison>(path);
+  const { data, problem: notLoaded, status, reload, replace } = useLoaded<Comparison>(path);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  // The invoice that was just decided. It may have moved to another part of the page.
-  const decided = useRef<number | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  // The invoice of the last decision. It may have moved to another part of the page, and is shown
+  // there also when it is far down a long list.
+  const [last, setLast] = useState<Spot | null>(null);
+  const focus = useRef<{ on: Spot; always: boolean } | null>(null);
   useEffect(() => {
-    if (decided.current === null) return;
-    const heading = document.getElementById(`left-${decided.current}`);
+    if (!focus.current) return;
+    const { on, always } = focus.current;
+    focus.current = null;
+    // After a refusal the button may still be there, with the focus on it.
+    if (!always && document.activeElement !== document.body) return;
+    const heading = document.querySelector<HTMLElement>(`[data-${on.side}="${on.position}"]`);
     // A match is folded away, where nothing can be focused.
     const folded = heading?.closest<HTMLDetailsElement>("details.part");
     if (folded) folded.open = true;
     heading?.focus();
-    decided.current = null;
   }, [data]);
 
-  if (notLoaded) {
-    return (
-      <p role="alert">{notLoaded === "Not found" ? "There is no such comparison." : notLoaded}</p>
-    );
+  if (notLoaded && !data) {
+    // 422 is what an address gets that was cut off or changed.
+    const none = status === 404 || status === 422;
+    return <p role="alert">{none ? "There is no such comparison." : notLoaded}</p>;
   }
   if (!data) return <p className="quiet">Loading…</p>;
 
-  const decide = async (left: number, right: number, same: boolean | null) => {
+  const decide: Decide = async (from, left, right, same) => {
+    if (busy) return;
     setBusy(true);
     setProblem(null);
     try {
       const body = JSON.stringify({ left, right, same });
       const changed = await api<Comparison>(`${path}/decisions`, { method: "PUT", body });
-      decided.current = left;
+      const on: Spot = { side: "left", position: left };
+      focus.current = { on, always: true };
+      setLast(on);
       replace(changed);
     } catch (error) {
-      setProblem(sayWhy(error));
-      if (error instanceof ApiError && error.status === 409) reload();
+      setProblem({ from, left, right, text: sayWhy(error) });
+      if (error instanceof ApiError && error.status === 409) {
+        focus.current = { on: from, always: false };
+        setLast(from);
+        reload();
+      }
     } finally {
       setBusy(false);
     }
@@ -74,7 +86,7 @@ export function Answer({ id }: { id: string }) {
   const matched = having("matched");
   const skipped = notCompared(invoices);
   const list = (some: ComparedInvoice[], level: "h3" | "h4" = "h3") => (
-    <Few>
+    <Few must={some.findIndex((one) => last && one[last.side]?.position === last.position)}>
       {some.map((one) => (
         <Entry
           key={`${one.left?.position ?? ""}-${one.right?.position ?? ""}`}
@@ -82,6 +94,7 @@ export function Answer({ id }: { id: string }) {
           within={data}
           level={level}
           busy={busy}
+          problem={problem}
           decide={decide}
         />
       ))}
@@ -138,11 +151,6 @@ export function Answer({ id }: { id: string }) {
       {skipped.length > 0 && (
         <p className="quiet">
           Not compared, because one of the files has no column for it: {skipped.join(", ")}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="problem">
-          {problem}
         </p>
       )}
 
@@ -276,17 +284,35 @@ function startOver(decisions: Decision[]): string {
 
 const AT_ONCE = 50;
 
-/** A long list is shown in part, so that the page stays quick. */
-function Few({ children }: { children: ReactNode[] }) {
+/** A long list is shown in part, so that the page stays quick. All of it when the one at `must`,
+ * which is -1 for none, would be hidden. */
+function Few({ must, children }: { must: number; children: ReactNode[] }) {
   const [all, setAll] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  const asked = useRef(false);
+  // Remembered, so that nothing is hidden again later.
+  if (!all && must >= AT_ONCE) setAll(true);
+  useEffect(() => {
+    // The button that had the focus is gone.
+    if (!all || !asked.current) return;
+    asked.current = false;
+    list.current?.children[AT_ONCE]?.querySelector<HTMLElement>("h3, h4")?.focus();
+  }, [all]);
   return (
-    <>
+    <div ref={list}>
       {all ? children : children.slice(0, AT_ONCE)}
       {!all && children.length > AT_ONCE && (
-        <button type="button" className="plain" onClick={() => setAll(true)}>
+        <button
+          type="button"
+          className="plain"
+          onClick={() => {
+            asked.current = true;
+            setAll(true);
+          }}
+        >
           Show all {children.length}
         </button>
       )}
-    </>
+    </div>
   );
 }

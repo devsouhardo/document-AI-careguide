@@ -83,11 +83,11 @@ export const test = base.extend<{ person: Person }>({
 });
 
 /** What a review still has to ask. */
-export const left = (page: Page) => page.getByRole("status").filter({ hasText: "to check" });
+export const left = (page: Page) => page.getByRole("status").filter({ hasText: "question" });
 export const question = (page: Page) => page.locator("[role=group]");
 
 export async function startReview(page: Page) {
-  const start = page.getByRole("link", { name: /^Check \d+ values?$/ });
+  const start = page.getByRole("link", { name: /^Answer \d+ questions?$/ });
   await start.focus();
   await page.keyboard.press("Enter");
   await expect(question(page)).toBeFocused();

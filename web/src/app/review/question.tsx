@@ -2,6 +2,8 @@
 
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 
+import { COLUMNS, empty, entries } from "@/lib/results";
+
 import type { Item } from "./questions";
 
 export interface Answers {
@@ -9,6 +11,8 @@ export interface Answers {
   /** Null says that nothing is printed. */
   fix: (value: string | null) => void;
   skip: () => void;
+  /** Look at one value of a joint question on its own. */
+  choose: (item: Item) => void;
 }
 
 /**
@@ -22,6 +26,7 @@ export function Question({
   accept,
   fix,
   skip,
+  choose,
 }: { item: Item; busy: boolean; problem: string | null } & Answers) {
   const id = useId();
   const group = useRef<HTMLDivElement>(null);
@@ -106,6 +111,7 @@ export function Question({
           {item.shown}
         </p>
       )}
+      {item.together && <Lines item={item} choose={choose} />}
       <div id={`${id}why`} className="why">
         {item.open ? (
           item.why.map((one) => <p key={one}>{one}</p>)
@@ -147,6 +153,54 @@ export function Question({
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Every line of the invoice. The values that the answer covers are buttons, to fix one alone. */
+function Lines({ item, choose }: { item: Item; choose: (item: Item) => void }) {
+  const lines = Array.isArray(item.invoice?.line_items) ? item.invoice.line_items : [];
+  return (
+    <div className="lines" role="region" aria-label="The lines" tabIndex={0}>
+      <table>
+        <thead>
+          <tr>
+            {entries(COLUMNS).map(([field, name]) => (
+              <th key={field} scope="col">
+                {name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((line, index) => (
+            <tr key={index}>
+              {entries(COLUMNS).map(([field, name]) => {
+                const one = item.together?.find(
+                  (value) => value.line === index + 1 && value.field === field,
+                );
+                const value = line[field];
+                const text = value.kind === "empty" ? empty(value) : value.value;
+                return (
+                  <td key={field}>
+                    {one ? (
+                      <button
+                        type="button"
+                        aria-label={`Line ${index + 1}, ${name}: ${one.shown}`}
+                        onClick={() => choose(one)}
+                      >
+                        {text}
+                      </button>
+                    ) : (
+                      text
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

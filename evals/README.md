@@ -33,7 +33,7 @@ Upload a file from `fixtures/` that has an `.answers.json`, wait until it is don
 doppler run --config prd -- make live-report DOCUMENT=the-id
 ```
 
-It only reads the live database, and saves when the first and last task of each stage was done, the AI requests, every page's outcome and every mistake in `runs/`. The first one is [15 pages on 23 December 2026](runs/live-2026-12-23-mixed-15.md).
+It only reads the live database, and saves when the first and last task of each stage was done, the AI requests, every page's outcome and every mistake in `runs/`. The first one is [15 pages on 23 December 2026](runs/live-2026-12-23-mixed-15.md). The same file was read [twice more](runs/live-2026-12-23-again.md) after changes.
 
 ## One question, answered
 
@@ -60,7 +60,7 @@ It only reads the live database, and saves when the first and last task of each 
 ## The two numbers that matter
 
 - **Silent errors:** values that are not right and not flagged, out of all values not flagged. These are the mistakes nobody would look for. An overlooked invoice is silent, because no flag points at it.
-- **Sent to review:** the share of values flagged for a person.
+- **Sent to review:** the share of values flagged for a person. Several of them can be [one question](../docs/documents.md#the-list), which this share doesn't show.
 
 They are always shown together, because either one alone is easy to cheat. Flagging everything gives no silent errors and 100% review.
 

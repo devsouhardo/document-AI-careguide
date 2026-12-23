@@ -46,17 +46,27 @@ def done(db: Connection, owner: str = "ana", result: DocumentResult | None = Non
     return document
 
 
+def only_headings(value: dict[str, Any]) -> bool:
+    """Whether it is open only because its line has no column headings."""
+    checks = {check["name"]: check["result"] for check in value.get("checks", ())}
+    understood = value["kind"] == "printed" or value.get("reason") == "not_printed"
+    return understood and checks.get("layout") == "not_checked" and "fail" not in checks.values()
+
+
 def questions(found: dict[str, Any]) -> int:
     """Counted from the results themselves, by the rule in docs/documents.md."""
     total = 0
     for invoice in found["invoices"]:
-        values = [value for value in invoice.values() if isinstance(value, dict)]
-        if isinstance(invoice["line_items"], list):
-            values += [value for line in invoice["line_items"] for value in line.values()]
-        total += sum(
-            value["status"] == "needs_review" and (found["complete"] or value["kind"] != "empty")
-            for value in values
-        )
+        lines = invoice["line_items"] if isinstance(invoice["line_items"], list) else []
+        in_lines = [value for line in lines for value in line.values()]
+        waiting = [
+            value
+            for value in (*invoice.values(), *in_lines)
+            if isinstance(value, dict) and value["status"] == "needs_review"
+            if found["complete"] or value["kind"] != "empty"
+        ]
+        together = [value for value in in_lines if value in waiting and only_headings(value)]
+        total += len(waiting) - len(together) + bool(together)
         failed = [check for check in invoice["checks"] if check["result"] == "fail"]
         total += found["complete"] and any(check["name"] != "duplicate" for check in failed)
     return total

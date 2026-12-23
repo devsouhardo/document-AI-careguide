@@ -258,8 +258,12 @@ test("a refused decision says why and looks at the answer again", async () => {
   const why = "The right file was read again or corrected since";
   reply = () => Response.json({ detail: `${why}. Compare the files again` }, { status: 409 });
   found = answer(found.invoices, { current: false, outdated: why });
+  no.focus();
   await act(async () => no.click());
-  expect(screen.getByRole("alert").textContent).toContain(why);
+  // Its button is gone, but it is still said at the same invoice, and the focus stays there.
+  const alert = within(screen.getByRole("article")).getByRole("alert");
+  expect(alert.textContent).toContain(why);
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: /^A-1 / }));
   const outdated = await screen.findByRole("region", { name: "This comparison is out of date" });
   // Nothing can be decided about an old answer.
   expect(screen.queryByRole("button", { name: "No, two invoices" })).toBeNull();
@@ -298,4 +302,117 @@ test("someone else's comparison is no comparison", async () => {
   vi.stubGlobal("fetch", async () => Response.json({ detail: "Not found" }, { status: 404 }));
   render(<CompareView />);
   expect((await screen.findByRole("alert")).textContent).toBe("There is no such comparison.");
+});
+
+test("a malformed address is no comparison either", async () => {
+  site.query = "id=c0ffee";
+  vi.stubGlobal("fetch", async () =>
+    Response.json({ detail: [{ msg: "Input should be a valid UUID" }] }, { status: 422 }),
+  );
+  render(<CompareView />);
+  expect((await screen.findByRole("alert")).textContent).toBe("There is no such comparison.");
+});
+
+test("a line says that it fits several, also when its description isn't confirmed", async () => {
+  const words = seen("Paper", "needs_review");
+  const line = { line: 2, description: words, quantity: seen("1"), unit_price: seen("5.00") };
+  const why = "Not confirmed on the left: No check has confirmed it";
+  const reason = "It fits several lines equally well, or shares one on the right";
+  found = answer([
+    entry({
+      status: "unsure",
+      lines: [
+        {
+          status: "unsure",
+          left: { ...line, amount: seen("5.00") },
+          right: null,
+          differences: [],
+          doubts: [{ field: "description", left: words, right: null, why }],
+          reasons: [reason],
+        },
+      ],
+    }),
+  ]);
+  render(<CompareView />);
+  expect(await screen.findByRole("rowheader", { name: "Line 2", hidden: true })).toBeDefined();
+  expect(screen.getByRole("rowheader", { name: "Line 2, Description", hidden: true })).toBeDefined();
+  expect(screen.getByText(reason)).toBeDefined();
+  expect(screen.getByText(why)).toBeDefined();
+});
+
+test("every Undo names both invoices, also when all have the same number", async () => {
+  found = answer(
+    [
+      entry({ status: "missing_right", left: invoice(1, "A-1"), right: null }),
+      entry({ status: "missing_left", left: null, right: invoice(2, "A-1") }),
+      entry({ status: "missing_left", left: null, right: invoice(3, "A-1") }),
+    ],
+    {
+      decisions: [
+        { left: 1, right: 2, same: false },
+        { left: 1, right: 3, same: false },
+      ],
+    },
+  );
+  render(<CompareView />);
+  const [left] = await screen.findAllByRole("article");
+  if (!left) throw new Error("Nothing is shown");
+  const names = within(left)
+    .getAllByRole("button", { name: /^Undo/ })
+    .map((one) => one.getAttribute("aria-label"));
+  expect(names).toEqual([
+    "Undo what you said about A-1, invoice 1 on the left and A-1, invoice 2 on the right",
+    "Undo what you said about A-1, invoice 1 on the left and A-1, invoice 3 on the right",
+  ]);
+});
+
+const many = (length: number, more: Partial<ComparedInvoice>) =>
+  Array.from({ length }, (_, at) =>
+    entry({ left: invoice(at + 1), right: invoice(at + 1), ...more }),
+  );
+const different = { status: "different" as const, differences: [{ ...total, why: null }] };
+
+test("showing the rest of a long list goes on where it stopped", async () => {
+  found = answer(many(60, different));
+  render(<CompareView />);
+  const more = await screen.findByRole("button", { name: "Show all 60" });
+  expect(screen.getAllByRole("article")).toHaveLength(50);
+  await act(async () => more.click());
+  expect(screen.getAllByRole("article")).toHaveLength(60);
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: /^A-51 / }));
+});
+
+test("a decision never hides the invoice in a long list", async () => {
+  const last = { left: invoice(60), right: invoice(60) };
+  const before = many(59, different);
+  found = answer([...before, entry({ ...last, status: "unsure", differences: [total] })]);
+  render(<CompareView />);
+  const yes = await screen.findByRole("button", { name: "Yes, the same" });
+  expect(screen.getByRole("button", { name: "Show all 59" })).toBeDefined();
+  found = answer([...before, entry({ ...last, ...different })], {
+    decisions: [{ left: 60, right: 60, same: true }],
+  });
+  await act(async () => yes.click());
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: /^A-60 / }));
+});
+
+test("a failure is said beside the button, which can be pressed again", async () => {
+  const two = { left: invoice(2), right: invoice(2) };
+  const unsure = { status: "unsure" as const, differences: [total] };
+  found = answer([entry(unsure), entry({ ...unsure, ...two })]);
+  render(<CompareView />);
+  const [, second] = await screen.findAllByRole("button", { name: "No, two invoices" });
+  if (!second) throw new Error("The second one isn't asked about");
+  reply = () => new Response("", { status: 503 });
+  second.focus();
+  await act(async () => second.click());
+  const alert = screen.getByRole("alert");
+  expect(alert.textContent).toBe("Something went wrong. Try again");
+  expect(second.closest("[role=group]")?.contains(alert)).toBe(true);
+  expect(document.activeElement).toBe(second);
+
+  reply = () => Response.json(found);
+  await act(async () => second.click());
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(sent).toHaveLength(2);
 });

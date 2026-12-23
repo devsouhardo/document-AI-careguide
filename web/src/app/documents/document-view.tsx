@@ -45,12 +45,12 @@ function OneDocument({ id }: { id: string }) {
         {reading && pages.length > 0
           ? `Reading, ${done} of ${count(pages.length, "page")} finished`
           : describe(data) + (status === "failed" ? tries(data.attempts) : "")}
-        {data.to_review > 0 && ` · ${count(data.to_review, "value")} to check`}
+        {data.to_review > 0 && ` · ${count(data.to_review, "question")}`}
       </p>
       {data.to_review > 0 && (
         <p>
           <Link className="button main" href={`/review?id=${id}`}>
-            Check {count(data.to_review, "value")}
+            Answer {count(data.to_review, "question")}
           </Link>
         </p>
       )}

@@ -425,6 +425,45 @@ main h1 {
   margin: 0.5rem 0 1rem;
 }
 
+.lines {
+  margin: 0.75rem -0.5rem;
+  overflow-x: auto;
+}
+
+.lines table {
+  width: 100%;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  border-collapse: collapse;
+}
+
+.lines :is(th, td) {
+  padding: 0.125rem 0.5rem;
+  vertical-align: middle;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+
+.lines :is(th, td):first-child {
+  text-align: left;
+}
+
+.lines th {
+  font-weight: 400;
+  color: var(--quiet);
+}
+
+/* These are the values that the answer covers. */
+.lines button {
+  min-height: 2.75rem;
+  padding: 0;
+  text-align: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  color: var(--accent);
+  background: none;
+}
+
 .question [role="alert"] {
   margin-bottom: 1rem;
   color: var(--bad);
@@ -728,14 +767,12 @@ header nav a[aria-current="page"] {
 }
 
 .problem {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding: 0.75rem 1rem;
+  margin: 0.5rem 0 0;
   color: var(--bad);
-  background: var(--card);
-  border: 1px solid var(--bad);
-  border-radius: 0.5rem;
+}
+
+[aria-disabled="true"] {
+  cursor: default;
 }
 
 .part {

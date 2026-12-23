@@ -117,7 +117,7 @@ export function rowsOf(one: ComparedInvoice): { shown: Row[]; folded: Row[] } {
       ...line.doubts.map((finding) => row(finding, false, line)),
       // A line that is a question as a whole has no value to point at.
       ...(line.reasons.length > 0 && line.differences.length === 0
-        ? [row({ ...lineAs(line, "description"), why: line.reasons.join(". ") }, false, line)]
+        ? [asWhole(line)]
         : []),
     ]),
   ];
@@ -154,13 +154,24 @@ function differencesOf(one: ComparedInvoice): Row[] {
   ];
 }
 
+/** The line as a question of its own, beside any about its description. */
+function asWhole(line: ComparedLine): Row {
+  const finding = { ...lineAs(line, "description"), why: line.reasons.join(". ") };
+  const made = row(finding, false, line);
+  return { ...made, key: `${made.key}/whole`, name: lineName(line) };
+}
+
+function lineName(line: ComparedLine): string {
+  const numbers = [line.left?.line, line.right?.line].filter((one) => one !== undefined);
+  return `Line ${[...new Set(numbers)].join(" and ")}`;
+}
+
 function lineAs(line: ComparedLine, field: keyof typeof COLUMNS): Finding {
   return { field, left: line.left?.[field] ?? null, right: line.right?.[field] ?? null, why: null };
 }
 
 function row(finding: Finding, differs: boolean, line?: ComparedLine): Row {
-  const numbers = [line?.left?.line, line?.right?.line].filter((one) => one !== undefined);
-  const where = line ? `Line ${[...new Set(numbers)].join(" and ")}, ` : "";
+  const where = line ? `${lineName(line)}, ` : "";
   const place = line ? `${line.left?.line ?? ""}-${line.right?.line ?? ""}` : "";
   const name = NAMES[finding.field] ?? finding.field;
   return { ...finding, differs, key: `${place}/${finding.field}`, name: where + name };

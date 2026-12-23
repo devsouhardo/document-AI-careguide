@@ -32,11 +32,15 @@ export interface Item {
   line?: number;
   value?: Value;
   lost?: LostCorrection;
+  /** The values that one answer covers. All of them are shown. */
+  together?: Item[];
+  /** The key of the joint question this value is part of, so that it isn't counted twice. */
+  askedIn?: string;
 }
 
 /**
  * Every value in reading order. The open ones are the same that `to_review` counts, see
- * docs/documents.md.
+ * docs/documents.md, except those that are `askedIn` a joint question.
  */
 export function itemsOf({ invoices, complete, lost_corrections: lost }: Results): Item[] {
   const seen = new Map<string, number>();
@@ -98,8 +102,61 @@ function inInvoice(invoice: Invoice, id: string, number: string, complete: boole
   return [
     ...whole,
     ...entries(FIELDS).map(([field, name]) => one(field, name, invoice[field])),
-    ...lines,
+    ...asOneQuestion(lines, `${id}//lines`, number),
   ];
+}
+
+/** Puts one question before the lines when several values lack nothing but a column heading. */
+function asOneQuestion(lines: Item[], key: string, where: string): Item[] {
+  const together = lines.filter((item) => item.open && item.value && onlyHeadings(item));
+  const [first] = together;
+  if (!first || together.length < 2) return lines;
+  const count = new Set(together.map((item) => item.line)).size;
+  const joint: Item = {
+    key,
+    open: true,
+    name: count === 1 ? "A line without column headings" : "Lines without column headings",
+    where,
+    shown: `${together.length} values in ${count} ${count === 1 ? "line" : "lines"}`,
+    why: [
+      "Nothing on the page says what these values are. Compare each one with the page. " +
+        "If one is wrong, choose it to fix it",
+    ],
+    place: around(lines),
+    pages: first.pages,
+    invoice: first.invoice,
+    together,
+  };
+  return [joint, ...lines.map((item) => (together.includes(item) ? { ...item, askedIn: key } : item))];
+}
+
+/** The same rule as `asked_together` in api/app/checks/layout.py. */
+function onlyHeadings({ line, value }: Item): boolean {
+  const checks = value?.checks ?? [];
+  return (
+    line !== undefined &&
+    (value?.kind === "printed" || value?.reason === "not_printed") &&
+    checks.some(({ name, result }) => name === "layout" && result === "not_checked") &&
+    checks.every(({ result }) => result !== "fail")
+  );
+}
+
+/** The part of the first page that these values take up. */
+function around(items: Item[]): Place | null {
+  const places = items.flatMap(({ place }) => (place?.kind === "page" && place.box ? [place] : []));
+  const page = places[0]?.page;
+  if (!page) return null;
+  const boxes = places.flatMap((place) => (place.page === page && place.box ? [place.box] : []));
+  return {
+    kind: "page",
+    page,
+    box: {
+      left: Math.min(...boxes.map((box) => box.left)),
+      top: Math.min(...boxes.map((box) => box.top)),
+      right: Math.max(...boxes.map((box) => box.right)),
+      bottom: Math.max(...boxes.map((box) => box.bottom)),
+    },
+  };
 }
 
 /** Why a person is asked, in words. */
@@ -148,5 +205,5 @@ function gone(one: LostCorrection): Item {
 export function nextOpen(items: Item[], after: string | null, skipped: Set<string>): Item | null {
   const at = items.findIndex((item) => item.key === after);
   const inTurn = [...items.slice(at + 1), ...items.slice(0, at + 1)];
-  return inTurn.find((item) => item.open && !skipped.has(item.key)) ?? null;
+  return inTurn.find((item) => item.open && !item.askedIn && !skipped.has(item.key)) ?? null;
 }

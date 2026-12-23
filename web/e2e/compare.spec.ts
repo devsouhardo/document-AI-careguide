@@ -150,7 +150,7 @@ test("compare, open both sources and decide with the keyboard alone", async ({ p
     await expect(planted(page)).toHaveCount(2);
     await expect(page.getByText("2 invoices compared")).toBeVisible();
     // The one from the left file, which is where the pair was named after.
-    await expect(page.locator("#left-3")).toBeFocused();
+    await expect(page.locator("[data-left='3']")).toBeFocused();
     await page.reload();
     await expect(planted(page)).toHaveCount(2);
   });

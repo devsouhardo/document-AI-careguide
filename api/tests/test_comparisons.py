@@ -42,7 +42,7 @@ from app.schema.result import (
 )
 from app.settings import ROOT
 from tests.auth import headers
-from tests.test_corrections import decide, invoices
+from tests.test_corrections import RECEIPT, accept, decide, invoices, unheaded
 from tests.test_database import count
 from tests.test_documents import done, known
 from tests.test_reprocess import again
@@ -839,6 +839,22 @@ def test_a_correction_makes_the_answer_outdated(two: tuple[UUID, UUID]) -> None:
     new = asked(*two)
     assert new["id"] != made["id"]
     assert new["counts"]["different"] == 0
+
+
+def test_accepting_lines_together_makes_the_answer_outdated(
+    db: Connection, two: tuple[UUID, UUID]
+) -> None:
+    receipts = done(db, result=unheaded())
+    made = asked(receipts, two[1])
+    receipt = invoices(receipts)[RECEIPT]
+    accept(receipt, (1, "quantity"), (2, "quantity"))
+    old = shown_again(made["id"])
+    assert (old["current"], old["outdated"]) == (
+        False,
+        "The left file was read again or corrected since",
+    )
+    decided(made["id"], 1, 1, same=False, status=409)
+    assert asked(receipts, two[1])["id"] != made["id"]
 
 
 def test_reading_a_file_again_makes_the_answer_outdated(reads: Callable[..., UUID]) -> None:

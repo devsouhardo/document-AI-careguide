@@ -69,7 +69,7 @@ class Document(BaseModel):
         description="Set while the file waits for a daily limit to reset"
     )
     paused_why: str | None
-    to_review: int = Field(description="How many values and invoices a person should still check")
+    to_review: int = Field(description="How many questions a person should still answer")
 
 
 class Documents(BaseModel):

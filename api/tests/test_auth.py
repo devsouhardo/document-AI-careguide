@@ -55,6 +55,25 @@ def add_invoice(db: Connection, owner: str) -> UUID:
     return results.revisions(db, document)[0][0]
 
 
+def add_receipt(db: Connection, owner: str) -> UUID:
+    """An invoice with a quantity that lacks nothing but a column heading."""
+    invoice = add_invoice(db, owner)
+    quantity = db.execute(
+        "UPDATE evidence SET status = 'needs_review' FROM line_items "
+        "WHERE line_items.id = line_item_id AND evidence.invoice_id = %s "
+        "AND position = 1 AND field = 'quantity' RETURNING evidence.id",
+        [invoice],
+    ).fetchone()
+    assert quantity
+    db.execute("DELETE FROM check_results WHERE evidence_id = %s", [quantity["id"]])
+    db.execute(
+        "INSERT INTO check_results (owner_id, evidence_id, position, name, result, confirms, "
+        "detail) VALUES (%s, %s, 1, 'layout', 'not_checked', true, 'Nothing says so')",
+        [owner, quantity["id"]],
+    )
+    return invoice
+
+
 def add_lost_correction(db: Connection, owner: str) -> UUID:
     row = db.execute(
         "INSERT INTO corrections (owner_id, document_id, field, created_by, placed) "
@@ -93,6 +112,7 @@ PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
     ("PUT", "/documents/{document_id}/pages/{page}/start"): add_finished_document,
     ("POST", "/documents/{document_id}/reprocess"): add_opened_document,
     ("PATCH", "/invoices/{invoice_id}"): add_invoice,
+    ("POST", "/invoices/{invoice_id}/accept"): add_receipt,
     ("DELETE", "/corrections/{correction_id}"): add_lost_correction,
     # Its two files are named in the body. test_comparisons.py tries those of someone else.
     ("POST", "/comparisons"): None,
@@ -107,6 +127,10 @@ BODIES = {
     ("POST", "/documents/{document_id}/reprocess"): {"what": "all"},
     ("PATCH", "/invoices/{invoice_id}"): {"revision": 1, "field": "total", "action": "accept"},
     ("PUT", "/comparisons/{comparison_id}/decisions"): {"left": 1, "right": 1, "same": None},
+    ("POST", "/invoices/{invoice_id}/accept"): {
+        "revision": 1,
+        "values": [{"line": 1, "field": "quantity"}],
+    },
 }
 
 

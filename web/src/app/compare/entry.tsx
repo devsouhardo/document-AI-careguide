@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 
 import {
   type ComparedInvoice,
@@ -12,7 +12,6 @@ import {
   type Row,
   rowsOf,
   type Side,
-  SIDES,
   supplierOf,
   titleOf,
 } from "@/lib/comparisons";
@@ -20,7 +19,28 @@ import { count } from "@/lib/documents";
 
 import { Values } from "./values";
 
-type Decide = (left: number, right: number, same: boolean | null) => void;
+/** One invoice of one file. Every invoice is in exactly one entry. */
+export interface Spot {
+  side: Side;
+  position: number;
+}
+
+/** `from` is an invoice of the entry whose button was pressed. */
+export type Decide = (from: Spot, left: number, right: number, same: boolean | null) => void;
+
+/** Why a decision wasn't saved, and which one it was. */
+export interface Problem {
+  from: Spot;
+  left: number;
+  right: number;
+  text: string;
+}
+
+interface Deciding {
+  busy: boolean;
+  problem: Problem | null;
+  decide: (left: number, right: number, same: boolean | null) => void;
+}
 
 /** One invoice, on both sides or only one: what differs, what is unsure, and what to decide. */
 export function Entry({
@@ -28,12 +48,14 @@ export function Entry({
   within,
   level: Heading,
   busy,
-  decide,
+  problem: anywhere,
+  decide: decideFrom,
 }: {
   of: ComparedInvoice;
   within: Comparison;
   level: "h3" | "h4";
   busy: boolean;
+  problem: Problem | null;
   decide: Decide;
 }) {
   const id = useId();
@@ -42,9 +64,26 @@ export function Entry({
   const table = (rows: Row[], grouped = false) => (
     <Values rows={rows} of={one} within={within} grouped={grouped} name={title} />
   );
-  const question = within.current && one.status === "unsure" && (
-    <Question of={one} within={within} busy={busy} decide={decide} />
+  const isHere = anywhere && one[anywhere.from.side]?.position === anywhere.from.position;
+  const problem = isHere ? anywhere : null;
+  const deciding: Deciding = {
+    busy,
+    problem,
+    decide: (left, right, same) => {
+      const side = one.left ? "left" : "right";
+      decideFrom({ side, position: one[side]?.position ?? 0 }, left, right, same);
+    },
+  };
+  const asked = within.current ? pairsAsked(one, within.decisions) : [];
+  const question = asked.length > 0 && (
+    <Question of={one} within={within} pairs={asked} {...deciding} />
   );
+  const said = saidAbout(one, within.decisions);
+  // Its button is gone when the answer became outdated in the meantime.
+  const homeless =
+    problem &&
+    !asked.some((pair) => isAbout(problem, pair)) &&
+    !(within.current && said.some((pair) => isAbout(problem, pair)));
   const unconfirmed = folded.filter((row) => row.why);
   const summary =
     unconfirmed.length > 0
@@ -55,13 +94,13 @@ export function Entry({
   return (
     <article className="entry" data-found={one.status} aria-labelledby={`${id}title`}>
       <Heading
-        // Every invoice is in one entry, so this names one place on the page.
-        id={one.left ? `left-${one.left.position}` : `right-${one.right?.position}`}
+        data-left={one.left?.position}
+        data-right={one.right?.position}
         tabIndex={-1}
         aria-describedby={`${id}said`}
       >
-        <span id={`${id}title`}>{title}</span>
-        {supplier && <span className="quiet"> {supplier}</span>}
+        <span id={`${id}title`}>{title}</span>{" "}
+        {supplier && <span className="quiet">{supplier}</span>}
       </Heading>
       {one.lines_compared > 0 && (
         <p className="quiet">{count(one.lines_compared, "line")} compared too</p>
@@ -88,25 +127,61 @@ export function Entry({
       )}
       {!(quiet && folded.length > 0) && question}
       <div id={`${id}said`}>
-        {saidAbout(one, within.decisions).map((said) => (
-          <p key={`${said.left}-${said.right}`} className="said">
-            <span>{inWords(said, one, within)}</span>
+        {said.map((pair) => (
+          <div key={`${pair.left}-${pair.right}`} className="said">
+            <span>{inWords(pair, one, within)}</span>
             {within.current && (
               <button
                 type="button"
                 className="plain"
-                disabled={busy}
-                aria-label={`Undo what you said about ${title}`}
-                onClick={() => decide(said.left, said.right, null)}
+                aria-disabled={busy}
+                aria-label={`Undo what you said about ${named(within, "left", pair.left)} and ${named(within, "right", pair.right)}`}
+                onClick={() => deciding.decide(pair.left, pair.right, null)}
               >
                 Undo
               </button>
             )}
-          </p>
+            {within.current && <Failed problem={problem} pair={pair} />}
+          </div>
         ))}
       </div>
+      {homeless && <Failed problem={problem} pair={problem} />}
     </article>
   );
+}
+
+type Pair = Pick<Decision, Side>;
+
+function isAbout(one: Pair, other: Pair): boolean {
+  return one.left === other.left && one.right === other.right;
+}
+
+/** Beside the button that failed. */
+function Failed({ problem, pair }: { problem: Problem | null; pair: Pair }) {
+  if (!problem || !isAbout(problem, pair)) return null;
+  return (
+    <p role="alert" className="problem">
+      {problem.text}
+    </p>
+  );
+}
+
+/** What a person can still decide about this entry. */
+function pairsAsked({ status, left, right, candidates }: ComparedInvoice, said: Decision[]): Pair[] {
+  if (status !== "unsure") return [];
+  if (left && right) {
+    const pair = { left: left.position, right: right.position };
+    return said.some((one) => isAbout(one, pair)) ? [] : [pair];
+  }
+  if (left) return candidates.map((other) => ({ left: left.position, right: other }));
+  return right ? candidates.map((other) => ({ left: other, right: right.position })) : [];
+}
+
+/** Several can have the same number, so this also says which one it is in its file. */
+function named(within: Comparison, side: Side, position: number): string {
+  const one = find(within, side, position);
+  const number = one ? titleOf({ left: one, right: null }) : "one";
+  return `${number}, invoice ${position} on the ${side}`;
 }
 
 function saidAbout({ left, right }: ComparedInvoice, decisions: Decision[]): Decision[] {
@@ -120,9 +195,7 @@ function inWords(said: Decision, one: ComparedInvoice, within: Comparison): stri
     }`;
   }
   const away = one.left?.position === said.left ? "right" : "left";
-  const other = find(within, away, said[away]);
-  const name = other ? titleOf({ left: null, right: other }) : "another one";
-  return `You said this isn’t the same invoice as ${name} on the ${away}.`;
+  return `You said this isn’t the same as ${named(within, away, said[away])}.`;
 }
 
 function find({ invoices }: Comparison, side: Side, position: number): InvoiceSeen | undefined {
@@ -131,53 +204,33 @@ function find({ invoices }: Comparison, side: Side, position: number): InvoiceSe
 
 /** Whether two belong together. That says nothing about their values. */
 function Question({
-  of: one,
+  of: { left, right },
   within,
+  pairs,
   busy,
+  problem,
   decide,
-}: {
-  of: ComparedInvoice;
-  within: Comparison;
-  busy: boolean;
-  decide: Decide;
-}) {
-  const { left, right, candidates } = one;
-  if (left && right) {
-    const decided = within.decisions.some(
-      (said) => said.left === left.position && said.right === right.position,
-    );
-    if (decided) return null;
-    return (
-      <Ask
-        what="Is this the same invoice in both files?"
-        yes="Yes, the same"
-        no="No, two invoices"
-        busy={busy}
-        say={(same) => decide(left.position, right.position, same)}
-      />
-    );
+}: { of: ComparedInvoice; within: Comparison; pairs: Pair[] } & Deciding) {
+  const ask = (pair: Pair, words: Record<"what" | "yes" | "no", string>) => (
+    <Ask {...words} busy={busy} say={(same) => decide(pair.left, pair.right, same)}>
+      <Failed problem={problem} pair={pair} />
+    </Ask>
+  );
+  const [only] = pairs;
+  if (left && right && only) {
+    const what = "Is this the same invoice in both files?";
+    return ask(only, { what, yes: "Yes, the same", no: "No, two invoices" });
   }
-  const here = left ?? right;
-  if (!here || candidates.length === 0) return null;
-  const [away, name] = SIDES[left ? 1 : 0];
+  const away = left ? "right" : "left";
   return (
     <div className="candidates">
       <p>Which one is it on the {away}?</p>
       <ul>
-        {candidates.map((position) => {
-          const other = find(within, away, position);
-          const same = (yes: boolean) =>
-            left ? decide(here.position, position, yes) : decide(position, here.position, yes);
+        {pairs.map((pair) => {
+          const other = find(within, away, pair[away]);
+          const what = other ? described(other) : named(within, away, pair[away]);
           return (
-            <li key={position}>
-              <Ask
-                what={other ? described(other) : `${name} invoice ${position}`}
-                yes="This one"
-                no="Not this one"
-                busy={busy}
-                say={same}
-              />
-            </li>
+            <li key={pair[away]}>{ask(pair, { what, yes: "This one", no: "Not this one" })}</li>
           );
         })}
       </ul>
@@ -205,25 +258,28 @@ function Ask({
   no,
   busy,
   say,
+  children,
 }: {
   what: string;
   yes: string;
   no: string;
   busy: boolean;
   say: (same: boolean) => void;
+  children: ReactNode;
 }) {
   const id = useId();
   return (
     <div className="ask" role="group" aria-labelledby={id}>
       <p id={id}>{what}</p>
       <div className="answers">
-        <button type="button" className="plain" disabled={busy} onClick={() => say(true)}>
+        <button type="button" className="plain" aria-disabled={busy} onClick={() => say(true)}>
           {yes}
         </button>
-        <button type="button" className="plain" disabled={busy} onClick={() => say(false)}>
+        <button type="button" className="plain" aria-disabled={busy} onClick={() => say(false)}>
           {no}
         </button>
       </div>
+      {children}
     </div>
   );
 }
