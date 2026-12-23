@@ -5,14 +5,17 @@ scan, where that text is only OCR's reading, both readings are compared.
 """
 
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from typing import Any
 
 from app.checks import readings
+from app.checks.evidence import Evidence, Found
 from app.extraction import values
 from app.extraction.places import Places, around, nearest, overlap, under
 from app.extraction.reply import Cell, Line, PageInvoice, PageReply
 from app.files.page import Word
 from app.schema.result import (
+    LINE,
     Box,
     Check,
     EmptyValue,
@@ -42,6 +45,7 @@ class _Reader:
             numbers += [line.quantity, line.unit_price, line.amount]
         self.mark = values.decimal_mark(cell.printed for cell in numbers if cell.printed)
         self.area = self._area() if shared else None
+        self.evidence = Evidence(places, self.area)
 
     def _area(self) -> Box | None:
         """The part of the page this invoice takes up, from the texts that appear only once."""
@@ -82,8 +86,13 @@ class _Reader:
         options = self._find(cell.printed)
         labels = self._find(cell.label)
         # Without a label, the first place that shows it, which for a name is the heading.
-        box = nearest(labels, options) or (options[0] if options else None)
-        return self._field(cell, cell.label, convert, box, bool(options), labels)
+        usual = nearest(labels, options) or (options[0] if options else None)
+        if cell.printed is None:
+            reason = cell.why_empty or "unreadable"
+            seen = (self.evidence.absent(name, convert),) if reason == "not_printed" else ()
+            return self._empty(reason, cell.label, *seen)
+        found = self.evidence.header(name, cell.printed, options, usual, cell.label, convert)
+        return self._field(cell.printed, found, convert, bool(options), labels)
 
     def _lines(self) -> tuple[LineItem, ...]:
         columns = self.copied.columns
@@ -93,24 +102,28 @@ class _Reader:
         for line in self.copied.lines:
             row = self._row(line, below)
             below = row.bottom if row else below
-            found: dict[str, Field] = {
-                "description": self._field(
-                    line.description,
-                    columns.description,
-                    values.words,
-                    row,
-                    row is not None,
-                    headings["description"],
-                )
-            }
-            for name in ("quantity", "unit_price", "amount"):
-                cell = getattr(line, name)
-                options = self._find(cell.printed)
-                beside = [box for box in options if row and self.places.same_row(row, box)]
-                box = under(headings[name], beside) or self._by_order(name, beside)
-                label = getattr(columns, name)
+            found: dict[str, Field] = {}
+            for name in LINE:
+                cell, label = getattr(line, name), getattr(columns, name)
+                if cell.printed is None:
+                    reason = cell.why_empty or "unreadable"
+                    seen = (
+                        (self.evidence.absent_cell(name, row),) if reason == "not_printed" else ()
+                    )
+                    found[name] = self._empty(reason, label, *seen)
+                    continue
+                if name == "description":
+                    options = beside = [row] if row else []
+                else:
+                    options = self._find(cell.printed)
+                    beside = [box for box in options if row and self.places.same_row(row, box)]
+                usual = under(headings[name], beside) or self._by_order(name, beside)
+                place = self.evidence.cell(name, cell.printed, beside, usual)
+                place = replace(place, label=place.label or label)
+                convert = values.words if name == "description" else self._amount
+                near = row if name != "description" else None
                 found[name] = self._field(
-                    cell, label, self._amount, box, bool(options), headings[name], row
+                    cell.printed, place, convert, bool(options), headings[name], near
                 )
             items.append(LineItem.model_validate(found))
         return tuple(items)
@@ -131,23 +144,21 @@ class _Reader:
 
     def _field(
         self,
-        cell: Cell,
-        label: str | None,
+        printed: str,
+        found: Found,
         convert: Callable[[str], Any],
-        box: Box | None,
         on_page: bool,
         labels: Sequence[Box],
         row: Box | None = None,
     ) -> Field:
-        if cell.printed is None:
-            return self._empty(cell.why_empty or "unreadable", label)
-        checks: tuple[Check, ...] = ()
+        box, label, checks = found.box, found.label, found.checks
         is_number = convert == self._amount
         if self.is_scan:
-            checks, box = self._compare(cell.printed, box, labels, row)
+            compared, box = self._compare(printed, box, labels, row)
+            checks = (*compared, *checks)
         elif is_number and not on_page:
             # The page's own text is exact, so this was calculated or made up. Say so, and drop it.
-            shown = values.words(cell.printed)[:40]
+            shown = values.words(printed)[:40]
             return self._empty(
                 "not_printed",
                 None,
@@ -158,15 +169,24 @@ class _Reader:
                     detail=f"The AI gave {shown}, which isn't printed on this page",
                 ),
             )
+        elif box is None:
+            checks = (
+                Check(
+                    name="position",
+                    result="fail",
+                    confirms=False,
+                    detail="This text wasn't found where it should be on the page",
+                ),
+            )
         place = PagePlace(page=self.page, box=box)
         try:
-            value = convert(cell.printed)
+            value = convert(printed)
         except values.Unclear:
             return EmptyValue(
-                reason="unclear", printed=cell.printed, label=label, place=place, checks=checks
+                reason="unclear", printed=printed, label=label, place=place, checks=checks
             )
         return PrintedValue[Any](
-            printed=cell.printed, value=value, label=label, place=place, checks=checks
+            printed=printed, value=value, label=label, place=place, checks=checks
         )
 
     def _compare(

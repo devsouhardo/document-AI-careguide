@@ -42,7 +42,7 @@ Each check has a `name`, a `result`, `confirms`, and a `detail` in plain words, 
 | `fail` | It ran and found a problem |
 | `not_checked` | It couldn't run. **Never counts as a pass** |
 
-`confirms` says whether a pass is evidence for the value. It is `true` for a check against something other than the reading itself, such as the words at that spot. It is `false` for a check that can only find faults, such as a valid date format.
+`confirms` says whether a pass is evidence for the value. It is `true` for a check against something other than the reading itself, such as the label printed beside the value. It is `false` for a check that can only find faults, such as a valid date format, or that the text does stand on the page. The checks themselves are in [extraction.md](extraction.md#does-the-label-fit).
 
 `status` is worked out from the checks and can't be set:
 
@@ -81,7 +81,7 @@ The total is flagged because the lines don't add up to it. No tax is printed, so
           "page": 1,
           "box": {"left": 0.72, "top": 0.08, "right": 0.86, "bottom": 0.1}
         },
-        "checks": [{"name": "position", "result": "pass", "confirms": true, "detail": null}],
+        "checks": [{"name": "label", "result": "pass", "confirms": true, "detail": null}],
         "status": "confirmed"
       },
       "invoice_date": {
@@ -95,7 +95,7 @@ The total is flagged because the lines don't add up to it. No tax is printed, so
           "box": {"left": 0.72, "top": 0.11, "right": 0.9, "bottom": 0.13}
         },
         "checks": [
-          {"name": "position", "result": "pass", "confirms": true, "detail": null},
+          {"name": "label", "result": "pass", "confirms": true, "detail": null},
           {"name": "date_format", "result": "pass", "confirms": false, "detail": null}
         ],
         "status": "confirmed"
@@ -130,7 +130,7 @@ The total is flagged because the lines don't add up to it. No tax is printed, so
           "page": 1,
           "box": {"left": 0.08, "top": 0.2, "right": 0.27, "bottom": 0.22}
         },
-        "checks": [{"name": "position", "result": "pass", "confirms": true, "detail": null}],
+        "checks": [{"name": "label", "result": "pass", "confirms": true, "detail": null}],
         "status": "confirmed"
       },
       "currency": {
@@ -143,7 +143,7 @@ The total is flagged because the lines don't add up to it. No tax is printed, so
           "page": 1,
           "box": {"left": 0.72, "top": 0.14, "right": 0.77, "bottom": 0.16}
         },
-        "checks": [{"name": "position", "result": "pass", "confirms": true, "detail": null}],
+        "checks": [{"name": "label", "result": "pass", "confirms": true, "detail": null}],
         "status": "confirmed"
       },
       "subtotal": {
@@ -179,7 +179,7 @@ The total is flagged because the lines don't add up to it. No tax is printed, so
           "box": {"left": 0.82, "top": 0.6, "right": 0.92, "bottom": 0.62}
         },
         "checks": [
-          {"name": "position", "result": "pass", "confirms": true, "detail": null},
+          {"name": "label", "result": "pass", "confirms": true, "detail": null},
           {
             "name": "lines_add_up",
             "result": "fail",
@@ -201,7 +201,7 @@ The total is flagged because the lines don't add up to it. No tax is printed, so
               "page": 1,
               "box": {"left": 0.08, "top": 0.4, "right": 0.4, "bottom": 0.42}
             },
-            "checks": [{"name": "position", "result": "pass", "confirms": true, "detail": null}],
+            "checks": [{"name": "label", "result": "pass", "confirms": true, "detail": null}],
             "status": "confirmed"
           },
           "quantity": {
@@ -214,7 +214,7 @@ The total is flagged because the lines don't add up to it. No tax is printed, so
               "page": 1,
               "box": {"left": 0.52, "top": 0.4, "right": 0.55, "bottom": 0.42}
             },
-            "checks": [{"name": "position", "result": "pass", "confirms": true, "detail": null}],
+            "checks": [{"name": "label", "result": "pass", "confirms": true, "detail": null}],
             "status": "confirmed"
           },
           "unit_price": {
@@ -227,7 +227,7 @@ The total is flagged because the lines don't add up to it. No tax is printed, so
               "page": 1,
               "box": {"left": 0.64, "top": 0.4, "right": 0.72, "bottom": 0.42}
             },
-            "checks": [{"name": "position", "result": "pass", "confirms": true, "detail": null}],
+            "checks": [{"name": "label", "result": "pass", "confirms": true, "detail": null}],
             "status": "confirmed"
           },
           "amount": {
@@ -240,7 +240,7 @@ The total is flagged because the lines don't add up to it. No tax is printed, so
               "page": 1,
               "box": {"left": 0.82, "top": 0.4, "right": 0.92, "bottom": 0.42}
             },
-            "checks": [{"name": "position", "result": "pass", "confirms": true, "detail": null}],
+            "checks": [{"name": "label", "result": "pass", "confirms": true, "detail": null}],
             "status": "confirmed"
           }
         },
@@ -255,7 +255,7 @@ The total is flagged because the lines don't add up to it. No tax is printed, so
               "page": 1,
               "box": {"left": 0.08, "top": 0.43, "right": 0.4, "bottom": 0.45}
             },
-            "checks": [{"name": "position", "result": "pass", "confirms": true, "detail": null}],
+            "checks": [{"name": "label", "result": "pass", "confirms": true, "detail": null}],
             "status": "confirmed"
           },
           "quantity": {
@@ -268,7 +268,7 @@ The total is flagged because the lines don't add up to it. No tax is printed, so
               "page": 1,
               "box": {"left": 0.52, "top": 0.43, "right": 0.55, "bottom": 0.45}
             },
-            "checks": [{"name": "position", "result": "pass", "confirms": true, "detail": null}],
+            "checks": [{"name": "label", "result": "pass", "confirms": true, "detail": null}],
             "status": "confirmed"
           },
           "unit_price": {
@@ -281,7 +281,7 @@ The total is flagged because the lines don't add up to it. No tax is printed, so
               "page": 1,
               "box": {"left": 0.64, "top": 0.43, "right": 0.72, "bottom": 0.45}
             },
-            "checks": [{"name": "position", "result": "pass", "confirms": true, "detail": null}],
+            "checks": [{"name": "label", "result": "pass", "confirms": true, "detail": null}],
             "status": "confirmed"
           },
           "amount": {
@@ -294,7 +294,7 @@ The total is flagged because the lines don't add up to it. No tax is printed, so
               "page": 1,
               "box": {"left": 0.82, "top": 0.43, "right": 0.92, "bottom": 0.45}
             },
-            "checks": [{"name": "position", "result": "pass", "confirms": true, "detail": null}],
+            "checks": [{"name": "label", "result": "pass", "confirms": true, "detail": null}],
             "status": "confirmed"
           }
         }

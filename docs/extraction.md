@@ -37,6 +37,24 @@ The reply is streamed. Google's free tier is sometimes busy: requests are refuse
 
 A pass says the text was read right, not that it is the right text for the field, so it doesn't confirm a value alone. On a tilted scan, rows are followed at the angle that OCR's words show.
 
+## Does the label fit
+
+A value that stands somewhere on the page proves little: a due date is there too. [`evidence.py`](../api/app/checks/evidence.py) looks at what the page itself prints beside each value. It finds the label by its position, so the label the AI claims doesn't count.
+
+| Check | Passes | Fails | `not_checked` |
+| --- | --- | --- | --- |
+| `label` | The label beside or above the value, or its column heading, fits the field | It fits something else, such as "Due date" for the invoice date, or we don't know it | There is no label |
+| `position` | The whole text stands here. This finds faults only, so it confirms nothing | It is part of a longer number | |
+| `one_value` | | The page shows another value with a fitting label | |
+| `label_absent` | An empty tax or subtotal has no label on the page. An empty cell has nothing under its heading | Something does stand there | It could be printed without a label, like most names |
+
+- When a value stands in several places, one with a fitting label is enough.
+- A currency is also confirmed by an amount beside it.
+- A supplier is often printed without a label, so it usually needs a person.
+- In a spreadsheet, the cell's own heading is the label.
+
+The labels are in [`labels.py`](../api/app/checks/labels.py), in English only. When a good label is flagged as unknown, add it there with a test.
+
 ## Which pages make one invoice
 
 Each page is read alone. [`grouping.py`](../api/app/extraction/grouping.py) then joins them, without asking an AI:

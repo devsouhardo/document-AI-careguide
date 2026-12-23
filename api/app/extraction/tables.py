@@ -10,7 +10,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from app.checks import labels
+from app.checks import evidence, labels
 from app.extraction import values
 from app.files.sheets import Cell, Sheet
 from app.schema.result import (
@@ -78,6 +78,8 @@ class Table:
 class _Draft:
     header: dict[str, Field] = field(default_factory=dict)
     lines: list[dict[str, Field]] = field(default_factory=list)
+    # A heading nobody recognised, so a value that seems to be missing may be there.
+    unknown: str | None = None
 
 
 def find_table(sheet: Sheet, helped: Mapping[int, str] | None = None) -> Table | None:
@@ -240,7 +242,9 @@ class _Reader:
             lines = [self._line(row) for row in body]
             if not lines and "total" not in header:
                 return self._report()
-            draft = _Draft(self._draft(body[0]).header | header if body else header, lines)
+            draft = _Draft(
+                self._draft(body[0]).header | header if body else header, lines, self._unknown()
+            )
             self.drafts.append(draft)
             self.used += len(lines)
         return self._report()
@@ -294,14 +298,21 @@ class _Reader:
         header = {name: self._cell(name, row) for name in names if name in self.table.columns}
         if "currency" not in header and (currency := self._currency(row)):
             header["currency"] = currency
-        return _Draft(header)
+        return _Draft(header, unknown=self._unknown())
 
     def _line(self, row: int) -> dict[str, Field]:
         assert self.table  # noqa: S101 - rows come from a table
         return {
-            name: self._cell(name, row) if name in self.table.columns else _absent()
+            name: self._cell(name, row)
+            if name in self.table.columns
+            else _absent(_no_column(self._unknown()))
             for name in labels.LINE
         }
+
+    def _unknown(self) -> str | None:
+        assert self.table  # noqa: S101 - rows come from a table
+        used = self.table.columns.values()
+        return next((text for at, text in self.table.unknown.items() if at not in used), None)
 
     def _cell(self, name: str, row: int) -> Field:
         assert self.table  # noqa: S101 - rows come from a table
@@ -311,7 +322,11 @@ class _Reader:
         if cell is None:
             place = self._place(Cell(row, column, ""))
             return EmptyValue(
-                reason="not_printed", printed=None, label=heading, place=place, checks=()
+                reason="not_printed",
+                printed=None,
+                label=heading,
+                place=place,
+                checks=(_absence("pass", "The cell is empty"),),
             )
         found = self._value(name, cell, heading)
         if name in self.table.doubtful and isinstance(found, PrintedValue):
@@ -338,7 +353,11 @@ class _Reader:
                 reason="unclear", printed=cell.text, label=label, place=place, checks=()
             )
         return PrintedValue[Any](
-            printed=cell.text, value=value, label=label, place=place, checks=()
+            printed=cell.text,
+            value=value,
+            label=label,
+            place=place,
+            checks=(evidence.heading(name, label),),
         )
 
     def _convert(self, name: str, cell: Cell) -> Any:
@@ -366,7 +385,9 @@ class _Reader:
                 (cell and cell.sign, cell),
             ):
                 if shown and where and (shown in values.CODES or len(shown) < 3):
-                    return self._value("currency", Cell(where.row, where.column, shown), None)
+                    return self._value(
+                        "currency", Cell(where.row, where.column, shown), "Currency"
+                    ).model_copy(update={"label": None})
         return None
 
     def _place(self, cell: Cell) -> CellPlace:
@@ -499,8 +520,24 @@ def _with(value: Field, check: Check) -> Field:
     return value.model_copy(update={"checks": (*value.checks, check)})
 
 
-def _absent() -> EmptyValue:
-    return EmptyValue(reason="not_printed", printed=None, label=None, place=None, checks=())
+def _absent(*checks: Check) -> EmptyValue:
+    return EmptyValue(reason="not_printed", printed=None, label=None, place=None, checks=checks)
+
+
+def _absence(result: Literal["pass", "not_checked"], detail: str) -> Check:
+    return Check(name="label_absent", result=result, confirms=True, detail=detail)
+
+
+def _no_column(unknown: str | None) -> Check:
+    if unknown:
+        return _absence("not_checked", f'"{unknown[:60]}" isn\'t a heading we know')
+    return _absence("pass", "The sheet has no column for it")
+
+
+def _missing(name: str, unknown: str | None) -> EmptyValue:
+    if name in evidence.ALWAYS_LABELLED:
+        return _absent(_no_column(unknown))
+    return _absent(_absence("not_checked", "It could be written without a heading"))
 
 
 def _key(number: Field | None) -> str | None:
@@ -522,7 +559,9 @@ def _compare(header: dict[str, Field], again: Mapping[str, Field]) -> None:
 
 def _invoice(draft: _Draft) -> Invoice:
     names = list(HEADER)
-    make: Callable[[str], Field] = lambda name: draft.header.get(name) or _absent()  # noqa: E731
+    make: Callable[[str], Field] = lambda name: (  # noqa: E731
+        draft.header.get(name) or _missing(name, draft.unknown)
+    )
     lines = tuple(LineItem.model_validate(line) for line in draft.lines)
     return Invoice.model_validate(
         {name: make(name) for name in names} | {"line_items": lines or _absent()}

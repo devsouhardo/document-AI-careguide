@@ -51,9 +51,12 @@ class Places:
 
     def same_row(self, row: Box, option: Box) -> bool:
         """Whether both are on one printed row, which goes up or down a little on a tilted scan."""
-        across = (option.left + option.right - row.left - row.right) / 2
-        middle = (option.top + option.bottom) / 2 - across * self.slope
-        return row.top <= middle <= row.bottom
+        return abs(self.drop(row, option)) <= (row.bottom - row.top) / 2
+
+    def drop(self, one: Box, other: Box) -> float:
+        """How far below the row of one box the other is, from middle to middle."""
+        across = (other.left + other.right - one.left - one.right) / 2
+        return (other.top + other.bottom - one.top - one.bottom) / 2 - across * self.slope
 
     def similar(self, text: str, labels: Sequence[Box], row: Box | None) -> tuple[str, Box] | None:
         """What stands where this text should be: something much like it, or beside its label."""
