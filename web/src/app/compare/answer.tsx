@@ -34,7 +34,11 @@ export function Answer({ id }: { id: string }) {
   const decided = useRef<number | null>(null);
   useEffect(() => {
     if (decided.current === null) return;
-    document.getElementById(`left-${decided.current}`)?.focus();
+    const heading = document.getElementById(`left-${decided.current}`);
+    // A match is folded away, where nothing can be focused.
+    const folded = heading?.closest<HTMLDetailsElement>("details.part");
+    if (folded) folded.open = true;
+    heading?.focus();
     decided.current = null;
   }, [data]);
 

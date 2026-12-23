@@ -239,6 +239,18 @@ test("asks about each candidate when several fit equally well", async () => {
   expect(sent.at(-1)?.[2]).toEqual({ left: 7, right: 4, same: false });
 });
 
+test("a choice that makes a match unfolds it, so that the focus can follow", async () => {
+  const one = entry({ status: "unsure", right: null, candidates: [1, 2] });
+  found = answer([one]);
+  render(<CompareView />);
+  const [yes] = await screen.findAllByRole("button", { name: "This one" });
+  found = answer([entry({})], { decisions: [{ left: 1, right: 1, same: true }] });
+  await act(async () => yes?.click());
+  // A browser can't focus anything that is folded away.
+  expect(screen.getByText("The same (1)").closest("details")?.open).toBe(true);
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: /A-1/ }));
+});
+
 test("a refused decision says why and looks at the answer again", async () => {
   found = answer([entry({ status: "unsure", differences: [total] })]);
   render(<CompareView />);
