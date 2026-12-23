@@ -5,6 +5,8 @@ import unicodedata
 from typing import Literal
 
 type Fit = Literal["yes", "no", "unknown"]
+type Extra = Literal["discount", "charge", "rounding"]
+"""Amounts that change a total but have no field of their own."""
 
 _NUMBER = r"(?:no|nos|nr|num|number|id|ref|reference|code)"
 _TAX = r"(?:tax|vat|gst|hst|pst|qst|pb1|ppn|iva|tva|mwst)"
@@ -102,6 +104,13 @@ OTHERS = (
     r"(?:number|no) of (?:items|pages)",
 )
 
+EXTRAS: dict[Extra, str] = {
+    "discount": r"(?:less |total )?(?:discount|savings|rebate|voucher|coupon)s?(?: amount)?",
+    "charge": r"(?:shipping|delivery|freight|postage|carriage|handling|service|surcharge|tip|"
+    r"gratuity)(?: (?:and )?(?:handling|charge|charges|fee|fees|cost|costs|packing))?",
+    "rounding": r"rounding(?: .+)?",
+}
+
 _FIELDS = {name: re.compile("|".join(f"(?:{one})" for one in FIELDS[name])) for name in FIELDS}
 _OTHERS = re.compile("|".join(f"(?:{one})" for one in OTHERS))
 _ANY = {**_FIELDS, "": _OTHERS}
@@ -128,6 +137,12 @@ def meanings(label: str) -> set[str]:
 def is_known(label: str) -> bool:
     plain = tidy(label)
     return bool(plain) and any(pattern.fullmatch(plain) for pattern in _ANY.values())
+
+
+def extra_kind(label: str) -> Extra | None:
+    """Whether this is a charge or discount between the lines and the total."""
+    plain = tidy(label)
+    return next((kind for kind, one in EXTRAS.items() if re.fullmatch(one, plain)), None)
 
 
 def fit(field: str, label: str) -> Fit:

@@ -9,6 +9,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from app.checks import required, sums
+from app.checks.sums import Sum
 from app.extraction.reply import Columns
 from app.schema.result import HEADER, LINE, Check, EmptyValue, Invoice, LineItem, PrintedValue
 
@@ -41,6 +43,8 @@ class Part:
     columns: Columns
     # The whole page's own text.
     text: str
+    # Charges and discounts printed on it.
+    extras: tuple[Sum, ...] = ()
 
 
 def group(parts: Sequence[Part], choices: Mapping[int, Choice] | None = None) -> list[Invoice]:
@@ -200,13 +204,17 @@ def _same(line: LineItem) -> tuple[Any, ...]:
 def _whole(parts: Sequence[Part], notes: tuple[Check, ...]) -> Invoice:
     fields: dict[str, Any] = {name: _merged(parts, name) for name in HEADER}
     # An invoice's amounts are at its end. An earlier page may show a sum of its own.
-    return Invoice.model_validate(
+    whole = Invoice.model_validate(
         fields
         | {
             "line_items": _all_lines(parts),
             "pages": tuple(dict.fromkeys(part.page for part in parts)),
             "checks": notes,
         }
+    )
+    kind = required.kind_of(whole, " ".join(part.text for part in parts))
+    return sums.check(
+        required.check(whole, kind), [extra for part in parts for extra in part.extras]
     )
 
 

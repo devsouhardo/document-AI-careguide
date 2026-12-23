@@ -10,6 +10,7 @@ from typing import Any
 
 from app.checks import readings
 from app.checks.evidence import Evidence, Found
+from app.checks.sums import Sum
 from app.extraction import values
 from app.extraction.places import Places, around, nearest, overlap, under
 from app.extraction.reply import Cell, Line, PageInvoice, PageReply
@@ -31,9 +32,17 @@ type Field = PrintedValue[Any] | EmptyValue
 
 
 def interpret(reply: PageReply, words: Sequence[Word], page: int) -> tuple[Invoice, ...]:
+    return tuple(invoice for invoice, _ in with_extras(reply, words, page))
+
+
+def with_extras(
+    reply: PageReply, words: Sequence[Word], page: int
+) -> tuple[tuple[Invoice, tuple[Sum, ...]], ...]:
+    """Each invoice, and the charges and discounts that its total may include."""
     places = Places(words)
     shared = len(reply.invoices) > 1
-    return tuple(_Reader(invoice, places, page, shared).invoice() for invoice in reply.invoices)
+    readers = [_Reader(invoice, places, page, shared) for invoice in reply.invoices]
+    return tuple((reader.invoice(), reader.extras()) for reader in readers)
 
 
 class _Reader:
@@ -77,6 +86,10 @@ class _Reader:
             "line_items": lines or self._empty("not_printed", None),
         }
         return Invoice.model_validate(fields)
+
+    def extras(self) -> tuple[Sum, ...]:
+        lines = [box for line in self.copied.lines for box in self._find(line.description.printed)]
+        return self.evidence.extras(self._amount, self.copied.tax.printed, lines)
 
     def _amount(self, text: str) -> Any:
         return values.amount(text, self.mark)

@@ -10,6 +10,7 @@ from pydantic import AfterValidator, BaseModel, Field
 
 from app import results
 from app.auth import Owner, load
+from app.checks import duplicates
 from app.db import connect
 from app.documents import uploads
 from app.extraction.tables import SheetReport
@@ -141,4 +142,4 @@ def get_result(document_id: UUID, owner: Owner) -> DocumentResult:
         document = load(db, "documents", document_id, owner)
         if document["status"] != "done":
             raise HTTPException(409, "This file hasn't been read")
-        return results.load(db, document_id)
+        return duplicates.flag(db, document_id, results.load(db, document_id))

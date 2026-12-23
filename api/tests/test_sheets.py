@@ -96,9 +96,11 @@ def test_the_sample_gives_its_known_answers() -> None:
 
     assert bare(result.model_dump()) == bare(KNOWN.model_dump())
     # Every cell stands under a heading that fits it.
-    assert {getattr(one, name).status for one in result.invoices for name in HEADER} == {
-        "confirmed"
-    }
+    for number, one in enumerate(result.invoices, start=1):
+        for name in HEADER:
+            # The third one's total is wrong on purpose, so its sum doesn't come out.
+            wrong = number == 3 and name in ("subtotal", "tax", "total")
+            assert getattr(one, name).status == ("needs_review" if wrong else "confirmed"), name
     assert [(one.state, one.rows_used) for one in reports] == [("used", 3), ("used", 20)]
 
 
@@ -254,7 +256,8 @@ def test_a_totals_row_checks_nothing_when_a_row_has_no_amount(tmp_path: Path) ->
 
     assert first.total.kind == second.total.kind.replace("empty", "printed")
     assert first.total.kind == "printed"
-    assert [check.result for check in first.total.checks] == ["pass", "not_checked"]
+    (check,) = [check for check in first.total.checks if check.name == "totals_row"]
+    assert check.result == "not_checked"
 
 
 def test_repeated_headings_are_not_lines(tmp_path: Path) -> None:
@@ -282,7 +285,9 @@ def test_lines_that_repeat_their_invoice_are_grouped(tmp_path: Path) -> None:
     assert [value(line.amount) for line in items(first)] == [10, 3]
     assert [value(line.description) for line in items(second)] == ["Tape", "Glue"]
     assert first.total.kind == "printed"
-    assert [check.name for check in first.total.checks] == ["label"]
+    names = [check.name for check in first.total.checks]
+    assert names == ["label", "lines_add_up", "total_adds_up"]
+    assert first.total.status == "confirmed"
 
 
 def test_a_value_that_changes_within_an_invoice_is_flagged(tmp_path: Path) -> None:
@@ -301,7 +306,8 @@ def test_a_value_that_changes_within_an_invoice_is_flagged(tmp_path: Path) -> No
 def test_a_missing_tax_is_confirmed_unless_a_heading_is_unknown(tmp_path: Path) -> None:
     [invoice] = read(tmp_path, workbook(HEADS, ("A-1", None, "Acme", 10)))[0]
     assert (invoice.tax.status, invoice.customer.status) == ("confirmed", "needs_review")
-    assert invoice.invoice_date.status == "confirmed"
+    # The cell really is empty, but an invoice should have a date.
+    assert [check.result for check in invoice.invoice_date.checks] == ["pass", "fail"]
 
     book = workbook((*HEADS, "Abgabe"), ("A-1", None, "Acme", 10, 2))
     [invoice] = read(tmp_path, book)[0]

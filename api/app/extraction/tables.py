@@ -10,7 +10,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from app.checks import evidence, labels
+from app.checks import evidence, labels, required, sums
+from app.checks.sums import Sum
 from app.extraction import values
 from app.files.sheets import Cell, Sheet
 from app.schema.result import (
@@ -80,6 +81,7 @@ class _Draft:
     lines: list[dict[str, Field]] = field(default_factory=list)
     # A heading nobody recognised, so a value that seems to be missing may be there.
     unknown: str | None = None
+    extras: list[Sum] = field(default_factory=list)
 
 
 def find_table(sheet: Sheet, helped: Mapping[int, str] | None = None) -> Table | None:
@@ -217,7 +219,7 @@ class _Reader:
         """A sheet without a table can still be an invoice, written as labels and values."""
         header = self._form(self.sheet.rows)
         if "total" in header and len(header) > 1:
-            self.drafts.append(_Draft(header))
+            self.drafts.append(_Draft(header, extras=self._form_extras(self.sheet.rows)))
             self.used = len({_row(value) for value in header.values()})
         return self._report()
 
@@ -243,7 +245,10 @@ class _Reader:
             if not lines and "total" not in header:
                 return self._report()
             draft = _Draft(
-                self._draft(body[0]).header | header if body else header, lines, self._unknown()
+                self._draft(body[0]).header | header if body else header,
+                lines,
+                self._unknown(),
+                self._form_extras([row for row in self.sheet.rows if row not in body]),
             )
             self.drafts.append(draft)
             self.used += len(lines)
@@ -298,7 +303,7 @@ class _Reader:
         header = {name: self._cell(name, row) for name in names if name in self.table.columns}
         if "currency" not in header and (currency := self._currency(row)):
             header["currency"] = currency
-        return _Draft(header, unknown=self._unknown())
+        return _Draft(header, unknown=self._unknown(), extras=self._extras(row))
 
     def _line(self, row: int) -> dict[str, Field]:
         assert self.table  # noqa: S101 - rows come from a table
@@ -454,6 +459,37 @@ class _Reader:
                         )
         return found
 
+    def _extras(self, row: int) -> list[Sum]:
+        """Charges and discounts in columns of their own."""
+        assert self.table  # noqa: S101 - rows come from a table
+        cells = {at: self.sheet.at(row, at) for at in self.table.headings}
+        return [
+            Sum(kind, value)
+            for at, cell in cells.items()
+            if cell
+            and (kind := labels.extra_kind(self.table.headings[at]))
+            and (value := self._number(cell)) is not None
+        ]
+
+    def _form_extras(self, rows: Iterable[int]) -> list[Sum]:
+        """Charges and discounts beside their label."""
+        return [
+            Sum(kind, value)
+            for row in rows
+            if row not in self.sheet.hidden_rows and not (self.table and row == self.table.heading)
+            for cell in self.sheet.row(row)
+            if (kind := labels.extra_kind(cell.text))
+            and (beside := self._beside(cell))
+            and (value := self._number(beside)) is not None
+        ]
+
+    def _number(self, cell: Cell) -> Decimal | None:
+        try:
+            number: Decimal = self._convert("total", cell)
+        except values.Unclear:
+            return None
+        return number
+
     def _beside(self, label: Cell) -> Cell | None:
         right = [cell for cell in self.sheet.row(label.row) if cell.column > label.column]
         if right:
@@ -563,6 +599,7 @@ def _invoice(draft: _Draft) -> Invoice:
         draft.header.get(name) or _missing(name, draft.unknown)
     )
     lines = tuple(LineItem.model_validate(line) for line in draft.lines)
-    return Invoice.model_validate(
+    invoice = Invoice.model_validate(
         {name: make(name) for name in names} | {"line_items": lines or _absent()}
     )
+    return sums.check(required.check(invoice, "invoice"), draft.extras)

@@ -1,5 +1,6 @@
 """Which pages belong to one invoice, and what becomes of their values."""
 
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -27,7 +28,11 @@ def value(text: str | None, page: int) -> Any:
     if text is None:
         return EmptyValue(reason="not_printed", printed=None, label=None, place=None, checks=())
     return PrintedValue[Any](
-        printed=text, value=text, label=None, place=PagePlace(page=page, box=BOX), checks=()
+        printed=text,
+        value=Decimal(text) if text.isdecimal() else text,
+        label=None,
+        place=PagePlace(page=page, box=BOX),
+        checks=(),
     )
 
 
@@ -38,7 +43,7 @@ def part(
     columns: Columns = COLUMNS,
     **header: str,
 ) -> Part:
-    """One page with these lines and header values. Amounts stay text, as only text matters here."""
+    """One page with these lines and header values."""
     fields = {name: value(header.get(name), page) for name in HEADER}
     items = tuple(
         {
@@ -165,7 +170,7 @@ def test_pages_that_disagree_are_flagged(field: str, first: str, second: str) ->
     one: dict[str, Any] = {"invoice_number": "A-1", field: first}
     other: dict[str, Any] = {"invoice_number": "A-1", field: second}
     (invoice,) = group([part(1, ("Lamp", "10"), **one), part(2, ("Desk", "20"), **other)])
-    (check,) = getattr(invoice, field).checks
+    (check,) = [one for one in getattr(invoice, field).checks if one.name == "same_on_every_page"]
     assert check.result == "fail"
     assert first in check.detail
     assert second in check.detail
@@ -202,7 +207,10 @@ def test_a_line_repeated_across_the_break_is_kept_and_flagged() -> None:
     )
     assert descriptions(invoice) == ["Lamp", "Desk", "Desk", "Sofa"]
     assert isinstance(invoice.line_items, tuple)
-    flagged = [bool(getattr(line.amount, "checks", ())) for line in invoice.line_items]
+    flagged = [
+        any(check.name == "repeated_line" for check in getattr(line.amount, "checks", ()))
+        for line in invoice.line_items
+    ]
     assert flagged == [False, False, True, False]
 
 

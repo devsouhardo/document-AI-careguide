@@ -75,6 +75,27 @@ With less than that, the page is still joined, or left alone, but the invoice ge
 
 Pages in a mixed-up order aren't sorted. Their pieces are flagged.
 
+## Does it add up
+
+[`sums.py`](../api/app/checks/sums.py) uses printed numbers only, allows a difference of one cent, and never corrects anything.
+
+| Check | Compares |
+| --- | --- |
+| `line_adds_up` | Quantity times unit price, with the amount |
+| `lines_add_up` | All the amounts, with the subtotal. Without a subtotal, with the total |
+| `total_adds_up` | Subtotal and tax, with the total |
+
+- **Discounts, shipping, tips and rounding** that the page prints beside a known label may be part of a sum.
+- **Prices with tax** also pass, but that confirms nothing: a subtotal read as the total looks the same.
+- **When a sum is wrong, every number in it is flagged**, because any of them may be the wrong one.
+- **When a number is missing**, such as on a receipt that shows only a total, it is `not_checked`.
+
+[`required.py`](../api/app/checks/required.py) flags what a document should have and doesn't. An invoice needs a number, a date, a supplier and a total. A receipt needs no number. A receipt names no customer and doesn't call itself an invoice.
+
+## Was it uploaded before
+
+An invoice with the same supplier, number, date and total as an earlier one is flagged with `duplicate`, even in another file or format. The number alone is never enough, because suppliers share them. [`duplicates.py`](../api/app/checks/duplicates.py) works this out when a result is shown, so the flag goes away when the first one is deleted.
+
 ## Instructions hidden in a document
 
 The page's text is sent as one JSON string, apart from our instructions, and the prompt says that it is only material to copy. `trap-text-for-the-ai.pdf` tests this. Even if an AI did obey, a total that isn't printed is refused.
