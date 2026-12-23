@@ -11,7 +11,7 @@ from time import monotonic
 from typing import Any, Literal
 
 import requests
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from app.extraction.reply import PageReply
 from app.settings import get_settings
@@ -46,35 +46,33 @@ class Answer:
 
 
 @cache
-def prompt() -> str:
-    return (FOLDER / f"{PROMPT}.md").read_text()
+def prompt(name: str = PROMPT) -> str:
+    return (FOLDER / f"{name}.md").read_text()
 
 
 def build(text: str, image: bytes, most_tokens: int = MOST_TOKENS) -> dict[str, Any]:
     """The whole request. The page's text is one JSON string, so it can't pose as our words."""
+    picture = {
+        "inlineData": {"mimeType": "image/webp", "data": base64.b64encode(image).decode()},
+        "mediaResolution": {"level": "MEDIA_RESOLUTION_HIGH"},
+    }
+    words = {"text": json.dumps({"page_text": text}, ensure_ascii=False)}
+    return wrap(PROMPT, [picture, words], PageReply, most_tokens)
+
+
+def wrap(
+    name: str, parts: list[dict[str, Any]], shape: type[BaseModel], most_tokens: int
+) -> dict[str, Any]:
+    """Our instructions, then the material, then the shape the answer must have."""
     return {
-        "systemInstruction": {"parts": [{"text": prompt()}]},
-        "contents": [
-            {
-                "role": "user",
-                "parts": [
-                    {
-                        "inlineData": {
-                            "mimeType": "image/webp",
-                            "data": base64.b64encode(image).decode(),
-                        },
-                        "mediaResolution": {"level": "MEDIA_RESOLUTION_HIGH"},
-                    },
-                    {"text": json.dumps({"page_text": text}, ensure_ascii=False)},
-                ],
-            }
-        ],
+        "systemInstruction": {"parts": [{"text": prompt(name)}]},
+        "contents": [{"role": "user", "parts": parts}],
         "generationConfig": {
             "temperature": 0,
             "maxOutputTokens": most_tokens,
             "thinkingConfig": {"thinkingLevel": "MINIMAL"},
             "responseMimeType": "application/json",
-            "responseJsonSchema": PageReply.model_json_schema(),
+            "responseJsonSchema": shape.model_json_schema(),
         },
     }
 
@@ -85,7 +83,7 @@ def fingerprint(request: dict[str, Any]) -> str:
     return hashlib.sha256(whole.encode()).hexdigest()
 
 
-def ask(request: dict[str, Any]) -> Answer:
+def ask(request: dict[str, Any], shape: type[BaseModel] = PageReply) -> Answer:
     started = monotonic()
     try:
         with requests.post(
@@ -104,7 +102,7 @@ def ask(request: dict[str, Any]) -> Answer:
         body = join(pieces)
     except requests.RequestException, ValueError:
         return Answer("error", problem="The AI didn't answer", retry=True)
-    answer = understand(response.status_code, body)
+    answer = understand(response.status_code, body, shape)
     usage = body["usageMetadata"]
     return Answer(
         answer.outcome,
@@ -131,7 +129,7 @@ def join(pieces: Iterable[dict[str, Any]]) -> dict[str, Any]:
     return whole
 
 
-def understand(status: int, body: Any) -> Answer:
+def understand(status: int, body: Any, shape: type[BaseModel] = PageReply) -> Answer:
     """Sort an answer into usable or not. Anything unexpected is a failure, never a short result."""
     if status == 429:
         return Answer("error", problem="The AI's limit was reached", retry=True)
@@ -150,7 +148,7 @@ def understand(status: int, body: Any) -> Answer:
     if reason != "STOP":
         return Answer("error", text, "The AI declined to read this page")
     try:
-        PageReply.model_validate_json(text or "")
+        shape.model_validate_json(text or "")
     except ValidationError:
         return Answer("invalid", text, "The AI's answer couldn't be understood", retry=True)
     return Answer("ok", text)

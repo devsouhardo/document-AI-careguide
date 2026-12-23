@@ -3,14 +3,18 @@
 from typing import Any
 from uuid import UUID
 
+from psycopg.types.json import Json
+from pydantic import BaseModel
+
 from app import results
 from app.db import Connection, connect
-from app.extraction import gemini
+from app.extraction import gemini, headings, tables
 from app.extraction.interpret import interpret
 from app.extraction.places import Places
 from app.extraction.reply import PageReply
-from app.files.page import WORDS, Word
-from app.files.steps import SCAN, image_key, words_key
+from app.files import sheets
+from app.files.page import WORDS, UnreadableFile, Word
+from app.files.steps import SCAN, download, image_key, kind_of, words_key
 from app.jobs import Job, JobError, Save, add
 from app.schema.result import Box, DocumentResult
 from app.storage import bucket
@@ -33,7 +37,7 @@ def extract_page(job: Job) -> Save:
         return lambda db: None
     image = bucket().blob(image_key(job.document_id, job.page_number)).download_as_bytes(timeout=30)
     request = gemini.build(page["text"], image)
-    reply = _reply(job, request)
+    reply = _reply(job, request, gemini.PROMPT, PageReply)
     doubtful = page["text_source"] == "digital" and sees_other_amounts(reply, page["text"])
 
     def save(db: Connection) -> None:
@@ -62,18 +66,19 @@ def sees_other_amounts(reply: PageReply, text: str) -> bool:
     return any(cell.printed and not places.find(cell.printed) for cell in cells)
 
 
-def _reply(job: Job, request: dict[str, Any]) -> PageReply:
+def _reply[R: BaseModel](job: Job, request: dict[str, Any], prompt: str, shape: type[R]) -> R:
     """The saved reply to exactly this request, or a new one."""
     fingerprint = gemini.fingerprint(request)
     with connect() as db:
         known = db.execute(
-            "SELECT reply FROM ai_calls WHERE document_id = %s AND page_number = %s "
+            "SELECT reply FROM ai_calls WHERE document_id = %s "
+            "AND page_number IS NOT DISTINCT FROM %s "
             "AND request_hash = %s AND outcome = 'ok'",
             [job.document_id, job.page_number, fingerprint],
         ).fetchone()
     if known:
-        return PageReply.model_validate_json(known["reply"])
-    answer = gemini.ask(request)
+        return shape.model_validate_json(known["reply"])
+    answer = gemini.ask(request, shape)
     # Saved at once, whatever happens next, so that no paid-for reply is lost or repeated.
     with connect() as db:
         db.execute(
@@ -84,7 +89,7 @@ def _reply(job: Job, request: dict[str, Any]) -> PageReply:
             [
                 job.page_number,
                 gemini.MODEL,
-                gemini.PROMPT,
+                prompt,
                 fingerprint,
                 answer.outcome,
                 answer.text.replace("\0", "") if answer.text else None,
@@ -96,7 +101,44 @@ def _reply(job: Job, request: dict[str, Any]) -> PageReply:
         )
     if answer.problem:
         raise JobError(answer.problem, retry=answer.retry)
-    return PageReply.model_validate_json(answer.text or "")
+    return shape.model_validate_json(answer.text or "")
+
+
+def read_sheets(job: Job) -> Save:
+    """Read a whole spreadsheet. The AI is only asked about headings that nobody knows."""
+    try:
+        book = sheets.read(download(job.document_id), kind_of(job.document_id))
+    except UnreadableFile as error:
+        raise JobError(str(error), retry=False) from error
+    helped: dict[str | None, dict[int, str]] = {}
+    for sheet in book:
+        table = None if sheet.hidden else tables.find_table(sheet)
+        if table and table.needs_help:
+            request = headings.build(table)
+            reply = _reply(job, request, headings.PROMPT, headings.HeadingReply)
+            helped[sheet.name] = headings.matched(reply, table)
+    result, reports = tables.read(book, helped)
+
+    def save(db: Connection) -> None:
+        results.save(db, job.owner_id, job.document_id, result)
+        db.execute("DELETE FROM sheets WHERE document_id = %s", [job.document_id])
+        for position, report in enumerate(reports, start=1):
+            db.execute(
+                "INSERT INTO sheets (owner_id, document_id, position, name, state, why, "
+                "rows_used, rows_skipped) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                [
+                    job.owner_id,
+                    job.document_id,
+                    position,
+                    report.name,
+                    report.state,
+                    report.why,
+                    report.rows_used,
+                    Json([row.model_dump() for row in report.rows_skipped]),
+                ],
+            )
+
+    return save
 
 
 def build_result(job: Job) -> Save:

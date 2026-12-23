@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
-import { ApiError, useApi } from "@/lib/api";
+import { useLoaded } from "@/lib/use-loaded";
 
 /** One value as the API sends it. docs/result-format.md explains the parts. */
 export interface Value {
@@ -42,23 +40,11 @@ const REASONS = {
 
 /** What was read from one file, fetched when it is first shown. */
 export function Result({ documentId }: { documentId: string }) {
-  const api = useApi();
-  const [invoices, setInvoices] = useState<Invoice[] | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-
-  useEffect(() => {
-    const control = new AbortController();
-    api<{ invoices: Invoice[] }>(`/documents/${documentId}/result`, { signal: control.signal })
-      .then((result) => setInvoices(result.invoices))
-      .catch((error: unknown) => {
-        if (control.signal.aborted) return;
-        setProblem(error instanceof ApiError ? error.message : "Something went wrong. Try again");
-      });
-    return () => control.abort();
-  }, [api, documentId]);
+  const { data, problem } = useLoaded<{ invoices: Invoice[] }>(`/documents/${documentId}/result`);
 
   if (problem) return <p role="alert">{problem}</p>;
-  if (!invoices) return <p className="quiet">Loading…</p>;
+  if (!data) return <p className="quiet">Loading…</p>;
+  const { invoices } = data;
   if (invoices.length === 0) return <p>No invoices found in this file.</p>;
   return invoices.map((invoice, index) => (
     <section key={index} className="invoice" aria-label={`Invoice ${index + 1}`}>

@@ -25,6 +25,7 @@ Tests use their own databases, named `careguide_test_...`, which are rebuilt on 
 | `processing_history` | What happened to a file, in order |
 | `comparisons` | Two documents compared |
 | `ai_calls` | Every AI request, and the replies that can be reused |
+| `sheets` | What became of each sheet of a spreadsheet, and the rows that weren't used |
 | `ocr_results` | Which pictures were already read, and by which document |
 | `usage_counts` | How much of each free allowance is used. Shared by everyone, so it has no owner |
 
@@ -51,6 +52,7 @@ erDiagram
     documents ||--o{ ocr_results : document_id
     documents ||--o{ pages : document_id
     documents ||--o{ processing_history : document_id
+    documents ||--o{ sheets : document_id
     evidence ||--o{ check_results : evidence_id
     invoices |o--o{ corrections : invoice_id
     invoices ||--o{ evidence : invoice_id
@@ -212,6 +214,17 @@ erDiagram
         text event
         text detail
         timestamp_with_time_zone created_at
+    }
+    sheets {
+        uuid id
+        text owner_id
+        uuid document_id
+        integer position
+        text name
+        text state
+        text why
+        integer rows_used
+        jsonb rows_skipped
     }
     usage_counts {
         text name
