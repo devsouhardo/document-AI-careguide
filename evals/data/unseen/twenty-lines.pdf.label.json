@@ -1,0 +1,136 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "INV-2048",
+      "invoice_date": "2026-07-16",
+      "supplier": "NORTHWIND OFFICE SUPPLY",
+      "customer": "Contoso Operations",
+      "currency": "USD",
+      "subtotal": "1119.15",
+      "tax": "89.53",
+      "total": "1208.68",
+      "line_items": [
+        {
+          "description": "Precision binder clips",
+          "quantity": "2",
+          "unit_price": "3.17",
+          "amount": "6.34"
+        },
+        {
+          "description": "Archival storage box",
+          "quantity": "1",
+          "unit_price": "32.58",
+          "amount": "32.58"
+        },
+        {
+          "description": "Recycled writing pad",
+          "quantity": "4",
+          "unit_price": "12.69",
+          "amount": "50.76"
+        },
+        {
+          "description": "Desktop document tray",
+          "quantity": "3",
+          "unit_price": "24.76",
+          "amount": "74.28"
+        },
+        {
+          "description": "Fine point marker set",
+          "quantity": "2",
+          "unit_price": "19.93",
+          "amount": "39.86"
+        },
+        {
+          "description": "Heavy duty stapler",
+          "quantity": "5",
+          "unit_price": "35.32",
+          "amount": "176.60"
+        },
+        {
+          "description": "Self-adhesive index tabs",
+          "quantity": "3",
+          "unit_price": "9.14",
+          "amount": "27.42"
+        },
+        {
+          "description": "Ergonomic mouse pad",
+          "quantity": "2",
+          "unit_price": "27.43",
+          "amount": "54.86"
+        },
+        {
+          "description": "Monthly planner",
+          "quantity": "4",
+          "unit_price": "17.89",
+          "amount": "71.56"
+        },
+        {
+          "description": "Cable organizer kit",
+          "quantity": "1",
+          "unit_price": "20.51",
+          "amount": "20.51"
+        },
+        {
+          "description": "Premium printer paper",
+          "quantity": "2",
+          "unit_price": "37.83",
+          "amount": "75.66"
+        },
+        {
+          "description": "Ballpoint pen pack",
+          "quantity": "5",
+          "unit_price": "8.42",
+          "amount": "42.10"
+        },
+        {
+          "description": "Adjustable book stand",
+          "quantity": "3",
+          "unit_price": "28.31",
+          "amount": "84.93"
+        },
+        {
+          "description": "Shipping label roll",
+          "quantity": "2",
+          "unit_price": "16.24",
+          "amount": "32.48"
+        },
+        {
+          "description": "Portable file folder",
+          "quantity": "4",
+          "unit_price": "21.07",
+          "amount": "84.28"
+        },
+        {
+          "description": "Correction tape set",
+          "quantity": "3",
+          "unit_price": "5.68",
+          "amount": "17.04"
+        },
+        {
+          "description": "Wireless presentation remote",
+          "quantity": "1",
+          "unit_price": "31.86",
+          "amount": "31.86"
+        },
+        {
+          "description": "Desk drawer organizer",
+          "quantity": "5",
+          "unit_price": "13.57",
+          "amount": "67.85"
+        },
+        {
+          "description": "Laminating pouch pack",
+          "quantity": "2",
+          "unit_price": "23.11",
+          "amount": "46.22"
+        },
+        {
+          "description": "Magnetic whiteboard eraser",
+          "quantity": "4",
+          "unit_price": "20.49",
+          "amount": "81.96"
+        }
+      ]
+    }
+  ]
+}

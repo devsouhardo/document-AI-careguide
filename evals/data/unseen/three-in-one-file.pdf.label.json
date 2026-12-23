@@ -1,0 +1,184 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "INV-2026-A-00147",
+      "invoice_date": "2026-03-01",
+      "supplier": "CONTOSO SUPPLIES",
+      "customer": "AdventureWorks Finance",
+      "currency": null,
+      "subtotal": "3306.25",
+      "tax": "259.02",
+      "total": "3351.25",
+      "line_items": [
+        {
+          "description": "Premium A4 Copy Paper (5 reams)",
+          "quantity": "20",
+          "unit_price": "12.50",
+          "amount": "271.25"
+        },
+        {
+          "description": "Black Ink Cartridge - Model CX200",
+          "quantity": "10",
+          "unit_price": "34.99",
+          "amount": "379.64"
+        },
+        {
+          "description": "Wireless Ergonomic Keyboard",
+          "quantity": "5",
+          "unit_price": "59.95",
+          "amount": "325.23"
+        },
+        {
+          "description": "USB-C Docking Station",
+          "quantity": "3",
+          "unit_price": "129.00",
+          "amount": "419.90"
+        },
+        {
+          "description": "LED Desk Lamp - Adjustable",
+          "quantity": "8",
+          "unit_price": "42.00",
+          "amount": "364.56"
+        },
+        {
+          "description": "Heavy-Duty Stapler",
+          "quantity": "15",
+          "unit_price": "18.50",
+          "amount": "301.09"
+        },
+        {
+          "description": "Whiteboard Markers (pack of 12)",
+          "quantity": "12",
+          "unit_price": "9.99",
+          "amount": "130.07"
+        },
+        {
+          "description": "Cable Management Kit",
+          "quantity": "6",
+          "unit_price": "24.95",
+          "amount": "162.42"
+        },
+        {
+          "description": "Noise-Canceling Headset",
+          "quantity": "4",
+          "unit_price": "89.00",
+          "amount": "386.26"
+        },
+        {
+          "description": "Adjustable Monitor Arm",
+          "quantity": "7",
+          "unit_price": "74.50",
+          "amount": "565.83"
+        }
+      ]
+    },
+    {
+      "invoice_number": "INV-2026-B-00589",
+      "invoice_date": "2026-03-05",
+      "supplier": "FABRIKAM LOGISTICS",
+      "customer": "AdventureWorks Industrial",
+      "currency": null,
+      "subtotal": "3616.85",
+      "tax": "252.05",
+      "total": "3616.85",
+      "line_items": [
+        {
+          "description": "Standard Shipping Crate (48x40)",
+          "quantity": "50",
+          "unit_price": "22.00",
+          "amount": "1193.50"
+        },
+        {
+          "description": "Pallet Wrap - Industrial Grade",
+          "quantity": "30",
+          "unit_price": "15.75",
+          "amount": "505.58"
+        },
+        {
+          "description": "Freight Label Rolls (500 ct)",
+          "quantity": "20",
+          "unit_price": "8.99",
+          "amount": "192.39"
+        },
+        {
+          "description": "Forklift Battery Pack",
+          "quantity": "2",
+          "unit_price": "345.00",
+          "amount": "738.30"
+        },
+        {
+          "description": "Warehouse Safety Vest (Hi-Vis)",
+          "quantity": "25",
+          "unit_price": "14.50",
+          "amount": "387.88"
+        },
+        {
+          "description": "Thermal Packing Blanket",
+          "quantity": "10",
+          "unit_price": "56.00",
+          "amount": "599.20"
+        }
+      ]
+    },
+    {
+      "invoice_number": "INV-2026-C-01022",
+      "invoice_date": "2026-03-10",
+      "supplier": "NORTHWIND COMPONENTS",
+      "customer": "AdventureWorks Industrial",
+      "currency": null,
+      "subtotal": "1928.50",
+      "tax": "150.10",
+      "total": "1960.50",
+      "line_items": [
+        {
+          "description": "Circuit Board - Type R3",
+          "quantity": "100",
+          "unit_price": "4.50",
+          "amount": "488.25"
+        },
+        {
+          "description": "Capacitor 100uF 25V",
+          "quantity": "500",
+          "unit_price": "0.35",
+          "amount": "189.88"
+        },
+        {
+          "description": "Resistor Pack (1k Ohm, 100 pcs)",
+          "quantity": "200",
+          "unit_price": "1.20",
+          "amount": "260.40"
+        },
+        {
+          "description": "Solder Wire - Lead-Free 0.8mm",
+          "quantity": "25",
+          "unit_price": "11.00",
+          "amount": "298.38"
+        },
+        {
+          "description": "Heat Sink - Aluminum 40mm",
+          "quantity": "50",
+          "unit_price": "3.75",
+          "amount": "203.44"
+        },
+        {
+          "description": "Connector Header 2x20 Pin",
+          "quantity": "150",
+          "unit_price": "0.90",
+          "amount": "146.48"
+        },
+        {
+          "description": "Voltage Regulator IC 5V",
+          "quantity": "300",
+          "unit_price": "0.55",
+          "amount": "179.03"
+        },
+        {
+          "description": "Prototype PCB Board (10-pack)",
+          "quantity": "10",
+          "unit_price": "14.99",
+          "amount": "162.64"
+        }
+      ]
+    }
+  ]
+}

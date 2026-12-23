@@ -1,0 +1,34 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "42",
+      "invoice_date": "2014-01-31",
+      "supplier": "Acme GmbH",
+      "customer": "Karl E. Coyote",
+      "currency": "EUR",
+      "subtotal": "1420.00",
+      "tax": "269.80",
+      "total": "1589.80",
+      "line_items": [
+        {
+          "description": "Amboss 250 kg",
+          "quantity": "1",
+          "unit_price": "1000.00",
+          "amount": "1000.00"
+        },
+        {
+          "description": "Kette",
+          "quantity": "30",
+          "unit_price": "10",
+          "amount": "300"
+        },
+        {
+          "description": "Transport",
+          "quantity": null,
+          "unit_price": "120.00",
+          "amount": "120.00"
+        }
+      ]
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 Measures how well the system reads real documents, using live AI. These runs cost quota, so CI never starts them. The scorer itself needs no AI, and CI tests it.
 
-The labelled set arrives with #18, and the command that runs an eval with #19.
+The files and their sources are in [`data/SOURCES.md`](data/SOURCES.md). The command that runs an eval arrives with #19.
 
 ## What is scored
 

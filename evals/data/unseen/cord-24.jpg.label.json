@@ -1,0 +1,41 @@
+{
+  "invoices": [
+    {
+      "invoice_number": null,
+      "invoice_date": null,
+      "supplier": null,
+      "customer": null,
+      "currency": null,
+      "subtotal": null,
+      "tax": null,
+      "total": "118000",
+      "line_items": [
+        {
+          "description": "5001-Corn Flakes Cookies",
+          "quantity": "1",
+          "unit_price": "56000",
+          "amount": "56000"
+        },
+        {
+          "description": "5003-Chokoreto Cookies",
+          "quantity": "1",
+          "unit_price": "62000",
+          "amount": "62000"
+        },
+        {
+          "description": "6002-Plastic Bag Medium",
+          "quantity": "1",
+          "unit_price": "0",
+          "amount": "0"
+        }
+      ]
+    }
+  ],
+  "not_labelled": [
+    "currency",
+    "customer",
+    "invoice_date",
+    "invoice_number",
+    "supplier"
+  ]
+}

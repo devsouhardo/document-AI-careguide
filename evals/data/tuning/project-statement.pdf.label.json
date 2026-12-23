@@ -1,0 +1,34 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "9876",
+      "invoice_date": "2020-09-10",
+      "supplier": "Contoso, Ltd.",
+      "customer": "Wingtip Toys",
+      "currency": null,
+      "subtotal": "10375",
+      "tax": null,
+      "total": "10686.25",
+      "line_items": [
+        {
+          "description": "Manager Training",
+          "quantity": null,
+          "unit_price": "3500",
+          "amount": "3500"
+        },
+        {
+          "description": "Manager Training",
+          "quantity": null,
+          "unit_price": "3500",
+          "amount": "3500"
+        },
+        {
+          "description": "Leadership Training",
+          "quantity": null,
+          "unit_price": "4500",
+          "amount": "3375"
+        }
+      ]
+    }
+  ]
+}

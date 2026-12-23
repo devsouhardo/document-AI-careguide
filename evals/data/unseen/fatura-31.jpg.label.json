@@ -1,0 +1,18 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "4Y8M3d-643",
+      "invoice_date": "2005-02-19",
+      "supplier": null,
+      "customer": "Jared Freeman",
+      "currency": null,
+      "subtotal": "1016.78",
+      "tax": "60.56",
+      "total": "1047.24",
+      "line_items": null
+    }
+  ],
+  "not_labelled": [
+    "line_items"
+  ]
+}

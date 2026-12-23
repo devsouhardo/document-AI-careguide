@@ -1,0 +1,51 @@
+set,file,layout,kind,real,source,original
+tuning,evals/data/tuning/balloons.pdf,gnuaccounting,digital,no,zugferd-corpus,https://github.com/ZUGFeRD/corpus/blob/master/ZUGFeRDv2/correct/Mustangproject/MustangGnuaccountingBeispielRE-20190610_507.pdf
+tuning,evals/data/tuning/consulting-scan.pdf,markitdown-scan,scan,no,markitdown,https://github.com/microsoft/markitdown/blob/main/packages/markitdown-ocr/tests/ocr_test_data/pdf_scanned_invoice.pdf
+tuning,evals/data/tuning/cord-15.jpg,cord-cinema-cafe,photo,yes,cord,"test split, row 15"
+tuning,evals/data/tuning/cord-16.jpg,cord-bubble-tea,photo,yes,cord,"test split, row 16"
+tuning,evals/data/tuning/cord-25.jpg,cord-bakery-chain,photo,yes,cord,"test split, row 25"
+tuning,evals/data/tuning/cord-27.jpg,cord-food-court,photo,yes,cord,"test split, row 27"
+tuning,evals/data/tuning/dividers-and-yoghurt.pdf,horstoeko-print,digital,no,horstoeko,https://github.com/horstoeko/zugferd/blob/master/examples/assets/00_ZugferdDocumentPdfBuilder_PrintLayout.pdf
+tuning,evals/data/tuning/fatura-18.jpg,fatura-18,scan,no,fatura,images/Template18_Instance7.jpg
+tuning,evals/data/tuning/fatura-2.jpg,fatura-2,scan,no,fatura,images/Template2_Instance7.jpg
+tuning,evals/data/tuning/fatura-46.jpg,fatura-46,scan,no,fatura,images/Template46_Instance7.jpg
+tuning,evals/data/tuning/project-statement.pdf,azure-project-statement,digital,no,azure-rest-samples,https://github.com/Azure-Samples/cognitive-services-REST-api-samples/blob/master/curl/form-recognizer/Invoice-6.pdf
+tuning,evals/data/tuning/tools.pdf,google-docs-table,digital,no,google-samples,https://github.com/GoogleCloudPlatform/document-ai-samples/blob/main/community/pdf-annotator-python/invoice.pdf
+tuning,fixtures/mixed-10.pdf,fixtures-pdf,digital,no,careguide,
+tuning,fixtures/mixed-15.pdf,fixtures-pdf,digital,no,careguide,
+tuning,fixtures/sample.pdf,fixtures-pdf,digital,no,careguide,
+tuning,fixtures/sample.xlsx,fixtures-sheet,spreadsheet,no,careguide,
+tuning,fixtures/trap-missing-tax.pdf,fixtures-pdf,digital,no,careguide,
+tuning,fixtures/trap-previous-balance.pdf,fixtures-pdf,digital,no,careguide,
+tuning,fixtures/trap-text-for-the-ai.pdf,fixtures-pdf,digital,no,careguide,
+tuning,fixtures/trap-two-dates.pdf,fixtures-pdf,digital,no,careguide,
+unseen,evals/data/unseen/anvil.pdf,konik,digital,no,zugferd-corpus,https://github.com/ZUGFeRD/corpus/blob/master/ZUGFeRDv1/correct/Konik/acme_invoice-42_ZUGFeRD.pdf
+unseen,evals/data/unseen/boat-hire.xlsx,kestrel-sheet,spreadsheet,no,careguide,
+unseen,evals/data/unseen/comma-decimals.pdf,pdfgeneratorapi,digital,no,drafthorse,https://github.com/pretix/python-drafthorse/blob/master/tests/samples/invoice_pdf17.pdf
+unseen,evals/data/unseen/computers-scan.pdf,google-invoice,scan,no,google-samples,https://github.com/GoogleCloudPlatform/document-ai-samples/blob/main/community/codelabs/docai-specialized-processors/google_invoice.pdf
+unseen,evals/data/unseen/cord-01.jpg,cord-shop-1,photo,yes,cord,"test split, row 1"
+unseen,evals/data/unseen/cord-02.jpg,cord-shop-2,photo,yes,cord,"test split, row 2"
+unseen,evals/data/unseen/cord-03.jpg,cord-shop-3,photo,yes,cord,"test split, row 3"
+unseen,evals/data/unseen/cord-04.jpg,cord-shop-4,photo,yes,cord,"test split, row 4"
+unseen,evals/data/unseen/cord-05.jpg,cord-shop-5,photo,yes,cord,"test split, row 5"
+unseen,evals/data/unseen/cord-10.jpg,cord-shop-10,photo,yes,cord,"test split, row 10"
+unseen,evals/data/unseen/cord-12.jpg,cord-shop-12,photo,yes,cord,"test split, row 12"
+unseen,evals/data/unseen/cord-14.jpg,cord-shop-14,photo,yes,cord,"test split, row 14"
+unseen,evals/data/unseen/cord-20.jpg,cord-shop-20,photo,yes,cord,"test split, row 20"
+unseen,evals/data/unseen/cord-21.jpg,cord-shop-21,photo,yes,cord,"test split, row 21"
+unseen,evals/data/unseen/cord-24.jpg,cord-shop-24,photo,yes,cord,"test split, row 24"
+unseen,evals/data/unseen/cord-28.jpg,cord-shop-28,photo,yes,cord,"test split, row 28"
+unseen,evals/data/unseen/cord-29.jpg,cord-shop-29,photo,yes,cord,"test split, row 29"
+unseen,evals/data/unseen/cord-32.jpg,cord-shop-32,photo,yes,cord,"test split, row 32"
+unseen,evals/data/unseen/cord-34.jpg,cord-shop-34,photo,yes,cord,"test split, row 34"
+unseen,evals/data/unseen/electronics-receipt.pdf,markitdown-receipt,digital,no,markitdown,https://github.com/microsoft/markitdown/blob/main/packages/markitdown/tests/test_files/RECEIPT-2024-TXN-98765_retail_purchase.pdf
+unseen,evals/data/unseen/facture-dense.pdf,facturx-full,digital,no,factur-x,https://github.com/akretion/factur-x/blob/master/tests/fixtures/pdf/invoice_EN16931.pdf
+unseen,evals/data/unseen/fatura-31.jpg,fatura-31,scan,no,fatura,images/Template31_Instance7.jpg
+unseen,evals/data/unseen/fatura-41.jpg,fatura-41,scan,no,fatura,images/Template41_Instance7.jpg
+unseen,evals/data/unseen/fatura-50.jpg,fatura-50,scan,no,fatura,images/Template50_Instance7.jpg
+unseen,evals/data/unseen/fatura-9.jpg,fatura-9,scan,no,fatura,images/Template9_Instance7.jpg
+unseen,evals/data/unseen/previous-balance.pdf,contoso-form,digital,no,azure-sdk,https://github.com/Azure/azure-sdk-for-python/blob/main/sdk/contentunderstanding/azure-ai-contentunderstanding/samples/sample_files/sample_invoice.pdf
+unseen,evals/data/unseen/price-per-tonne.pdf,test-gmbh,digital,no,zugferd-corpus,https://github.com/ZUGFeRD/corpus/blob/master/ZUGFeRDv2/fail/FX-With-UBL-REC50304330.pdf
+unseen,evals/data/unseen/three-in-one-file.pdf,contoso-form,digital,no,azure-sdk,https://github.com/Azure/azure-sdk-for-python/blob/main/sdk/contentunderstanding/azure-ai-contentunderstanding/samples/sample_files/mixed_financial_invoices.pdf
+unseen,evals/data/unseen/twenty-lines.pdf,azure-plain-text,digital,no,azure-sdk,https://github.com/Azure/azure-sdk-for-python/blob/main/sdk/contentunderstanding/azure-ai-contentunderstanding/samples/sample_files/workflow_invoice_20_items.pdf
+unseen,evals/data/unseen/web-design.pdf,sliced-invoices,digital,no,textractor,https://github.com/aws-samples/amazon-textract-textractor/blob/master/tests/fixtures/sample-invoice.pdf

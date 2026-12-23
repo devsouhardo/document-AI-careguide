@@ -1,0 +1,41 @@
+{
+  "invoices": [
+    {
+      "invoice_number": null,
+      "invoice_date": null,
+      "supplier": null,
+      "customer": null,
+      "currency": null,
+      "subtotal": "369000",
+      "tax": "38745",
+      "total": "426195",
+      "line_items": [
+        {
+          "description": "SAMGYOPSAL",
+          "quantity": "2",
+          "unit_price": null,
+          "amount": "194000"
+        },
+        {
+          "description": "SUL LUNG TANG",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "75000"
+        },
+        {
+          "description": "MAKOLI",
+          "quantity": "1",
+          "unit_price": null,
+          "amount": "100000"
+        }
+      ]
+    }
+  ],
+  "not_labelled": [
+    "currency",
+    "customer",
+    "invoice_date",
+    "invoice_number",
+    "supplier"
+  ]
+}

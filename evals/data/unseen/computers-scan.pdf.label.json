@@ -1,0 +1,52 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "23413561D",
+      "invoice_date": "2019-09-24",
+      "supplier": "Google",
+      "customer": "Jane Smith",
+      "currency": null,
+      "subtotal": "22379.39",
+      "tax": "1767.97",
+      "total": "19647.68",
+      "line_items": [
+        {
+          "description": "12 ft HDMI cable",
+          "quantity": "12",
+          "unit_price": "9.99",
+          "amount": "119.88"
+        },
+        {
+          "description": "27\" Computer Monitor",
+          "quantity": "12",
+          "unit_price": "399.99",
+          "amount": "4799.88"
+        },
+        {
+          "description": "Ergonomic Keyboard",
+          "quantity": "12",
+          "unit_price": "59.99",
+          "amount": "719.88"
+        },
+        {
+          "description": "Optical mouse",
+          "quantity": "12",
+          "unit_price": "19.99",
+          "amount": "239.88"
+        },
+        {
+          "description": "Laptop",
+          "quantity": "12",
+          "unit_price": "1299.99",
+          "amount": "15599.88"
+        },
+        {
+          "description": "Misc processing fees",
+          "quantity": "1",
+          "unit_price": "899.99",
+          "amount": "899.99"
+        }
+      ]
+    }
+  ]
+}

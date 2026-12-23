@@ -1,0 +1,28 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "R-2024/00001",
+      "invoice_date": "2024-12-31",
+      "supplier": null,
+      "customer": "Kunden AG Mitte",
+      "currency": "EUR",
+      "subtotal": "473.00",
+      "tax": "56.87",
+      "total": "529.87",
+      "line_items": [
+        {
+          "description": "Trennblätter A4",
+          "quantity": "20",
+          "unit_price": "9.90",
+          "amount": "198.00"
+        },
+        {
+          "description": "Joghurt Banane",
+          "quantity": "50",
+          "unit_price": "5.50",
+          "amount": "275.00"
+        }
+      ]
+    }
+  ]
+}

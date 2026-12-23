@@ -1,0 +1,55 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "TXN-98765-2024",
+      "invoice_date": "2024-11-23",
+      "supplier": "TECHMART ELECTRONICS",
+      "customer": null,
+      "currency": null,
+      "subtotal": "863.91",
+      "tax": "66.23",
+      "total": "821.14",
+      "line_items": [
+        {
+          "description": "Wireless Noise-Cancelling Headphones - Premium Black",
+          "quantity": "1",
+          "unit_price": "349.99",
+          "amount": "299.99"
+        },
+        {
+          "description": "USB-C Hub 7-in-1 Adapter with HDMI & Ethernet",
+          "quantity": "2",
+          "unit_price": "79.99",
+          "amount": "159.98"
+        },
+        {
+          "description": "Portable SSD 2TB Thunderbolt 3 Compatible",
+          "quantity": "1",
+          "unit_price": "289.00",
+          "amount": "260.00"
+        },
+        {
+          "description": "Ergonomic Wireless Mouse Rechargeable Battery",
+          "quantity": "1",
+          "unit_price": "59.99",
+          "amount": "59.99"
+        },
+        {
+          "description": "Screen Cleaning Kit Professional Grade",
+          "quantity": "3",
+          "unit_price": "12.99",
+          "amount": "38.97"
+        },
+        {
+          "description": "HDMI 2.1 Cable 6ft 8K Resolution Support",
+          "quantity": "2",
+          "unit_price": "24.99",
+          "amount": "44.98"
+        }
+      ]
+    }
+  ],
+  "not_labelled": [
+    "customer"
+  ]
+}

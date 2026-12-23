@@ -1,0 +1,34 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "INV-2024-001",
+      "invoice_date": "2024-01-15",
+      "supplier": "TechCorp Industries",
+      "customer": "Acme Corporation",
+      "currency": null,
+      "subtotal": null,
+      "tax": null,
+      "total": "5000.00",
+      "line_items": [
+        {
+          "description": "Software Development Services",
+          "quantity": null,
+          "unit_price": null,
+          "amount": null
+        },
+        {
+          "description": "Professional Consulting",
+          "quantity": null,
+          "unit_price": null,
+          "amount": null
+        },
+        {
+          "description": "Technical Support",
+          "quantity": null,
+          "unit_price": null,
+          "amount": null
+        }
+      ]
+    }
+  ]
+}

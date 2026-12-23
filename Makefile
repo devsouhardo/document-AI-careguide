@@ -2,6 +2,7 @@
 .DEFAULT_GOAL := help
 .PHONY: help install dev dev-api dev-web worker db migrate db-diagram db-stop fixtures \
 	lint lint-api lint-web typecheck typecheck-api typecheck-web \
+	evals-lock \
 	test test-api test-web build secrets check
 
 GITLEAKS := ghcr.io/gitleaks/gitleaks:v8.30.1
@@ -37,6 +38,9 @@ db-diagram: migrate ## Redraw the schema in docs/database.md
 
 fixtures: ## Draw the test files again, with their answers
 	cd api && PYTHONPATH=.:.. uv run python -m scripts.make_fixtures
+
+evals-lock: ## Accept a corrected label in the unseen set
+	cd api && PYTHONPATH=.:.. uv run python -c "from evals.files import DATA, lock; (DATA / 'unseen.lock').write_text(lock())"
 
 db-stop: ## Stop the local database and storage, and keep their data
 	docker compose down

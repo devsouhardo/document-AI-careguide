@@ -1,0 +1,18 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "INV/84-38/976",
+      "invoice_date": "1999-08-16",
+      "supplier": "Barnes, Garcia and Martin",
+      "customer": "Roger Rivera",
+      "currency": "USD",
+      "subtotal": "747.61",
+      "tax": "52.33",
+      "total": "761.92",
+      "line_items": null
+    }
+  ],
+  "not_labelled": [
+    "line_items"
+  ]
+}

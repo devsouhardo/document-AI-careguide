@@ -1,0 +1,29 @@
+{
+  "invoices": [
+    {
+      "invoice_number": null,
+      "invoice_date": null,
+      "supplier": null,
+      "customer": null,
+      "currency": null,
+      "subtotal": "17000",
+      "tax": null,
+      "total": "17000",
+      "line_items": [
+        {
+          "description": "CINNAMON SUGAR",
+          "quantity": "1",
+          "unit_price": "17000",
+          "amount": "17000"
+        }
+      ]
+    }
+  ],
+  "not_labelled": [
+    "currency",
+    "customer",
+    "invoice_date",
+    "invoice_number",
+    "supplier"
+  ]
+}

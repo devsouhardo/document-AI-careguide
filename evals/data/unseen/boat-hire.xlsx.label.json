@@ -1,0 +1,34 @@
+{
+  "invoices": [
+    {
+      "invoice_number": "KB/2026/118",
+      "invoice_date": "2026-05-19",
+      "supplier": "Kestrel Boat Hire",
+      "customer": "Harbour Primary School",
+      "currency": "GBP",
+      "subtotal": "457.00",
+      "tax": "91.40",
+      "total": "548.40",
+      "line_items": [
+        {
+          "description": "Rowing boat, half day",
+          "quantity": "6",
+          "unit_price": "42.50",
+          "amount": "255.00"
+        },
+        {
+          "description": "Life jackets",
+          "quantity": "24",
+          "unit_price": "3.25",
+          "amount": "78.00"
+        },
+        {
+          "description": "Instructor, per hour",
+          "quantity": "4",
+          "unit_price": "31.00",
+          "amount": "124.00"
+        }
+      ]
+    }
+  ]
+}
