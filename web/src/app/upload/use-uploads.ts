@@ -15,17 +15,24 @@ export interface Upload {
 /** Enough to be quick, few enough that hashing large files doesn't fill the browser's memory. */
 const AT_ONCE = 5;
 
-/** Keeps a list of files, each uploading on its own. */
-export function useUploads() {
+/** Keeps a list of files, each uploading on its own. One that has arrived leaves the list. */
+export function useUploads(onUploaded: () => void) {
   const api = useApi();
   const [uploads, setUploads] = useState<Upload[]>([]);
   const running = useRef(new Map<number, AbortController>());
   const waiting = useRef<Upload[]>([]);
   const nextKey = useRef(1);
 
-  const report = useCallback((key: number, progress: Progress) => {
-    setUploads((all) => all.map((one) => (one.key === key ? { ...one, progress } : one)));
-  }, []);
+  const report = useCallback(
+    (key: number, progress: Progress) => {
+      if (progress.step === "uploaded") {
+        setUploads((all) => all.filter((one) => one.key !== key));
+        return onUploaded();
+      }
+      setUploads((all) => all.map((one) => (one.key === key ? { ...one, progress } : one)));
+    },
+    [onUploaded],
+  );
 
   const startNext = useCallback(() => {
     const next = () => {

@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { PageProgress } from "./page-notes";
+import type { PageProgress } from "@/lib/documents";
+
 import { type Invoice, Result, type Value } from "./result";
 
 const auth = vi.hoisted(() => ({ getToken: async () => "their-token" }));
@@ -33,15 +34,13 @@ const invoice: Invoice = {
 };
 
 function answer(status: number, body: unknown, pages: PageProgress[] = []) {
-  vi.stubGlobal("fetch", async (url: string) =>
-    url.endsWith("/status") ? Response.json({ pages }) : new Response(JSON.stringify(body), { status }),
-  );
-  render(<Result documentId="a" />);
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify(body), { status }));
+  render(<Result documentId="a" pages={pages} version="1" />);
 }
 const field = (name: string) => screen.getByText(name, { selector: "dt" }).nextElementSibling?.textContent;
 
 test("shows values, and says why one is empty instead of showing a zero", async () => {
-  answer(200, { invoices: [invoice] });
+  answer(200, { complete: true, invoices: [invoice], next: null });
 
   await screen.findByRole("region", { name: "Invoice 1" });
   expect(field("Total")).toBe("10.50");
@@ -53,7 +52,7 @@ test("shows values, and says why one is empty instead of showing a zero", async 
 });
 
 test("shows every invoice, also one without lines", async () => {
-  answer(200, { invoices: [invoice, { ...invoice, line_items: empty("not_printed") }] });
+  answer(200, { complete: true, invoices: [invoice, { ...invoice, line_items: empty("not_printed") }], next: null });
 
   await screen.findByRole("heading", { name: "Invoice 2" });
   expect(screen.getAllByRole("table")).toHaveLength(1);
@@ -61,7 +60,7 @@ test("shows every invoice, also one without lines", async () => {
 });
 
 test("says so when there is nothing to show", async () => {
-  answer(200, { invoices: [] });
+  answer(200, { complete: true, invoices: [], next: null });
   expect(await screen.findByText("No invoices found in this file.")).toBeDefined();
   cleanup();
   answer(409, { detail: "This file hasn't been read" });
@@ -69,7 +68,7 @@ test("says so when there is nothing to show", async () => {
 });
 
 test("names every page that is in no invoice", async () => {
-  answer(200, { invoices: [invoice] }, [
+  answer(200, { complete: true, invoices: [invoice], next: null }, [
     { page: 1, state: "done", outcome: "used", detail: null },
     { page: 2, state: "done", outcome: "irrelevant", detail: "This page has no invoice" },
     { page: 3, state: "done", outcome: "failed", detail: "The AI didn't answer" },
@@ -92,11 +91,10 @@ test("lets a person split pages, and shows the file put together again", async (
       split = true;
       return Response.json({ id: "a", status: "done" });
     }
-    if (url.endsWith("/status")) return Response.json({ pages: [] });
     const whole = { ...invoice, pages: [1, 2], checks: [{ result: "fail", detail: "Not certain" }] };
-    return Response.json({ invoices: split ? [invoice, { ...invoice, pages: [2] }] : [whole] });
+    return Response.json({ complete: true, invoices: split ? [invoice, { ...invoice, pages: [2] }] : [whole], next: null });
   });
-  render(<Result documentId="a" />);
+  render(<Result documentId="a" pages={[]} version="1" />);
 
   await screen.findByText("Pages 1, 2");
   expect(screen.getByText("Not certain")).toBeDefined();
@@ -107,4 +105,21 @@ test("lets a person split pages, and shows the file put together again", async (
   expect(sent.map(([url, body]) => [new URL(url).pathname, body])).toEqual([
     ["/documents/a/pages/2/start", { choice: "split" }],
   ]);
+});
+
+test("fetches more than one hundred invoices in parts", async () => {
+  vi.stubGlobal("fetch", async (url: string) => {
+    const more = url.endsWith("?skip=100");
+    return Response.json({ complete: true, invoices: [invoice], next: more ? null : 100 });
+  });
+  render(<Result documentId="a" pages={[]} version="1" />);
+  expect(await screen.findByRole("heading", { name: "Invoice 2" })).toBeDefined();
+});
+
+test("shows finished pages before the rest, without offering to join them yet", async () => {
+  answer(200, { complete: false, invoices: [invoice, { ...invoice, pages: [2] }], next: null });
+  expect(await screen.findByText(/These pages are finished/)).toBeDefined();
+  expect(screen.queryByText("No invoices found in this file.")).toBeNull();
+  const join = screen.getByRole<HTMLButtonElement>("button", { name: "Join with page 1" });
+  expect(join.disabled).toBe(true);
 });

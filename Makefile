@@ -3,12 +3,12 @@
 .PHONY: help install dev dev-api dev-web worker db migrate db-diagram db-stop fixtures \
 	lint lint-api lint-web typecheck typecheck-api typecheck-web \
 	eval eval-compare evals-lock planted grouping readings \
-	test test-api test-web build secrets check
+	test test-api test-web e2e build secrets check
 
 GITLEAKS := ghcr.io/gitleaks/gitleaks:v8.30.1
 
 help: ## List the commands
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
 
 install: ## Install everything and create .env
 	test -f .env || cp .env.example .env
@@ -91,6 +91,13 @@ test-api: db
 test-web:
 	cd web && pnpm test
 
+# The browser is downloaded once. On a new machine `pnpm exec playwright install --with-deps` in
+# web/ also installs the system libraries it needs.
+e2e: db ## Test the main paths in a real browser (E2E="-g name" for some of them)
+	cd web && pnpm exec playwright install --only-shell chromium
+	cd web && E2E=1 NEXT_PUBLIC_API_URL=http://localhost:8100 pnpm build
+	cd web && pnpm exec playwright test $(E2E)
+
 build: ## Build the static website into web/out
 	cd web && pnpm build
 
@@ -107,3 +114,4 @@ secrets: ## Scan the whole git history for secrets
 check: ## Everything CI runs
 	$(MAKE) -j4 --output-sync=target lint typecheck test secrets
 	$(MAKE) build
+	$(MAKE) e2e

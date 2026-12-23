@@ -1,0 +1,72 @@
+import type { Api } from "./api";
+
+/** One file as the API describes it. docs/documents.md explains the parts. */
+export interface StoredDocument {
+  id: string;
+  filename: string;
+  status: "uploading" | "processing" | "done" | "failed";
+  page_count: number | null;
+  error: string | null;
+  /** Set while the file waits for a daily limit to reset. */
+  paused_until?: string | null;
+  paused_why?: string | null;
+  to_review: number;
+}
+
+export interface PageProgress {
+  page: number;
+  state: "waiting" | "reading" | "done" | "failed";
+  outcome: "used" | "irrelevant" | "flagged" | "failed" | null;
+  detail: string | null;
+}
+
+export type DocumentStatus = StoredDocument & { pages: PageProgress[] };
+
+const LOOK_AGAIN_MS = 2000;
+/** A paused file can take until tomorrow, and each look keeps the database awake. */
+const LOOK_AGAIN_PAUSED_MS = 30 * 60 * 1000;
+
+/** How long until one of these files can have news. Null when none is being worked on. */
+export function nextLook(documents: StoredDocument[]): number | null {
+  const busy = documents.filter((document) => document.status === "processing");
+  if (busy.length === 0) return null;
+  return busy.every((document) => document.paused_until) ? LOOK_AGAIN_PAUSED_MS : LOOK_AGAIN_MS;
+}
+
+/** Looks again and again until the file isn't being worked on any more. */
+export async function finished(api: Api, document: StoredDocument): Promise<StoredDocument> {
+  for (let wait = nextLook([document]); wait !== null; wait = nextLook([document])) {
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    document = await api<StoredDocument>(`/documents/${document.id}`);
+  }
+  return document;
+}
+
+/** Where a file has got to, in words. */
+export function describe(document: StoredDocument): string {
+  const { status, error, page_count: pages, paused_until: until, paused_why: why } = document;
+  switch (status) {
+    case "uploading":
+      return "Not uploaded yet";
+    case "processing":
+      return until ? `Paused. ${why}. It goes on by itself after ${moment(until)}` : "Reading";
+    case "failed":
+      return error ?? "This file couldn't be read";
+    case "done":
+      if (error) return error;
+      return pages === null ? "Done" : `Done, ${count(pages, "page")}`;
+  }
+}
+
+export function count(number: number, what: string): string {
+  return `${number} ${what}${number === 1 ? "" : "s"}`;
+}
+
+/** In the person's own time and language, such as "Thu 8:00 AM". */
+function moment(time: string): string {
+  return new Date(time).toLocaleString(undefined, {
+    weekday: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}

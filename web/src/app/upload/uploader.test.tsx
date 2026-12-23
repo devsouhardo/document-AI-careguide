@@ -45,15 +45,17 @@ class FakeStorage {
 type Reply = [status: number, body: unknown];
 let begin: (name: string) => unknown;
 let complete: (name: string) => Reply;
+const onUploaded = vi.fn();
 
 beforeEach(() => {
+  onUploaded.mockClear();
   FakeStorage.requests = [];
   FakeStorage.answer = (request) => request.finish(200);
   begin = (name) => ({
     id: name,
     upload: { url: `https://storage/${name}`, headers: { "X-A": "1" } },
   });
-  complete = (name) => [200, { id: name, status: "done", page_count: 2, error: null }];
+  complete = (name) => [200, { id: name, status: "processing", error: null }];
   vi.stubGlobal("XMLHttpRequest", FakeStorage);
   vi.stubGlobal(
     "fetch",
@@ -89,32 +91,32 @@ function state(name: string) {
 
 test("one file that fails leaves the other four alone", async () => {
   FakeStorage.answer = (request) => request.finish(request.url.endsWith("3.pdf") ? 403 : 200);
-  render(<Uploader />);
+  render(<Uploader onUploaded={onUploaded} />);
   choose("1.pdf", "2.pdf", "3.pdf", "4.pdf", "5.pdf");
 
-  await waitFor(() => expect(screen.getAllByText("Done, 2 pages")).toHaveLength(4));
+  await waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(4));
   expect(state("3.pdf")).toBe("The upload was interrupted. Try again");
 
   FakeStorage.answer = (request) => request.finish(200);
   fireEvent.click(screen.getByRole("button", { name: "Retry 3.pdf" }));
-  await waitFor(() => expect(screen.getAllByText("Done, 2 pages")).toHaveLength(5));
+  await waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(5));
 });
 
 test("files can be dropped, and each gets its own link and headers", async () => {
-  render(<Uploader />);
+  render(<Uploader onUploaded={onUploaded} />);
   const target = screen.getByText("or drop them here").parentElement as HTMLElement;
   fireEvent.drop(target, {
     dataTransfer: { files: [new File(["a"], "a.pdf"), new File(["b"], "b.pdf")] },
   });
 
-  await waitFor(() => expect(screen.getAllByText("Done, 2 pages")).toHaveLength(2));
+  await waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(2));
   expect(FakeStorage.sentTo("a.pdf")).toHaveLength(1);
   expect(FakeStorage.sentTo("b.pdf")[0]?.headers).toEqual({ "X-A": "1" });
 });
 
 test("shows progress, and canceling one file stops only that one", async () => {
   FakeStorage.answer = null;
-  render(<Uploader />);
+  render(<Uploader onUploaded={onUploaded} />);
   choose("a.pdf", "b.pdf");
   await waitFor(() => expect(FakeStorage.requests).toHaveLength(2));
   act(() => FakeStorage.sentTo("a.pdf")[0]?.upload.onprogress?.({ loaded: 2 }));
@@ -123,13 +125,13 @@ test("shows progress, and canceling one file stops only that one", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Cancel a.pdf" }));
   await waitFor(() => expect(state("a.pdf")).toBe("Canceled"));
   act(() => FakeStorage.sentTo("b.pdf")[0]?.finish(200));
-  await waitFor(() => expect(state("b.pdf")).toBe("Done, 2 pages"));
+  await waitFor(() => expect(screen.queryByText("b.pdf")).toBeNull());
   expect(screen.getByRole("button", { name: "Retry a.pdf" })).toBeDefined();
 });
 
 test("a file that is waiting its turn can be canceled", async () => {
   FakeStorage.answer = null;
-  render(<Uploader />);
+  render(<Uploader onUploaded={onUploaded} />);
   choose("1.pdf", "2.pdf", "3.pdf", "4.pdf", "5.pdf", "6.pdf");
   await waitFor(() => expect(FakeStorage.requests).toHaveLength(5));
   expect(state("6.pdf")).toBe("Waiting");
@@ -137,25 +139,26 @@ test("a file that is waiting its turn can be canceled", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Cancel 6.pdf" }));
   expect(state("6.pdf")).toBe("Canceled");
   act(() => FakeStorage.requests.forEach((request) => request.finish(200)));
-  await waitFor(() => expect(screen.getAllByText("Done, 2 pages")).toHaveLength(5));
+  await waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(5));
   expect(FakeStorage.sentTo("6.pdf")).toHaveLength(0);
 });
 
 test("says so when the file was uploaded before, without offering a retry", async () => {
   begin = (filename) => ({ filename, error: "You already uploaded this file", duplicate_of: "x" });
-  render(<Uploader />);
+  render(<Uploader onUploaded={onUploaded} />);
   choose("a.pdf");
 
   await waitFor(() => expect(state("a.pdf")).toBe("You already uploaded this file"));
   expect(screen.queryByRole("button", { name: "Retry a.pdf" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Open it" }).getAttribute("href")).toBe("/documents?id=x");
 });
 
 test("a file already in storage carries on after a lost answer", async () => {
   FakeStorage.answer = (request) => request.finish(412);
-  render(<Uploader />);
+  render(<Uploader onUploaded={onUploaded} />);
   choose("a.pdf");
 
-  await waitFor(() => expect(state("a.pdf")).toBe("Done, 2 pages"));
+  await waitFor(() => expect(screen.queryByText("a.pdf")).toBeNull());
 });
 
 test.each<[string, Reply, string]>([
@@ -165,11 +168,6 @@ test.each<[string, Reply, string]>([
     "This file is locked",
   ],
   [
-    "pages that failed",
-    [200, { status: "done", page_count: 5, error: "Partly done. Page 4 could not be read" }],
-    "Partly done. Page 4 could not be read",
-  ],
-  [
     "a refusal",
     [503, { detail: "Processing can't start right now. Try again" }],
     "Processing can't start right now. Try again",
@@ -177,46 +175,8 @@ test.each<[string, Reply, string]>([
   ["an answer without a reason", [500, null], "Something went wrong. Try again"],
 ])("shows the reason for %s", async (_name, reply, words) => {
   complete = () => reply;
-  render(<Uploader />);
+  render(<Uploader onUploaded={onUploaded} />);
   choose("a.pdf");
 
   await waitFor(() => expect(state("a.pdf")).toBe(words));
-});
-
-test("keeps looking until reading has finished", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  const replies: Reply[] = [
-    [200, { status: "processing" }],
-    [200, { status: "processing" }],
-    [200, { status: "done", page_count: 1, error: null }],
-  ];
-  complete = () => replies.shift() ?? [500, null];
-  render(<Uploader />);
-  choose("a.pdf");
-
-  await waitFor(() => expect(state("a.pdf")).toBe("Reading"));
-  await act(() => vi.advanceTimersByTimeAsync(4100));
-  expect(state("a.pdf")).toBe("Done, 1 page");
-  vi.useRealTimers();
-});
-
-test("a paused file says why, when it goes on, and that nothing is needed", async () => {
-  complete = () => [
-    200,
-    {
-      status: "processing",
-      paused_until: "2026-07-02T07:00:00Z",
-      paused_why: "Today's free AI readings are used up",
-    },
-  ];
-  render(<Uploader />);
-  choose("a.pdf");
-
-  const until = new Date("2026-07-02T07:00:00Z").toLocaleString(undefined, {
-    weekday: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-  const said = `Paused. Today's free AI readings are used up. It goes on by itself after ${until}`;
-  await waitFor(() => expect(state("a.pdf")).toBe(said));
 });

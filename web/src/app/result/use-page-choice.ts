@@ -2,9 +2,8 @@
 
 import { useCallback, useState } from "react";
 
-import { ApiError, useApi } from "@/lib/api";
-
-import { finished, type StoredDocument } from "../upload/upload-file";
+import { sayWhy, useApi } from "@/lib/api";
+import { finished, type StoredDocument } from "@/lib/documents";
 
 export type PageChoice = "join" | "split";
 
@@ -26,7 +25,7 @@ export function usePageChoice(documentId: string, done: () => void) {
         await finished(api, document);
         done();
       } catch (error) {
-        setProblem(error instanceof ApiError ? error.message : "Something went wrong. Try again");
+        setProblem(sayWhy(error));
       } finally {
         setBusy(false);
       }

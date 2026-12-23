@@ -10,7 +10,25 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 export type Api = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 /** A failure whose message can be shown to the person. */
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  /** `status` is null when no answer came at all. */
+  constructor(
+    message: string,
+    readonly status: number | null = null,
+  ) {
+    super(message);
+  }
+
+  /** Whether the same request may well work in a moment. */
+  get isTemporary(): boolean {
+    return this.status === null || this.status >= 500;
+  }
+}
+
+/** What to tell the person about any failure. */
+export function sayWhy(error: unknown): string {
+  return error instanceof ApiError ? error.message : "Something went wrong. Try again";
+}
 
 export function useApi(): Api {
   const { getToken } = useAuth();
@@ -29,9 +47,12 @@ export function useApi(): Api {
       if (!response.ok) {
         const body: unknown = await response.json().catch(() => null);
         const detail = body && typeof body === "object" && "detail" in body ? body.detail : null;
-        throw new ApiError(typeof detail === "string" ? detail : "Something went wrong. Try again");
+        throw new ApiError(
+          typeof detail === "string" ? detail : "Something went wrong. Try again",
+          response.status,
+        );
       }
-      return response.json();
+      return response.status === 204 ? undefined : response.json();
     },
     [getToken],
   );
