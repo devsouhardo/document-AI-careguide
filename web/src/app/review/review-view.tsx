@@ -1,0 +1,198 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import { ApiError, sayWhy, useApi } from "@/lib/api";
+import { count, type DocumentStatus, nextLook } from "@/lib/documents";
+import type { Invoice } from "@/lib/results";
+import { RECONNECTING, usePolled } from "@/lib/use-polled";
+
+import { useResults } from "../result/use-results";
+import { Question } from "./question";
+import { type Item, itemsOf, nextOpen } from "./questions";
+import { Spot } from "./spot";
+
+const newsIn = (data: DocumentStatus) => nextLook([data]);
+
+export function ReviewView() {
+  const id = useSearchParams().get("id");
+  if (!id) return <p role="alert">This address names no file.</p>;
+  return <Review key={id} id={id} />;
+}
+
+function Review({ id }: { id: string }) {
+  const file = usePolled<DocumentStatus>(`/documents/${encodeURIComponent(id)}/status`, newsIn);
+  if (file.problem) return <p role="alert">{file.problem}</p>;
+  if (!file.data) {
+    return (
+      <p role="status" className="quiet">
+        {file.reconnecting ? RECONNECTING : "Loading…"}
+      </p>
+    );
+  }
+  return <Questions file={file.data} reconnecting={file.reconnecting} />;
+}
+
+function Questions({ file, reconnecting }: { file: DocumentStatus; reconnecting: boolean }) {
+  const api = useApi();
+  const done = file.pages.filter((page) => page.state === "done").length;
+  const results = useResults(file.id, `${file.status} ${done}`);
+  const items = useMemo(() => (results.data ? itemsOf(results.data) : []), [results.data]);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [skipped, setSkipped] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  // Without a choice, or when the chosen one is gone, the first open question.
+  const item = items.find((one) => one.key === chosen) ?? nextOpen(items, null, skipped);
+  const open = items.filter((one) => one.open).length;
+  // Remembered, so that the question stays when another one before it opens.
+  if (item && item.key !== chosen) setChosen(item.key);
+
+  if (results.problem) return <p role="alert">{results.problem}</p>;
+  if (!results.data) return <p className="quiet">Loading…</p>;
+
+  const go = (from: Item[], after: string, skip: Set<string>) => {
+    setProblem(null);
+    setChosen(nextOpen(from, after, skip)?.key ?? null);
+  };
+  const answer = async (of: Item, body: object) => {
+    setBusy(true);
+    try {
+      if (of.lost) {
+        await api(`/corrections/${of.lost.id}`, { method: "DELETE" });
+        go(
+          items.filter((one) => one !== of),
+          of.key,
+          skipped,
+        );
+        return results.reload();
+      }
+      const { invoice, field, line = null } = of;
+      if (!invoice) return;
+      const sent = { revision: invoice.revision, field, line, ...body };
+      const changed = await api<Invoice>(`/invoices/${invoice.id}`, {
+        method: "PATCH",
+        body: JSON.stringify(sent),
+      });
+      results.replace(changed);
+      // A correction can settle other questions about the same invoice, or open new ones.
+      const invoices = results.data?.invoices.map((one) => (one.id === changed.id ? changed : one));
+      go(results.data && invoices ? itemsOf({ ...results.data, invoices }) : [], of.key, skipped);
+    } catch (error) {
+      const moved = error instanceof ApiError && (error.status === 404 || error.status === 409);
+      if (moved) results.reload();
+      setProblem(moved ? "This invoice was changed in the meantime. Look at it again" : sayWhy(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const skip = (of: Item) => {
+    const more = of.open ? new Set(skipped).add(of.key) : skipped;
+    setSkipped(more);
+    go(items, of.key, more);
+  };
+
+  return (
+    <>
+      <div className="where">
+        <h1>
+          <Link href={`/documents?id=${file.id}`}>{file.filename}</Link>
+        </h1>
+        <span role="status">
+          {open > 0 ? `${count(open, "value")} left to check` : "Nothing left to check"}
+          {file.status === "processing" && ". The file is still being read"}
+          {reconnecting && `. ${RECONNECTING}`}
+        </span>
+      </div>
+      {item ? (
+        <div className="review">
+          <Question
+            key={item.key}
+            item={item}
+            busy={busy}
+            problem={problem}
+            accept={() => answer(item, { action: "accept" })}
+            fix={(value) => answer(item, { action: "change", value })}
+            skip={() => skip(item)}
+          />
+          <Spot item={item} documentId={file.id} />
+        </div>
+      ) : (
+        <End
+          file={file}
+          skipped={open}
+          again={() => {
+            setSkipped(new Set());
+            go(items, "", new Set());
+          }}
+        />
+      )}
+      <Everything items={items} current={item} onChoose={setChosen} />
+    </>
+  );
+}
+
+function End({
+  file,
+  skipped,
+  again,
+}: {
+  file: DocumentStatus;
+  skipped: number;
+  again: () => void;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  return (
+    <section className="end">
+      <h2 ref={heading} tabIndex={-1}>
+        {skipped > 0 ? `You skipped ${count(skipped, "value")}` : "Everything is checked"}
+      </h2>
+      <p>
+        {skipped > 0 && (
+          <button type="button" onClick={again}>
+            Look at {skipped === 1 ? "it" : "them"} now
+          </button>
+        )}{" "}
+        <Link className="button" href={`/documents?id=${file.id}`}>
+          Back to the file
+        </Link>
+      </p>
+    </section>
+  );
+}
+
+/** Every value, also the confirmed ones, for whoever wants to look or fix one of them. */
+function Everything({
+  items,
+  current,
+  onChoose,
+}: {
+  items: Item[];
+  current: Item | null;
+  onChoose: (key: string) => void;
+}) {
+  return (
+    <details className="everything">
+      <summary>All values</summary>
+      <ul>
+        {items.map((item) => (
+          <li key={item.key}>
+            <button
+              type="button"
+              aria-current={item.key === current?.key}
+              onClick={() => onChoose(item.key)}
+            >
+              <span>{[item.where, item.name].filter(Boolean).join(", ")}</span>
+              <strong>{item.shown}</strong>
+              <small>{item.open ? "To check" : "Confirmed"}</small>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}

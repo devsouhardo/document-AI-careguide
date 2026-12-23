@@ -1,12 +1,15 @@
 """The list of files, how far each one is, and what was read so far."""
 
+import io
 import json
 from collections import Counter
 from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
+import requests
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from app import results, worker
 from app.db import Connection
@@ -192,3 +195,25 @@ def test_the_api_describes_itself() -> None:
     ]
     assert len(kinds) > 1
     assert all("status" in one["required"] for one in kinds)
+
+
+# --- Pictures ----------------------------------------------------------------------------------
+
+
+def test_a_page_has_a_picture_that_fits_its_boxes(reading: UUID) -> None:
+    read_so_far = [one["pages"][0] for one in get(f"/documents/{reading}/results")["invoices"]]
+    found = get(f"/documents/{reading}/pages/{read_so_far[0]}/image")
+
+    answer = requests.get(found["url"], timeout=10)
+    assert (answer.status_code, answer.headers["Content-Type"]) == (200, "image/webp")
+    picture = Image.open(io.BytesIO(answer.content))
+    proportions = picture.width / picture.height
+    assert proportions == pytest.approx(found["width"] / found["height"], abs=0.01)
+    assert "X-Goog-Expires=900" in found["url"]
+
+
+def test_a_page_that_was_not_read_has_no_picture(db: Connection) -> None:
+    document = done(db)
+    response = client.get(f"/documents/{document}/pages/1/image", headers=headers())
+    assert response.status_code == 404
+    assert response.json() == {"detail": "There is no picture of this page"}

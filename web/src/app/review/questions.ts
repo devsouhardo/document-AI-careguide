@@ -1,0 +1,153 @@
+import {
+  type Check,
+  COLUMNS,
+  empty,
+  entries,
+  FIELDS,
+  type Invoice,
+  type LostCorrection,
+  type Place,
+  type Results,
+  type Value,
+} from "@/lib/results";
+
+/** One value to look at, or one doubt about a whole invoice. */
+export interface Item {
+  /** Stays the same when the file is put together again, unlike the invoice's ID. */
+  key: string;
+  /** Whether it waits for a person. */
+  open: boolean;
+  name: string;
+  /** "Invoice 2, line 3", or nothing when there is only one invoice. */
+  where: string;
+  shown: string;
+  why: string[];
+  /** What to look at. Null when nothing was found on the page. */
+  place: Place | null;
+  pages: number[];
+  invoice?: Invoice;
+  /** What the API calls it. */
+  field?: string;
+  line?: number;
+  value?: Value;
+  lost?: LostCorrection;
+}
+
+/**
+ * Every value in reading order. The open ones are the same that `to_review` counts, see
+ * docs/documents.md.
+ */
+export function itemsOf({ invoices, complete, lost_corrections: lost }: Results): Item[] {
+  const seen = new Map<string, number>();
+  return [
+    ...lost.map(gone),
+    ...invoices.flatMap((invoice, index) => {
+      // Two invoices can be on one page.
+      const page = String(invoice.pages[0] ?? "file");
+      const nth = (seen.get(page) ?? 0) + 1;
+      seen.set(page, nth);
+      const number = invoices.length > 1 ? `Invoice ${index + 1}` : "";
+      return inInvoice(invoice, `${page}.${nth}`, number, complete);
+    }),
+  ];
+}
+
+function inInvoice(invoice: Invoice, id: string, number: string, complete: boolean): Item[] {
+  const { pages } = invoice;
+  const one = (field: string, name: string, value: Value, line?: number): Item => ({
+    key: `${id}/${line ?? ""}/${field}`,
+    // What is missing on one page may be on another that is still being read.
+    open: value.status === "needs_review" && (complete || value.kind !== "empty"),
+    name,
+    where: [number, line && `Line ${line}`].filter(Boolean).join(", "),
+    shown: value.kind === "empty" ? empty(value) : (value.value ?? ""),
+    why: why(value),
+    place: value.place ?? null,
+    pages,
+    invoice,
+    field,
+    line,
+    value,
+  });
+
+  const doubts = invoice.checks.filter(({ result, name }) => {
+    return result === "fail" && name !== "duplicate";
+  });
+  const whole: Item[] = doubts.length
+    ? [
+        {
+          key: `${id}//checks`,
+          open: complete && !invoice.decision,
+          name: "The whole invoice",
+          where: number,
+          shown: pages.length > 1 ? `Pages ${pages.join(", ")}` : `Page ${pages[0] ?? ""}`,
+          why: details(doubts),
+          place: null,
+          pages,
+          invoice,
+          field: "checks",
+        },
+      ]
+    : [];
+  const lines = Array.isArray(invoice.line_items)
+    ? invoice.line_items.flatMap((line, index) =>
+        entries(COLUMNS).map(([field, name]) => one(field, name, line[field], index + 1)),
+      )
+    : [one("line_items", "Lines", invoice.line_items)];
+  return [
+    ...whole,
+    ...entries(FIELDS).map(([field, name]) => one(field, name, invoice[field])),
+    ...lines,
+  ];
+}
+
+/** Why a person is asked, in words. */
+function why(value: Value): string[] {
+  const checks = value.checks ?? [];
+  const failed = details(checks.filter((check) => check.result === "fail"));
+  if (failed.length > 0) return failed;
+  if (value.kind === "calculated") return ["Worked out from the other values, not printed"];
+  if (value.place?.kind === "page" && !value.place.box && value.kind === "printed") {
+    return ["This text wasn’t found on the page"];
+  }
+  const unchecked = details(checks.filter((check) => check.result === "not_checked"));
+  if (value.kind === "empty" && value.reason !== "not_printed") {
+    return ["There may be a value here that couldn’t be read", ...unchecked];
+  }
+  return ["Nothing else in the file confirms this", ...unchecked];
+}
+
+function details(checks: Check[]): string[] {
+  return [...new Set(checks.flatMap((check) => check.detail ?? []))];
+}
+
+const NAMES: Record<string, string> = { ...FIELDS, ...COLUMNS, line_items: "Lines" };
+
+function gone(one: LostCorrection): Item {
+  const said = (value: string | null) => value ?? "nothing";
+  return {
+    key: `lost/${one.id}`,
+    open: true,
+    name: `Your correction of “${NAMES[one.field] ?? one.field}”`,
+    where: "",
+    shown: said(one.value),
+    why: [
+      `You changed ${said(one.before)} to ${said(one.value)}. When the file was read again, that ` +
+        "value was no longer there. If it is still needed, correct the value where it is now",
+    ],
+    place: one.cell
+      ? { kind: "cell", sheet: one.sheet, cell: one.cell }
+      : one.page
+        ? { kind: "page", page: one.page, box: null }
+        : null,
+    pages: one.page ? [one.page] : [],
+    lost: one,
+  };
+}
+
+/** The next open one after this, then from the start. Skipped ones come only when asked for. */
+export function nextOpen(items: Item[], after: string | null, skipped: Set<string>): Item | null {
+  const at = items.findIndex((item) => item.key === after);
+  const inTurn = [...items.slice(at + 1), ...items.slice(0, at + 1)];
+  return inTurn.find((item) => item.open && !skipped.has(item.key)) ?? null;
+}

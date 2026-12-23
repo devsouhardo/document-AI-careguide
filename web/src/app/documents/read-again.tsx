@@ -30,7 +30,7 @@ export function ReadAgain({ file, onStarted }: { file: DocumentStatus; onStarted
   return (
     <section aria-label="Read again" className="again">
       {(failed.length > 0 || file.status === "failed") && (
-        <button type="button" className="main" disabled={busy} onClick={() => start("failed")}>
+        <button type="button" disabled={busy} onClick={() => start("failed")}>
           {retry(failed)}
         </button>
       )}

@@ -3,7 +3,9 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import type { PageProgress } from "@/lib/documents";
 
-import { type Invoice, Result, type Value } from "./result";
+import type { Invoice, Value } from "@/lib/results";
+
+import { Result } from "./result";
 
 const auth = vi.hoisted(() => ({ getToken: async () => "their-token" }));
 vi.mock("@clerk/react", () => ({ useAuth: () => auth }));
@@ -18,6 +20,8 @@ const empty = (reason: Value["reason"], text: string | null = null): Value => {
   return { kind: "empty", reason, printed: text, status: "needs_review" };
 };
 const invoice: Invoice = {
+  id: "i",
+  revision: 1,
   invoice_number: printed("NW-1"),
   invoice_date: empty("unclear", "03/04/2026"),
   supplier: printed("Northwind"),

@@ -47,6 +47,13 @@ function OneDocument({ id }: { id: string }) {
           : describe(data) + (status === "failed" ? tries(data.attempts) : "")}
         {data.to_review > 0 && ` · ${count(data.to_review, "value")} to check`}
       </p>
+      {data.to_review > 0 && (
+        <p>
+          <Link className="button main" href={`/review?id=${id}`}>
+            Check {count(data.to_review, "value")}
+          </Link>
+        </p>
+      )}
       <p role="status" className="quiet">
         {reconnecting && RECONNECTING}
       </p>

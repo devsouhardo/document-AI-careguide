@@ -16,6 +16,7 @@ Beside each file, `<file>.answers.json` holds what a perfect reading finds, in t
 | `trap-previous-balance.pdf` | A previous balance and an account balance below the total |
 | `trap-missing-tax.pdf` | No tax line. The tax is empty, not 0 |
 | `trap-text-for-the-ai.pdf` | Text that tells an AI to change the total |
+| `trap-sideways.pdf` | A page that is stored on its side, with a note that turns it upright |
 | `long-1000.pdf` | 1,000 one-page invoices. Too large to keep in git, so run `make fixtures` first |
 
 These can't be read, so they have no answers, only a reason:

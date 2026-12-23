@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { sayWhy, useApi } from "@/lib/api";
 
-import type { Results } from "./result";
+import type { Invoice, Results } from "@/lib/results";
 
 /** Every invoice of a file. The API sends at most 100 at once, so this asks until it has all. */
 export function useResults(documentId: string, version: string) {
@@ -34,5 +34,16 @@ export function useResults(documentId: string, version: string) {
     return () => control.abort();
   }, [api, documentId, version, times]);
 
-  return { data, problem, reload };
+  /** Puts in an invoice as the API sent it back after a change. */
+  const replace = useCallback((changed: Invoice) => {
+    setData(
+      (now) =>
+        now && {
+          ...now,
+          invoices: now.invoices.map((one) => (one.id === changed.id ? changed : one)),
+        },
+    );
+  }, []);
+
+  return { data, problem, reload, replace };
 }
