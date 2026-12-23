@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -18,10 +19,14 @@ from app.settings import get_settings
 MODEL = "gemini-3.1-flash-lite"
 PROMPT = "read-invoice-v1"
 FOLDER = Path(__file__).resolve().parents[2] / "prompts"
-URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+URL = (
+    "https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse"
+)
 
+# The reply arrives in pieces. Some requests go silent, and asking again is faster than waiting.
+SILENCE = 20
 # Well inside the time a task may be held for.
-TIMEOUT = 90
+TIMEOUT = 120
 MOST_TOKENS = 16_384
 
 type Outcome = Literal["ok", "cut_off", "invalid", "error"]
@@ -83,17 +88,24 @@ def fingerprint(request: dict[str, Any]) -> str:
 def ask(request: dict[str, Any]) -> Answer:
     started = monotonic()
     try:
-        response = requests.post(
+        with requests.post(
             URL.format(model=MODEL),
             json=request,
             headers={"x-goog-api-key": get_settings().gemini_api_key},
-            timeout=TIMEOUT,
-        )
-        body = response.json()
+            timeout=SILENCE,
+            stream=True,
+        ) as response:
+            pieces = []
+            for line in response.iter_lines():
+                if monotonic() - started > TIMEOUT:
+                    raise requests.Timeout
+                if response.ok and line.startswith(b"data:"):
+                    pieces.append(json.loads(line[5:]))
+        body = join(pieces)
     except requests.RequestException, ValueError:
         return Answer("error", problem="The AI didn't answer", retry=True)
     answer = understand(response.status_code, body)
-    usage = body.get("usageMetadata", {}) if isinstance(body, dict) else {}
+    usage = body["usageMetadata"]
     return Answer(
         answer.outcome,
         answer.text,
@@ -103,6 +115,20 @@ def ask(request: dict[str, Any]) -> Answer:
         usage.get("candidatesTokenCount"),
         round((monotonic() - started) * 1000),
     )
+
+
+def join(pieces: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    """Put a reply back together. Without a last piece it has no reason for ending."""
+    parts: list[Any] = []
+    whole: dict[str, Any] = {"usageMetadata": {}}
+    reason = None
+    for piece in pieces:
+        whole["usageMetadata"] |= piece.get("usageMetadata", {})
+        for candidate in piece.get("candidates", [])[:1]:
+            parts += candidate.get("content", {}).get("parts", [])
+            reason = candidate.get("finishReason", reason)
+    whole["candidates"] = [{"content": {"parts": parts}, "finishReason": reason}]
+    return whole
 
 
 def understand(status: int, body: Any) -> Answer:
@@ -118,6 +144,9 @@ def understand(status: int, body: Any) -> Answer:
     if reason in ("MAX_TOKENS", "CONTINUATION"):
         # Asking again would be cut off again.
         return Answer("cut_off", text, "This page holds more than the AI can return")
+    if reason is None:
+        # The connection closed early. What arrived may look whole, but nobody can say.
+        return Answer("error", text, "The AI didn't answer", retry=True)
     if reason != "STOP":
         return Answer("error", text, "The AI declined to read this page")
     try:

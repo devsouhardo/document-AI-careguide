@@ -2,6 +2,7 @@
 
 import { type DragEvent, useId, useState } from "react";
 
+import { Result } from "../result/result";
 import type { Progress } from "./upload-file";
 import { type Upload, useUploads } from "./use-uploads";
 
@@ -44,6 +45,10 @@ export function Uploader() {
         <label htmlFor={inputId}>Choose files</label>
         <p>or drop them here</p>
         <p className="quiet">PDF, JPG, PNG, TIFF, XLSX, XLS or CSV, up to 50 MB each</p>
+        <p className="quiet">
+          Don&apos;t upload private documents yet. Google&apos;s free AI reads these files, and people
+          at Google may see them.
+        </p>
       </div>
       {uploads.length > 0 && (
         <ul className="files" aria-label="Your files">
@@ -67,6 +72,7 @@ function Row({
 }) {
   const { file, progress } = upload;
   const { step } = progress;
+  const [open, setOpen] = useState(false);
   const canCancel = step === "waiting" || step === "checking" || step === "sending";
   const canRetry = step === "canceled" || (step === "failed" && progress.canRetry);
 
@@ -87,6 +93,21 @@ function Row({
         <button type="button" aria-label={`Retry ${file.name}`} onClick={() => onRetry(upload)}>
           Retry
         </button>
+      )}
+      {step === "done" && (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label={`${open ? "Hide" : "Show"} values from ${file.name}`}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? "Hide" : "Show"} values
+        </button>
+      )}
+      {step === "done" && open && (
+        <div className="result">
+          <Result documentId={progress.document.id} />
+        </div>
       )}
       {step === "sending" && (
         <progress aria-label={`Sent of ${file.name}`} value={progress.sent} max={1} />

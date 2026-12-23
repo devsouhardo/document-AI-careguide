@@ -15,6 +15,8 @@ After a page has been [read](files.md), an AI copies the values from it. It may 
 
 A page can have several invoices, or none.
 
+The reply is streamed. Google's free tier is sometimes busy: requests are refused or go silent. After 20 silent seconds we stop and ask again, up to four times in all.
+
 ## What is refused
 
 - **A cut-off reply.** It is a failure, even if the part that arrived looks complete.
