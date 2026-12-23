@@ -10,6 +10,7 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 from app.db import Connection, connect
 from app.db.migrate import migrate
+from app.extraction import gemini
 from app.settings import get_settings
 from tests.auth import Keys
 
@@ -48,6 +49,13 @@ def database() -> str:
 def clerk(monkeypatch: pytest.MonkeyPatch) -> None:
     """Accept tokens from tests/auth.py, so no test needs the network."""
     monkeypatch.setattr("app.auth.token.signing_keys", Keys)
+
+
+@pytest.fixture(autouse=True)
+def no_ai(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test may call the AI. A test that needs an answer sets its own."""
+    answer = gemini.Answer("error", problem="No AI in tests")
+    monkeypatch.setattr(gemini, "ask", lambda request: answer)
 
 
 @pytest.fixture

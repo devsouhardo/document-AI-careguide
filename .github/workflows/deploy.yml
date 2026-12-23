@@ -24,7 +24,7 @@ jobs:
       CLOUDSDK_CORE_PROJECT: ${{ vars.GCP_PROJECT }}
       CLOUDSDK_RUN_REGION: ${{ vars.GCP_REGION }}
       SETTINGS: BUCKET=${{ vars.BUCKET }},SITE_ORIGIN=${{ vars.SITE_ORIGIN }},CLERK_ISSUER=${{ vars.CLERK_ISSUER }},WORKER_JOB=projects/${{ vars.GCP_PROJECT }}/locations/${{ vars.GCP_REGION }}/jobs/careguide-worker
-      SECRETS: DATABASE_URL=DATABASE_URL:latest
+      SECRETS: DATABASE_URL=DATABASE_URL:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

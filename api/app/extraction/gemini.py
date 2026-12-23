@@ -1,0 +1,127 @@
+"""One request to Gemini for one page. Nothing here decides what a value means."""
+
+import base64
+import hashlib
+import json
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+from time import monotonic
+from typing import Any, Literal
+
+import requests
+from pydantic import ValidationError
+
+from app.extraction.reply import PageReply
+from app.settings import get_settings
+
+MODEL = "gemini-3.1-flash-lite"
+PROMPT = "read-invoice-v1"
+FOLDER = Path(__file__).resolve().parents[2] / "prompts"
+URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+# Well inside the time a task may be held for.
+TIMEOUT = 90
+MOST_TOKENS = 16_384
+
+type Outcome = Literal["ok", "cut_off", "invalid", "error"]
+
+
+@dataclass(frozen=True)
+class Answer:
+    outcome: Outcome
+    # The AI's own text, kept even when it can't be used.
+    text: str | None = None
+    # What went wrong, in words for the person.
+    problem: str | None = None
+    retry: bool = False
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    milliseconds: int = 0
+
+
+@cache
+def prompt() -> str:
+    return (FOLDER / f"{PROMPT}.md").read_text()
+
+
+def build(text: str, image: bytes, most_tokens: int = MOST_TOKENS) -> dict[str, Any]:
+    """The whole request. The page's text is one JSON string, so it can't pose as our words."""
+    return {
+        "systemInstruction": {"parts": [{"text": prompt()}]},
+        "contents": [
+            {
+                "role": "user",
+                "parts": [
+                    {
+                        "inlineData": {
+                            "mimeType": "image/webp",
+                            "data": base64.b64encode(image).decode(),
+                        },
+                        "mediaResolution": {"level": "MEDIA_RESOLUTION_HIGH"},
+                    },
+                    {"text": json.dumps({"page_text": text}, ensure_ascii=False)},
+                ],
+            }
+        ],
+        "generationConfig": {
+            "temperature": 0,
+            "maxOutputTokens": most_tokens,
+            "thinkingConfig": {"thinkingLevel": "MINIMAL"},
+            "responseMimeType": "application/json",
+            "responseJsonSchema": PageReply.model_json_schema(),
+        },
+    }
+
+
+def fingerprint(request: dict[str, Any]) -> str:
+    """The same page, prompt, model and format always give the same one."""
+    whole = json.dumps([MODEL, request], sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(whole.encode()).hexdigest()
+
+
+def ask(request: dict[str, Any]) -> Answer:
+    started = monotonic()
+    try:
+        response = requests.post(
+            URL.format(model=MODEL),
+            json=request,
+            headers={"x-goog-api-key": get_settings().gemini_api_key},
+            timeout=TIMEOUT,
+        )
+        body = response.json()
+    except requests.RequestException, ValueError:
+        return Answer("error", problem="The AI didn't answer", retry=True)
+    answer = understand(response.status_code, body)
+    usage = body.get("usageMetadata", {}) if isinstance(body, dict) else {}
+    return Answer(
+        answer.outcome,
+        answer.text,
+        answer.problem,
+        answer.retry,
+        usage.get("promptTokenCount"),
+        usage.get("candidatesTokenCount"),
+        round((monotonic() - started) * 1000),
+    )
+
+
+def understand(status: int, body: Any) -> Answer:
+    """Sort an answer into usable or not. Anything unexpected is a failure, never a short result."""
+    if status == 429:
+        return Answer("error", problem="The AI's limit was reached", retry=True)
+    if status != 200:
+        return Answer("error", problem="The AI couldn't answer", retry=status >= 500)
+    candidates = body.get("candidates") or [{}]
+    parts = candidates[0].get("content", {}).get("parts", [])
+    text = "".join(part.get("text", "") for part in parts if not part.get("thought")) or None
+    reason = candidates[0].get("finishReason")
+    if reason in ("MAX_TOKENS", "CONTINUATION"):
+        # Asking again would be cut off again.
+        return Answer("cut_off", text, "This page holds more than the AI can return")
+    if reason != "STOP":
+        return Answer("error", text, "The AI declined to read this page")
+    try:
+        PageReply.model_validate_json(text or "")
+    except ValidationError:
+        return Answer("invalid", text, "The AI's answer couldn't be understood", retry=True)
+    return Answer("ok", text)

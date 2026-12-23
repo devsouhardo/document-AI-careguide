@@ -11,6 +11,7 @@ dependencies = [
     "pydantic-settings>=2.16.4",
     "pyjwt[crypto]>=2.15.1",
     "pypdfium2>=5.16.0",
+    "requests>=2.34.2",
     "uvicorn[standard]>=0.58.0",
 ]
 
@@ -58,4 +59,5 @@ dev = [
     "pytest-xdist>=3.9.0",
     "reportlab>=5.2.0",
     "ruff>=0.17.8",
+    "types-requests>=2.33.0.20261030",
 ]

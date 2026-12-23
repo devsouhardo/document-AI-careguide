@@ -36,7 +36,7 @@ Neon sleeps after 5 idle minutes. Nothing polls it: the job starts on upload and
 1. Create a Google Cloud project with billing on, and a spend cap and alert as above.
 2. Run `infra/setup.sh`. Its first lines list what it needs. It prints the GitHub Actions variables to set.
 3. Create a Neon project on Postgres 17 and save its connection string in Doppler: `doppler secrets set DATABASE_URL -c prd`.
-4. Copy each secret from Doppler to Secret Manager:
+4. Copy each secret in `SECRETS` in `infra/setup.sh` from Doppler to Secret Manager. For example:
 
    ```sh
    doppler secrets get DATABASE_URL -c prd --plain | tr -d '\n' |

@@ -7,14 +7,20 @@ from collections.abc import Mapping
 from datetime import timedelta
 
 from app.documents.uploads import remove_unfinished
-from app.files import steps
+from app.extraction import steps as extraction
+from app.files import steps as files
 from app.jobs import Job, JobError, Step, start_worker
 from app.jobs.queue import TRIES, claim, fail, finish, next_due
 
 log = logging.getLogger("worker")
 
 # Every kind of task, and the function that does it.
-STEPS: Mapping[str, Step] = {steps.OPEN: steps.open_file, steps.READ: steps.read_page}
+STEPS: Mapping[str, Step] = {
+    files.OPEN: files.open_file,
+    files.READ: files.read_page,
+    files.EXTRACT: extraction.extract_page,
+    files.BUILD: extraction.build_result,
+}
 
 # Cloud Run stops a job after 30 minutes. Hand over before that, never in the middle of a task.
 SHIFT = timedelta(minutes=20)

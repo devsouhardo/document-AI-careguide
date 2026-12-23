@@ -14,7 +14,7 @@ from app import worker
 from app.db import Connection
 from app.files import pdf, steps
 from app.files.page import WORDS, PageContent, UnreadableFile
-from app.jobs import add
+from app.jobs import Step, add
 from app.settings import ROOT
 from app.storage import bucket
 from tests.test_database import add_document
@@ -174,7 +174,10 @@ def test_an_uploaded_file_becomes_pages(db: Connection, tmp_path: Path) -> None:
     document = add_document(db)
     upload(db, document, make(tmp_path / "a.pdf", pages=3).read_bytes())
 
-    assert worker.run() == 4
+    later: dict[str, Step] = dict.fromkeys(
+        (steps.EXTRACT, steps.BUILD), lambda job: lambda db: None
+    )
+    assert worker.run({steps.OPEN: steps.open_file, steps.READ: steps.read_page} | later) == 8
     row = db.execute("SELECT status, page_count, error FROM documents").fetchone()
     assert row == {"status": "done", "page_count": 3, "error": None}
     pages = db.execute("SELECT * FROM pages ORDER BY page_number").fetchall()

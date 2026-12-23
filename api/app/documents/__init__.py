@@ -5,12 +5,14 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import AfterValidator, BaseModel, Field
 
+from app import results
 from app.auth import Owner, load
 from app.db import connect
 from app.documents import uploads
+from app.schema.result import DocumentResult
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -83,3 +85,13 @@ def complete_upload(document_id: UUID, owner: Owner) -> dict[str, Any]:
 def get_document(document_id: UUID, owner: Owner) -> dict[str, Any]:
     with connect() as db:
         return load(db, "documents", document_id, owner)
+
+
+@router.get("/{document_id}/result")
+def get_result(document_id: UUID, owner: Owner) -> DocumentResult:
+    """What was read from the file, once it has been. No invoices is a normal answer."""
+    with connect() as db:
+        document = load(db, "documents", document_id, owner)
+        if document["status"] != "done":
+            raise HTTPException(409, "This file hasn't been read")
+        return results.load(db, document_id)

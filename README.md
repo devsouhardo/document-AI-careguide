@@ -67,6 +67,7 @@ doppler secrets set GEMINI_API_KEY  # prompts, so the value stays out of your sh
 | Name | What it is | Where it is set |
 | --- | --- | --- |
 | `DATABASE_URL` | Postgres connection | `.env.example`, Doppler `dev` and `prd`, Secret Manager |
+| `GEMINI_API_KEY` | Reads values from a page. The rest works without it | Doppler `dev` and `prd`, Secret Manager |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Deploy the website | GitHub Actions secrets |
 
 Settings that aren't secret:
