@@ -42,4 +42,7 @@ export function SignInButton() {
     </button>
   );
 }
-export const UserButton = () => <span>{usePerson()}</span>;
+/** As narrow as Clerk's own button, so that the header fits a phone as it does on the live site. */
+export const UserButton = () => (
+  <span style={{ width: "1.75rem", overflow: "hidden", whiteSpace: "nowrap" }}>{usePerson()}</span>
+);
