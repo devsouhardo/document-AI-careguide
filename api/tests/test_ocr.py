@@ -297,8 +297,10 @@ def test_at_the_limit_nothing_is_sent_and_the_page_says_why(
     worker.run(READING)
 
     assert len(sent) == 1
-    row = db.execute("SELECT error, attempts FROM jobs WHERE status = 'failed'").fetchone()
-    assert row
+    # Checking the result fails too: this worker has no such step.
+    [row] = db.execute(
+        "SELECT error, attempts FROM jobs WHERE status = 'failed' AND kind = 'read_page'"
+    ).fetchall()
     assert "This month's limit" in row["error"]
     assert row["attempts"] == 1
 
