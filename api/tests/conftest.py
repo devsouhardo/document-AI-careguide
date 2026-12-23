@@ -19,7 +19,8 @@ from tests.auth import Keys
 
 SERVER = get_settings().database_url
 # Tests run in several processes at once, each with a database of its own.
-NAME = f"careguide_test_{os.environ.get('PYTEST_XDIST_WORKER', 'main')}"
+RUN = os.environ.get("TEST_RUN", "")
+NAME = f"careguide_test_{RUN}{os.environ.get('PYTEST_XDIST_WORKER', 'main')}"
 if conninfo_to_dict(SERVER).get("host") not in ("localhost", "127.0.0.1"):
     raise RuntimeError("The tests drop and create databases, so they only run on a local one")
 
