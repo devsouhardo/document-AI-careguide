@@ -10,9 +10,9 @@ import type { Invoice } from "@/lib/results";
 import { RECONNECTING, usePolled } from "@/lib/use-polled";
 
 import { useResults } from "../result/use-results";
+import { Spot } from "../spot";
 import { Question } from "./question";
 import { type Item, itemsOf, nextOpen } from "./questions";
-import { Spot } from "./spot";
 
 const newsIn = (data: DocumentStatus) => nextLook([data]);
 
@@ -152,7 +152,7 @@ function Questions({
               setChosen(one.key);
             }}
           />
-          <Spot item={item} documentId={file.id} />
+          <Spot of={item} documentId={file.id} />
         </div>
       ) : (
         <End

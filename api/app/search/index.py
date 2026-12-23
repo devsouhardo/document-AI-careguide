@@ -81,8 +81,11 @@ def embed_invoices(job: Job) -> Save:
     ends = monotonic() + A_GO
     failed: list[UUID] = []
     problem = ""
+    saved = False
     while len(failed) < MOST_FAILURES and (row := _next(job.document_id, failed)):
-        if monotonic() > ends:
+        # A task whose worker died has the next one for itself. One invoice at a time, so that new
+        # uploads don't wait for the whole file.
+        if monotonic() > ends or (job.died and saved):
             raise limits.Paused("More invoices of this file are left", limits.now())
         request = embeddings.for_invoice(row["supplier"], row["customer"], row["lines"])
         assert request  # noqa: S101 - `_next` only returns invoices with some text
@@ -100,6 +103,7 @@ def embed_invoices(job: Job) -> Save:
                 "UPDATE invoices SET embedding = %s::vector WHERE id = %s AND revision = %s",
                 [vector, row["id"], row["revision"]],
             )
+        saved = True
     if failed:
         raise JobError(problem, retry=False)
     return lambda db: None

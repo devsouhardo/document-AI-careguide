@@ -102,22 +102,30 @@ class Crew:
         self.hands_over = False
         # The kinds of the tasks in progress. Guarded by `changed`, like everything here.
         self.busy: list[str] = []
+        # Whether the task in progress must have the whole worker for itself.
+        self.alone = False
         self.changed = threading.Condition()
 
     def take(self) -> Job | None:
         """The next task, waiting for one if need be. None when it is time to go home."""
         with self.changed:
             while self.why is None:
+                if self.alone:
+                    self.changed.wait(_nap(None))
+                    continue
                 late = time.monotonic() >= self.ends
                 skip = ALONE if ALONE.intersection(self.busy) else ()
                 wait = next_due(skip)
                 due = wait is not None and wait <= timedelta(0)
-                if due and not late and (job := claim(skip)):
+                if due and not late and (job := claim(skip, beside=bool(self.busy))):
                     self.busy.append(job.kind)
+                    # It may end this worker too. Then no other task loses a try with it.
+                    self.alone = job.died
                     return job
                 # A task in progress may add more work, so nobody leaves before it is done.
                 if self.busy:
-                    self.changed.wait(_nap(None if late else wait))
+                    # What is due but wasn't given has to wait for the tasks in progress.
+                    self.changed.wait(_nap(None if late or due else wait))
                 elif wait is None:
                     self.send_home("No work left")
                 elif wait > PATIENCE:
@@ -132,6 +140,7 @@ class Crew:
     def put_down(self, job: Job) -> None:
         with self.changed:
             self.busy.remove(job.kind)
+            self.alone = False
             self.changed.notify_all()
 
     def send_home(self, why: str) -> None:

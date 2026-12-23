@@ -621,15 +621,40 @@ def test_older_files_get_their_vectors_later(
     assert index.queue_missing() == 1
 
 
-def test_a_new_upload_goes_before_all_older_vectors(db: Connection, asked: list[str]) -> None:
+@pytest.mark.parametrize("died", [False, True])
+def test_a_new_upload_goes_before_all_older_vectors(
+    db: Connection, asked: list[str], died: bool
+) -> None:
     waiting = {keep(db), keep(db)}
     db.execute("UPDATE jobs SET run_after = now() - interval '1 day'")
+    if died:
+        db.execute(
+            "UPDATE jobs SET status = 'running', claim_id = gen_random_uuid(), "
+            "claimed_until = now() - interval '1 hour'"
+        )
     upload = add_document(db, "ben")
     add(db, "ben", upload, OPEN)
     add(db, "ben", upload, READ, [1, 2])
     jobs = [claim() for _ in range(5)]
     assert [job.kind for job in jobs if job] == [OPEN, READ, READ, EMBED, EMBED]
     assert {job.document_id for job in jobs[3:] if job} == waiting
+
+
+def test_after_a_death_every_vector_is_a_go_of_its_own(db: Connection, asked: list[str]) -> None:
+    keep(db)
+    assert claim()
+    db.execute("UPDATE jobs SET claimed_until = now() - interval '1 second'")
+    job = claim()
+    assert job
+    assert job.died
+    with pytest.raises(limits.Paused) as pause:
+        index.embed_invoices(job)
+    assert len(asked) == 1
+    queue.pause(job, pause.value)
+    # The others may be made together again.
+    worker.run()
+    assert len(asked) == 4
+    assert task(db, job.document_id) == {"status": "done", "attempts": 2}
 
 
 def test_a_file_with_many_invoices_is_done_in_several_goes(

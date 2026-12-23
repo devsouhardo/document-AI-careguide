@@ -46,6 +46,8 @@ class Job:
     page_number: int | None
     kind: str
     attempts: int
+    # Whether the last worker that had it is gone. It may have been this task that ended it.
+    died: bool = False
 
 
 class JobError(Exception):
@@ -90,25 +92,32 @@ def redo(db: Connection, owner_id: str, document_id: UUID, kind: str, page: int 
     )
 
 
-def claim(skip: Iterable[str] = ()) -> Job | None:
+def claim(skip: Iterable[str] = (), *, beside: bool = False) -> Job | None:
     """Take the next task that is due, of any kind but these. SKIP LOCKED means two workers never
-    take the same one. The search can wait, so its tasks come after all others."""
+    take the same one.
+
+    A task whose worker died comes first. To run `beside` others it is refused, and so is every
+    task after it, or its turn alone would never come.
+
+    The search can wait, so its tasks come after all others, also those whose worker died."""
     with connect() as db:
         row = db.execute(
             f"""
-            UPDATE jobs SET status = 'running', attempts = attempts + 1,
-                claim_id = %(claim)s, claimed_until = now() + %(lasts)s
-            WHERE id = (
-                SELECT id FROM jobs
+            WITH next AS (
+                SELECT id AS next_id, status = 'running' AS died FROM jobs
                 WHERE ((status = 'waiting' AND run_after <= now())
                     OR (status = 'running' AND claimed_until < now()))
                     AND kind <> ALL(%(skip)s) AND {READY}
-                ORDER BY kind = '{EMBED}', run_after, page_number NULLS FIRST
+                ORDER BY kind = '{EMBED}', status = 'running' DESC, run_after,
+                    page_number NULLS FIRST
                 LIMIT 1 FOR UPDATE SKIP LOCKED
             )
-            RETURNING id, claim_id, owner_id, document_id, page_number, kind, attempts
+            UPDATE jobs SET status = 'running', attempts = attempts + 1,
+                claim_id = %(claim)s, claimed_until = now() + %(lasts)s
+            FROM next WHERE id = next_id AND NOT (died AND %(beside)s)
+            RETURNING id, claim_id, owner_id, document_id, page_number, kind, attempts, died
             """,  # noqa: S608 - READY and EMBED are the fixed texts above
-            {"claim": uuid4(), "lasts": CLAIM, "skip": [*skip]},
+            {"claim": uuid4(), "lasts": CLAIM, "skip": [*skip], "beside": beside},
         ).fetchone()
     return Job(**row) if row else None
 
@@ -182,16 +191,17 @@ def pause(job: Job, reason: Paused) -> bool:
         )
         if wait > SHORT:
             record(db, job, "paused", str(reason))
-    # The same task for other pages would only find the same limit. A task that someone else holds
-    # is skipped: it is being taken, and will find the limit itself.
+        if wait > SHORT and job.kind != EMBED:
+            # In the same transaction, or a stop right after it would leave the file waiting
+            # without a word.
+            db.execute(
+                "UPDATE documents SET paused_until = %s, paused_why = %s "
+                "WHERE id = %s AND status = 'processing'",
+                [reason.until, str(reason), job.document_id],
+            )
+    # The same task for other pages would only find the same limit. Their files are told first: if
+    # the worker stops in between, those tasks are still due and find the limit themselves.
     others = {"kind": job.kind, "owner": job.owner_id if reason.owner_only else None}
-    with connect() as db:
-        db.execute(
-            "UPDATE jobs SET run_after = now() + %(wait)s WHERE id IN (SELECT id FROM jobs "
-            "WHERE status = 'waiting' AND kind = %(kind)s AND run_after < now() + %(wait)s "
-            "AND owner_id = coalesce(%(owner)s, owner_id) FOR UPDATE SKIP LOCKED)",
-            others | {"wait": wait},
-        )
     if wait > SHORT and job.kind != EMBED:
         # A file that is just saving a page is waited for, or nobody would be told that it pauses.
         # No task is locked here, and files always in the same order, so this can't deadlock.
@@ -205,6 +215,14 @@ def pause(job: Job, reason: Paused) -> bool:
                 "ORDER BY id FOR NO KEY UPDATE)",
                 others | {"until": reason.until, "why": str(reason)},
             )
+    # A task that someone else holds is skipped: it is being taken, and will find the limit itself.
+    with connect() as db:
+        db.execute(
+            "UPDATE jobs SET run_after = now() + %(wait)s WHERE id IN (SELECT id FROM jobs "
+            "WHERE status = 'waiting' AND kind = %(kind)s AND run_after < now() + %(wait)s "
+            "AND owner_id = coalesce(%(owner)s, owner_id) FOR UPDATE SKIP LOCKED)",
+            others | {"wait": wait},
+        )
     return True
 
 

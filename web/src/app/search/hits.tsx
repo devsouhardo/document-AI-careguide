@@ -151,7 +151,7 @@ function Shown({ value, what = "" }: { value: Hit["total"]; what?: string }) {
       {text ?? (
         <span className="quiet">
           {what}
-          {empty({ kind: "empty", reason: reason ?? undefined, status }).toLowerCase()}
+          {empty({ reason }).toLowerCase()}
         </span>
       )}
       {status === "needs_review" && <ToCheck />}

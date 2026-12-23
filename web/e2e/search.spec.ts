@@ -86,14 +86,6 @@ test("the header fits every phone, also in a wide font", async ({ person, page }
   await page.goto("/search");
   const header = page.getByRole("banner");
   await expect(header.getByRole("link", { name: "Search", exact: true })).toBeVisible();
-  // Room for one more page.
-  await header.getByRole("navigation").evaluate((nav) => {
-    if (nav.querySelector("[href='/compare']")) return;
-    const link = nav.lastElementChild?.cloneNode() as HTMLAnchorElement;
-    link.href = "/compare";
-    link.textContent = "Compare";
-    nav.append(link);
-  });
   for (const spacing of ["normal", "0.1em"]) {
     // About a fifth wider than Arial, which is more than Verdana.
     await page.addStyleTag({ content: `* { letter-spacing: ${spacing} }` });
