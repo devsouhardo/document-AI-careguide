@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Iterator
+from datetime import timedelta
 from typing import Any
 
 import psycopg
@@ -13,7 +14,7 @@ from app.db import Connection, connect
 from app.db.migrate import migrate
 from app.extraction import gemini
 from app.files import ocr
-from app.jobs import JobError
+from app.jobs import JobError, queue
 from app.settings import get_settings
 from tests.auth import Keys
 
@@ -53,6 +54,12 @@ def database() -> str:
 def clerk(monkeypatch: pytest.MonkeyPatch) -> None:
     """Accept tokens from tests/auth.py, so no test needs the network."""
     monkeypatch.setattr("app.auth.token.signing_keys", Keys)
+
+
+@pytest.fixture(autouse=True)
+def no_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A step that fails is tried again at once, so a failing test doesn't take minutes."""
+    monkeypatch.setattr(queue, "WAITS", (timedelta(0),) * len(queue.WAITS))
 
 
 @pytest.fixture(autouse=True)

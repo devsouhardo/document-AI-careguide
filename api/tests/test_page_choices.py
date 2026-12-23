@@ -77,7 +77,7 @@ def joined(db: Connection, monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> UU
 
 
 def only_two(document: UUID) -> Any:
-    def two(read: list[ReadPage], choices: dict[int, Choice]) -> DocumentResult:
+    def two(read: list[ReadPage], choices: dict[int, Choice] | None = None) -> DocumentResult:
         return assemble([changed(page) for page in read[:2]], choices)
 
     def changed(page: ReadPage) -> ReadPage:

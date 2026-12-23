@@ -326,7 +326,7 @@ def test_a_file_becomes_a_result(db: Connection, asked: list[dict[str, Any]]) ->
     upload(db, document, (FIXTURES / "trap-two-dates.pdf").read_bytes())
 
     assert worker.run() == 5
-    response = TestClient(app).get(f"/documents/{document}/result", headers=headers())
+    response = TestClient(app).get(f"/documents/{document}/results", headers=headers())
     assert response.status_code == 200
     (invoice,) = response.json()["invoices"]
     assert invoice["supplier"]["value"] == "Northwind Paper Co."
@@ -345,12 +345,6 @@ def test_a_saved_reply_is_used_again(db: Connection, asked: list[dict[str, Any]]
     assert worker.run() == 5
     assert len(asked) == 1
     assert results.load(db, document) == before
-
-
-def test_nothing_is_shown_before_reading_has_finished(db: Connection) -> None:
-    document = add_document(db)
-    response = TestClient(app).get(f"/documents/{document}/result", headers=headers())
-    assert response.status_code == 409
 
 
 def test_an_unusable_reply_is_kept_and_the_page_fails(

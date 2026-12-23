@@ -29,7 +29,7 @@ def add(db: Connection, *invoices: Invoice, owner: str = "ana", later: int = 0) 
 
 
 def flags(document: UUID, owner: str = "ana") -> list[list[str]]:
-    reply = TestClient(app).get(f"/documents/{document}/result", headers=headers(owner))
+    reply = TestClient(app).get(f"/documents/{document}/results", headers=headers(owner))
     assert reply.status_code == 200
     return [
         [check["detail"] for check in one["checks"] if check["name"] == "duplicate"]

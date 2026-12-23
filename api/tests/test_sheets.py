@@ -471,9 +471,8 @@ def test_a_clear_spreadsheet_needs_no_ai(db: Connection) -> None:
     document = add_sheet(db, (FIXTURES / "sample.xlsx").read_bytes(), XLSX)
     assert worker.run() == 2
 
+    assert bare(results.load(db, document).model_dump()) == bare(KNOWN.model_dump())
     client = TestClient(app)
-    result = client.get(f"/documents/{document}/result", headers=headers()).json()
-    assert bare(DocumentResult.model_validate(result).model_dump()) == bare(KNOWN.model_dump())
     report = client.get(f"/documents/{document}/sheets", headers=headers()).json()
     assert [(one["name"], one["state"], one["rows_used"]) for one in report] == [
         ("Invoices", "used", 3),

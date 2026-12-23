@@ -1,0 +1,193 @@
+"""The list of files, how far each one is, and what was read so far."""
+
+import json
+from collections import Counter
+from typing import Any
+from uuid import UUID, uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import results, worker
+from app.db import Connection
+from app.extraction import gemini, steps
+from app.files.steps import EXTRACT
+from app.jobs.queue import claim
+from app.main import app
+from app.schema.result import DocumentResult
+from app.settings import ROOT
+from tests.auth import headers
+from tests.test_database import add_document
+from tests.test_extraction import answer
+from tests.test_pdf import upload
+
+FIXTURES = ROOT / "fixtures"
+client = TestClient(app)
+
+
+def get(path: str, person: str = "ana") -> Any:
+    response = client.get(path, headers=headers(person))
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def known(name: str = "sample.pdf") -> DocumentResult:
+    return DocumentResult.model_validate_json((FIXTURES / f"{name}.answers.json").read_bytes())
+
+
+def done(db: Connection, owner: str = "ana", result: DocumentResult | None = None) -> UUID:
+    document = add_document(db, owner)
+    db.execute("UPDATE documents SET status = 'done' WHERE id = %s", [document])
+    if result:
+        results.save(db, owner, document, result)
+    return document
+
+
+def questions(found: dict[str, Any]) -> int:
+    """Counted from the results themselves, by the rule in docs/documents.md."""
+    total = 0
+    for invoice in found["invoices"]:
+        values = [value for value in invoice.values() if isinstance(value, dict)]
+        if isinstance(invoice["line_items"], list):
+            values += [value for line in invoice["line_items"] for value in line.values()]
+        total += sum(
+            value["status"] == "needs_review" and (found["complete"] or value["kind"] != "empty")
+            for value in values
+        )
+        failed = [check for check in invoice["checks"] if check["result"] == "fail"]
+        total += found["complete"] and any(check["name"] != "duplicate" for check in failed)
+    return total
+
+
+@pytest.fixture
+def reading(db: Connection, monkeypatch: pytest.MonkeyPatch) -> UUID:
+    """The sample after two of its pages were read. The worker stopped there."""
+    monkeypatch.setattr(gemini, "ask", lambda request, shape, model=None: answer("normal"))
+    # The same reply for every page would make the others doubtful.
+    monkeypatch.setattr(steps, "sees_other_amounts", lambda reply, text: False)
+    document: UUID = add_document(db)
+    upload(db, document, (FIXTURES / "sample.pdf").read_bytes())
+    db.execute("UPDATE documents SET status = 'processing' WHERE id = %s", [document])
+    seen: Counter[str] = Counter()
+    while seen[EXTRACT] < 2:
+        job = claim()
+        assert job
+        worker._do(job, worker.STEPS)
+        seen[job.kind] += 1
+    return document
+
+
+# --- The list ----------------------------------------------------------------------------------
+
+
+def test_the_list_comes_in_pages_without_gaps(db: Connection) -> None:
+    mine = [str(done(db)) for _ in range(5)]
+    # Several uploads can begin in the same moment.
+    db.execute("UPDATE documents SET created_at = now()")
+    done(db, "ben")
+    add_document(db)
+
+    found, last = [], None
+    while True:
+        page = get("/documents?limit=2" + (f"&before={last}" if last else ""))
+        found += [one["id"] for one in page["documents"]]
+        last = page["next"]
+        if last is None:
+            break
+    assert sorted(found) == sorted(mine)
+    assert [one["id"] for one in get("/documents")["documents"]] == found
+
+
+def test_the_list_cannot_start_at_someone_elses_file(db: Connection) -> None:
+    theirs = done(db, "ben")
+    for document in (theirs, uuid4()):
+        response = client.get(f"/documents?before={document}", headers=headers())
+        assert response.status_code == 404
+
+
+def test_the_list_counts_what_is_left_to_review(db: Connection) -> None:
+    document = done(db, result=known())
+    empty = done(db)
+
+    counts = {one["id"]: one["to_review"] for one in get("/documents")["documents"]}
+    assert counts[str(document)] == questions(get(f"/documents/{document}/results")) > 0
+    assert counts[str(empty)] == 0
+
+
+# --- While it is being read --------------------------------------------------------------------
+
+
+def test_finished_pages_are_there_before_the_others(reading: UUID) -> None:
+    status = get(f"/documents/{reading}/status")
+    states = [page["state"] for page in status["pages"]]
+    assert (len(states), states.count("done")) == (5, 2)
+    assert {page["outcome"] for page in status["pages"]} == {None}
+
+    found = get(f"/documents/{reading}/results")
+    ready = [page["page"] for page in status["pages"] if page["state"] == "done"]
+    assert (found["status"], found["complete"]) == ("processing", False)
+    assert [invoice["pages"] for invoice in found["invoices"]] == [[page] for page in ready]
+    assert status["to_review"] == questions(found) > 0
+
+
+def test_the_whole_result_replaces_the_single_pages(db: Connection, reading: UUID) -> None:
+    worker.run()
+
+    found = get(f"/documents/{reading}/results")
+    assert found["complete"]
+    assert found["count"] == len(results.load(db, reading).invoices)
+    assert get(f"/documents/{reading}")["to_review"] == questions(found)
+    # Reading one page again must not put it back beside the whole.
+    results.save_page(db, "ana", reading, 1, known())
+    assert get(f"/documents/{reading}/results") == found
+
+
+def test_a_file_nobody_has_opened_yet_has_no_pages(db: Connection) -> None:
+    document = add_document(db)
+    db.execute("UPDATE documents SET status = 'processing' WHERE id = %s", [document])
+
+    assert get(f"/documents/{document}/status")["pages"] == []
+    assert get(f"/documents/{document}/results")["invoices"] == []
+
+
+# --- Results -----------------------------------------------------------------------------------
+
+
+def test_results_are_in_the_agreed_format(db: Connection) -> None:
+    result = known()
+    document = done(db, result=result)
+
+    found = get(f"/documents/{document}/results")
+    ids = [invoice.pop("id") for invoice in found["invoices"]]
+    assert ids == [str(one) for one in results.ids(db, document)]
+    # The format refuses an unknown field, a missing one and a status its checks don't support.
+    sent = json.dumps({"schema_version": 1, "invoices": found["invoices"]})
+    assert DocumentResult.model_validate_json(sent) == result
+
+
+def test_results_come_in_pages(db: Connection) -> None:
+    document = done(db, result=known("mixed-10.pdf"))
+    path = f"/documents/{document}/results"
+    whole = get(path)
+
+    first = get(f"{path}?limit=3")
+    second = get(f"{path}?limit=100&skip={first['next']}")
+    assert (first["count"], first["next"], second["next"]) == (whole["count"], 3, None)
+    assert first["invoices"] + second["invoices"] == whole["invoices"]
+
+
+@pytest.mark.parametrize("query", ["limit=0", "limit=101", "skip=-1"])
+def test_a_page_of_results_has_a_size(db: Connection, query: str) -> None:
+    response = client.get(f"/documents/{done(db)}/results?{query}", headers=headers())
+    assert response.status_code == 422
+
+
+def test_the_api_describes_itself() -> None:
+    assert client.get("/docs").status_code == 200
+    described = client.get("/openapi.json").json()["components"]["schemas"]
+    # A value can't be read without seeing its status.
+    kinds = [
+        one for name, one in described.items() if "PrintedValue" in name or name == "EmptyValue"
+    ]
+    assert len(kinds) > 1
+    assert all("status" in one["required"] for one in kinds)

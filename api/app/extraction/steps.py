@@ -34,16 +34,19 @@ def extract_page(job: Job) -> Save:
     request, prompt = _request(job, page)
     reply = _reply(job, request, prompt, PageReply)
     doubtful = page["text_source"] == "digital" and sees_other_amounts(reply, page["text"])
+    number = job.page_number or 0
+    alone = assemble([ReadPage(number, page["text"], _words(job.document_id, number), reply)])
 
     def save(db: Connection) -> None:
         # Another reading of the page belongs to what it said before.
         db.execute(
             "UPDATE pages SET request_hash = %s, reread_hashes = '{}' "
             "WHERE document_id = %s AND page_number = %s",
-            [gemini.fingerprint(request), job.document_id, job.page_number],
+            [gemini.fingerprint(request), job.document_id, number],
         )
+        results.save_page(db, job.owner_id, job.document_id, number, alone)
         if doubtful:
-            add(db, job.owner_id, job.document_id, SCAN, [job.page_number or 0])
+            add(db, job.owner_id, job.document_id, SCAN, [number])
 
     return save
 

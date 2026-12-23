@@ -8,7 +8,7 @@ After a page has been [read](files.md), an AI copies the values from it. It may 
 | `scan_page` | Only when the AI saw an amount that the page's own text doesn't have. OCR reads the page, and `extract_page` runs again. See [files.md](files.md#digital-text-or-ocr) |
 | `build_result` | Runs once, after every page. Joins the pages into invoices in the [result format](result-format.md) and saves it |
 
-`GET /documents/{id}/result` returns it.
+`GET /documents/{id}/results` returns it, see [documents.md](documents.md). `extract_page` also saves what each page says on its own, so there is something to show before the last page is read.
 
 ## The request
 
@@ -101,7 +101,7 @@ Pages in a mixed-up order aren't sorted. Their pieces are flagged.
 
 **Rows** are counted by amount, not by line of text, so a description over two lines is still one row. A row with an amount needs a value we returned on it, or a label we know. Otherwise the invoice gets a failed `every_row_used` check that quotes the row, even when no subtotal is printed. Skipped are sums carried forward, page numbers, tables by tax rate, and what stands below the total.
 
-**Pages** each end in `page_outcomes`, and `GET /documents/{id}/pages` returns them:
+**Pages** each end in `page_outcomes`, and `GET /documents/{id}/status` returns them:
 
 | Outcome | Meaning |
 | --- | --- |

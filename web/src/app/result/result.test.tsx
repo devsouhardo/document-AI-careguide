@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import type { PageOutcome } from "./page-notes";
+import type { PageProgress } from "./page-notes";
 import { type Invoice, Result, type Value } from "./result";
 
 const auth = vi.hoisted(() => ({ getToken: async () => "their-token" }));
@@ -32,9 +32,9 @@ const invoice: Invoice = {
   checks: [],
 };
 
-function answer(status: number, body: unknown, pages: PageOutcome[] = []) {
+function answer(status: number, body: unknown, pages: PageProgress[] = []) {
   vi.stubGlobal("fetch", async (url: string) =>
-    url.endsWith("/pages") ? Response.json(pages) : new Response(JSON.stringify(body), { status }),
+    url.endsWith("/status") ? Response.json({ pages }) : new Response(JSON.stringify(body), { status }),
   );
   render(<Result documentId="a" />);
 }
@@ -70,9 +70,9 @@ test("says so when there is nothing to show", async () => {
 
 test("names every page that is in no invoice", async () => {
   answer(200, { invoices: [invoice] }, [
-    { page: 1, outcome: "used", detail: null },
-    { page: 2, outcome: "irrelevant", detail: "This page has no invoice" },
-    { page: 3, outcome: "failed", detail: "The AI didn't answer" },
+    { page: 1, state: "done", outcome: "used", detail: null },
+    { page: 2, state: "done", outcome: "irrelevant", detail: "This page has no invoice" },
+    { page: 3, state: "done", outcome: "failed", detail: "The AI didn't answer" },
   ]);
 
   const list = await screen.findByRole("list", { name: "Pages without an invoice" });
@@ -92,7 +92,7 @@ test("lets a person split pages, and shows the file put together again", async (
       split = true;
       return Response.json({ id: "a", status: "done" });
     }
-    if (url.endsWith("/pages")) return Response.json([]);
+    if (url.endsWith("/status")) return Response.json({ pages: [] });
     const whole = { ...invoice, pages: [1, 2], checks: [{ result: "fail", detail: "Not certain" }] };
     return Response.json({ invoices: split ? [invoice, { ...invoice, pages: [2] }] : [whole] });
   });

@@ -15,7 +15,12 @@ from app.storage import bucket
 
 log = logging.getLogger("api")
 
-app = FastAPI(title="Careguide API")
+app = FastAPI(
+    title="Careguide API",
+    description="Reads invoices and says which values a person should still check. Every call "
+    "needs a Clerk session token. The parts of a result are explained in "
+    "[result-format.md](https://github.com/devsouhardo/document-AI-careguide/blob/main/docs/result-format.md).",
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[get_settings().site_origin],

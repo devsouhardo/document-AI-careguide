@@ -11,9 +11,33 @@ from app.schema.result import HEADER, LINE, Check, DocumentResult, EmptyValue
 BOX = ("left", "top", "right", "bottom")
 
 
+# Leaves room for every invoice on one page, so that pages can be saved in any order.
+ON_A_PAGE = 1000
+
+
 def save(db: Connection, owner: str, document: UUID, result: DocumentResult) -> None:
     """Replace whatever was read before. Corrections are kept, because they hang on the file."""
     db.execute("DELETE FROM invoices WHERE document_id = %s", [document])
+    _add(db, owner, document, result, 1)
+
+
+def save_page(
+    db: Connection, owner: str, document: UUID, page: int, result: DocumentResult
+) -> None:
+    """Show what one page says before the others are read. Does nothing once the whole file has
+    been put together, because then this page alone says less than what is there."""
+    built = "SELECT 1 FROM page_outcomes WHERE document_id = %s LIMIT 1"
+    if db.execute(built, [document]).fetchone():
+        return
+    first = page * ON_A_PAGE
+    db.execute(
+        "DELETE FROM invoices WHERE document_id = %s AND position >= %s AND position < %s",
+        [document, first, first + ON_A_PAGE],
+    )
+    _add(db, owner, document, result, first)
+
+
+def _add(db: Connection, owner: str, document: UUID, result: DocumentResult, first: int) -> None:
     evidence: list[dict[str, Any]] = []
     checks: list[dict[str, Any]] = []
     whole: list[dict[str, Any]] = []
@@ -46,7 +70,7 @@ def save(db: Connection, owner: str, document: UUID, result: DocumentResult) -> 
             )
 
     invoices, lines = [], []
-    for position, invoice in enumerate(result.invoices, start=1):
+    for position, invoice in enumerate(result.invoices, start=first):
         invoice_id = uuid4()
         invoices.append(
             {
@@ -87,6 +111,12 @@ def save(db: Connection, owner: str, document: UUID, result: DocumentResult) -> 
     _insert(db, "evidence", evidence)
     _insert(db, "check_results", checks)
     _insert(db, "invoice_checks", whole)
+
+
+def ids(db: Connection, document: UUID) -> list[UUID]:
+    """The ID of each invoice, in the same order as in the result."""
+    query = "SELECT id FROM invoices WHERE document_id = %s ORDER BY position"
+    return [row["id"] for row in _rows(db, query, document)]
 
 
 def load(db: Connection, document: UUID) -> DocumentResult:
