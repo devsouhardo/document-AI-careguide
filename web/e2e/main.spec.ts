@@ -43,6 +43,8 @@ test("upload the 5-page file, watch its progress and see the results", async ({ 
     await expect(summary).toBeVisible();
     await expect(progress(page).filter({ hasText: "Finished" })).toHaveCount(3);
     await expect(invoice(page, 1)).toBeVisible();
+    await expect(page.getByText("Questions come when the whole file has been read")).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Answer/ })).toHaveCount(0);
   });
 
   await person.step("reload in the middle", async () => {

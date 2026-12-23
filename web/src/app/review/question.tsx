@@ -2,6 +2,7 @@
 
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 
+import { QUESTIONS_WAIT } from "@/lib/documents";
 import { COLUMNS, empty, entries } from "@/lib/results";
 
 import type { Item } from "./questions";
@@ -115,8 +116,10 @@ export function Question({
       <div id={`${id}why`} className="why">
         {item.open ? (
           item.why.map((one) => <p key={one}>{one}</p>)
-        ) : (
+        ) : item.settled ? (
           <p>{value?.decision ? "You already decided this" : "Confirmed. Nothing to check here"}</p>
+        ) : (
+          <p>Not confirmed yet. {QUESTIONS_WAIT}</p>
         )}
       </div>
       {problem && (

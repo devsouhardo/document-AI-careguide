@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import type { DocumentStatus } from "@/lib/documents";
 import type { Invoice, Line, LostCorrection, Results, Value } from "@/lib/results";
 
 import { itemsOf } from "./questions";
@@ -49,12 +50,14 @@ const invoice: Invoice = {
 };
 
 let found: Partial<Results>;
+let state: Partial<DocumentStatus>;
 let reply: (body: Record<string, unknown>) => Response;
 const sent: [method: string, path: string, body: unknown][] = [];
 
 beforeEach(() => {
   sent.length = 0;
   found = { invoices: [invoice] };
+  state = {};
   // Accepts, as the API does: the value is confirmed and the revision goes up.
   reply = (body) => {
     const field = body.field as "tax" | "total";
@@ -71,18 +74,20 @@ beforeEach(() => {
       return body ? reply(body) : new Response(null, { status: 204 });
     }
     if (pathname.endsWith("/status")) {
-      return Response.json({ id: "a", filename: "a.pdf", status: "done", pages: [], to_review: 2 });
+      const file = { id: "a", filename: "a.pdf", status: "done", pages: [], to_review: 2 };
+      return Response.json({ ...file, ...state });
     }
     if (pathname.endsWith("/image")) {
       return Response.json({ url: "https://storage/1", width: 612, height: 792 });
     }
-    return Response.json({ complete: true, next: null, lost_corrections: [], ...found });
+    return Response.json({ status: "done", complete: true, next: null, lost_corrections: [], ...found });
   });
   Element.prototype.scrollTo = () => {};
 });
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -187,9 +192,10 @@ test("a value that wasn't found shows the whole page, and the other pages of the
 test("asks what the API counts as open", () => {
   const joined = { name: "pages_joined", result: "fail" as const, detail: "Not certain" };
   const same = { name: "duplicate", result: "fail" as const, detail: "Maybe a duplicate" };
-  const open = (complete: boolean, more: Partial<Invoice>) =>
+  const open = (status: Results["status"], more: Partial<Invoice>) =>
     itemsOf({
-      complete,
+      status,
+      complete: status === "done",
       next: null,
       lost_corrections: [],
       invoices: [{ ...invoice, tax: missing, ...more }],
@@ -197,12 +203,13 @@ test("asks what the API counts as open", () => {
       .filter((item) => item.open)
       .map((item) => item.name);
 
-  expect(open(true, { checks: [joined, same] })).toEqual(["The whole invoice", "Tax", "Total"]);
-  expect(open(true, { checks: [joined], decision: { id: "d" } })).toEqual(["Tax", "Total"]);
-  expect(open(true, { checks: [same] })).toEqual(["Tax", "Total"]);
-  // Something that is missing may still be on a page that is being read.
-  expect(open(false, { checks: [joined] })).toEqual(["Total"]);
-  expect(open(true, { line_items: missing })).toEqual(["Tax", "Total", "Lines"]);
+  expect(open("done", { checks: [joined, same] })).toEqual(["The whole invoice", "Tax", "Total"]);
+  expect(open("done", { checks: [joined], decision: { id: "d" } })).toEqual(["Tax", "Total"]);
+  expect(open("done", { checks: [same] })).toEqual(["Tax", "Total"]);
+  // Any value can still be settled by a page that is being read.
+  expect(open("processing", { checks: [joined] })).toEqual([]);
+  expect(open("failed", {})).toEqual(["Tax", "Total"]);
+  expect(open("done", { line_items: missing })).toEqual(["Tax", "Total", "Lines"]);
 });
 
 const unheaded = (value: Value): Value => ({
@@ -279,6 +286,7 @@ test("a line value with a fault is asked about alone", () => {
   const faulty = doubtful("7", "The AI read 7, but OCR read 1");
   faulty.checks?.push({ name: "layout", result: "not_checked", detail: "Nothing says so" });
   const items = itemsOf({
+    status: "done",
     complete: true,
     next: null,
     lost_corrections: [],
@@ -288,4 +296,62 @@ test("a line value with a fault is asked about alone", () => {
     "A line without column headings",
     "Quantity",
   ]);
+});
+
+const lookAgain = () => act(() => vi.advanceTimersByTimeAsync(2100));
+
+test("asks nothing while the file is being read, then begins by itself", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  found = { invoices: [invoice], status: "processing", complete: false };
+  state = { status: "processing" };
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: "Questions come when the whole file has been read" });
+  expect(screen.getByRole("status").textContent).toBe("The file is still being read");
+  expect(group()).toBeNull();
+  // What was read can be looked at, and doesn't pass for confirmed.
+  const total = screen.getByRole("button", { name: /Total/, hidden: true });
+  expect(total.textContent).toContain("Not confirmed yet");
+  fireEvent.click(total);
+  expect(screen.getByText(/^Not confirmed yet\. Questions come/)).toBeDefined();
+  expect(screen.queryByRole("button", { name: /Accept/ })).toBeNull();
+  await press("s");
+  expect(group()).toBeNull();
+
+  found = { invoices: [invoice] };
+  state = {};
+  await lookAgain();
+  expect(await screen.findByRole("heading", { name: "Tax" })).toBeDefined();
+  expect(screen.getByRole("status").textContent).toBe("2 questions left");
+});
+
+test("a paused file says when it goes on, and still asks about a lost correction", async () => {
+  const lost = { id: "c", field: "total", before: "1", value: "2", page: 2, sheet: null, cell: null };
+  found = { invoices: [invoice], status: "processing", complete: false, lost_corrections: [lost] };
+  state = { status: "processing", paused_until: "2026-07-02T07:00:00Z", paused_why: "Used up" };
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: "Your correction of “Total”" });
+  expect(screen.getByRole("status").textContent).toMatch(
+    /^1 question left\. Paused\. Used up\. It goes on by itself after /,
+  );
+  await press("s");
+  expect(screen.getByRole("heading", { name: "You skipped 1 question" })).toBeDefined();
+  expect(screen.getByText(/^More questions come when/)).toBeDefined();
+});
+
+test("stops asking when someone reads the file again, and goes on afterwards", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: "Tax" });
+  reply = () => {
+    found = { invoices: [invoice], status: "processing", complete: false };
+    state = { status: "processing" };
+    return Response.json({ detail: "changed" }, { status: 409 });
+  };
+  await press("a");
+  await screen.findByRole("heading", { name: /^Questions come/ });
+  // This page had stopped looking at the file, because it was finished.
+  found = { invoices: [invoice] };
+  state = {};
+  await lookAgain();
+  expect(await screen.findByRole("heading", { name: "Tax" })).toBeDefined();
 });

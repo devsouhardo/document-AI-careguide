@@ -56,6 +56,31 @@ test("the 5-page file is cleared with the keyboard alone", async ({ person, page
   await expect(page.getByText("Nothing left to check")).toBeVisible();
 });
 
+test("a review that is opened too early waits, and begins by itself", async ({ person, page }) => {
+  await person.orders({ hold: [3] });
+  await page.goto("/");
+  await person.upload("sample.pdf");
+  await page.getByRole("link", { name: "sample.pdf" }).click();
+  await expect(page.getByText("Reading, 4 of 5 pages finished")).toBeVisible();
+  await page.goto(page.url().replace("/documents", "/review"));
+  await person.step("nothing is asked yet", async () => {
+    const waits = page.getByRole("heading", { name: "Questions come when the whole file has been" });
+    await expect(waits).toBeFocused();
+    await expect(page.getByRole("status")).toHaveText("The file is still being read");
+    await expect(question(page)).toHaveCount(0);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map(({ id }) => id)).toEqual([]);
+  });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await person.step("in dark", async () => {});
+
+  await person.orders({});
+  await person.step("it begins by itself", async () => {
+    await expect(question(page)).toBeFocused();
+    await expect(left(page)).toHaveText(/^\d+ questions left$/);
+  });
+});
+
 test("lines without headings are one question, and one value of it can be fixed", async ({
   person,
   page,

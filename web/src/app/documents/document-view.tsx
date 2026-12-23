@@ -3,7 +3,16 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
-import { count, describe, type DocumentStatus, nextLook, noSuchFile, tries } from "@/lib/documents";
+import {
+  count,
+  describe,
+  type DocumentStatus,
+  isBeingRead,
+  nextLook,
+  noSuchFile,
+  QUESTIONS_WAIT,
+  tries,
+} from "@/lib/documents";
 import { RECONNECTING, usePolled } from "@/lib/use-polled";
 
 import { Result } from "../result/result";
@@ -34,7 +43,7 @@ function OneDocument({ id }: { id: string }) {
   }
   const { pages, status } = data;
   const done = pages.filter((page) => page.state === "done").length;
-  const reading = status === "processing" && !data.paused_until;
+  const reading = isBeingRead(data) && !data.paused_until;
   return (
     <>
       <p>
@@ -54,6 +63,7 @@ function OneDocument({ id }: { id: string }) {
           </Link>
         </p>
       )}
+      {isBeingRead(data) && <p className="quiet">{QUESTIONS_WAIT}.</p>}
       <p role="status" className="quiet">
         {reconnecting && RECONNECTING}
       </p>
@@ -63,7 +73,7 @@ function OneDocument({ id }: { id: string }) {
         documentId={id}
         pages={pages}
         version={`${status} ${done}`}
-        reading={status === "processing"}
+        reading={isBeingRead(data)}
       />
       {status === "done" && data.page_count === null && <Sheets documentId={id} />}
     </>

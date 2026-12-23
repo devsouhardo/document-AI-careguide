@@ -5,7 +5,16 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ApiError, sayWhy, useApi } from "@/lib/api";
-import { count, type DocumentStatus, nextLook, noSuchFile } from "@/lib/documents";
+import {
+  count,
+  describe,
+  type DocumentStatus,
+  isBeingRead,
+  LOOK_AGAIN_MS,
+  nextLook,
+  noSuchFile,
+  QUESTIONS_WAIT,
+} from "@/lib/documents";
 import type { Invoice } from "@/lib/results";
 import { RECONNECTING, usePolled } from "@/lib/use-polled";
 
@@ -32,10 +41,18 @@ function Review({ id }: { id: string }) {
       </p>
     );
   }
-  return <Questions file={file.data} reconnecting={file.reconnecting} />;
+  return <Questions file={file.data} reconnecting={file.reconnecting} reload={file.reload} />;
 }
 
-function Questions({ file, reconnecting }: { file: DocumentStatus; reconnecting: boolean }) {
+function Questions({
+  file,
+  reconnecting,
+  reload,
+}: {
+  file: DocumentStatus;
+  reconnecting: boolean;
+  reload: () => void;
+}) {
   const api = useApi();
   const done = file.pages.filter((page) => page.state === "done").length;
   const results = useResults(file.id, `${file.status} ${done}`);
@@ -44,6 +61,28 @@ function Questions({ file, reconnecting }: { file: DocumentStatus; reconnecting:
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+
+  // The results decide, not `file`: they say what the values below belong to.
+  const waits = results.data !== null && isBeingRead(results.data);
+  const [waited, setWaited] = useState(false);
+  if (waits !== waited) {
+    setWaited(waits);
+    // Someone began to read the file again, so the question on the screen isn't asked any more.
+    if (waits) setChosen(null);
+  }
+
+  // Nobody looks at a finished file again and again. So when the results say that it is being read
+  // after all, this finds out how far it is.
+  const behind = waits && !isBeingRead(file);
+  const again = results.reload;
+  useEffect(() => {
+    if (!behind) return;
+    const timer = setTimeout(() => {
+      reload();
+      again();
+    }, LOOK_AGAIN_MS);
+    return () => clearTimeout(timer);
+  }, [behind, results.data, reload, again]);
 
   // Without a choice, or when the chosen one is gone, the first open question.
   const item = items.find((one) => one.key === chosen) ?? nextOpen(items, null, skipped);
@@ -114,9 +153,13 @@ function Questions({ file, reconnecting }: { file: DocumentStatus; reconnecting:
           <Link href={`/documents?id=${file.id}`}>{file.filename}</Link>
         </h1>
         <span role="status">
-          {open > 0 ? `${count(open, "question")} left` : "Nothing left to check"}
-          {file.status === "processing" && ". The file is still being read"}
-          {reconnecting && `. ${RECONNECTING}`}
+          {[
+            open > 0 ? `${count(open, "question")} left` : !waits && "Nothing left to check",
+            waits && (file.paused_until ? describe(file) : "The file is still being read"),
+            reconnecting && RECONNECTING,
+          ]
+            .filter(Boolean)
+            .join(". ")}
         </span>
       </div>
       {item ? (
@@ -140,6 +183,7 @@ function Questions({ file, reconnecting }: { file: DocumentStatus; reconnecting:
         <End
           file={file}
           skipped={open}
+          waits={waits}
           again={() => {
             setSkipped(new Set());
             go(items, "", new Set());
@@ -154,10 +198,12 @@ function Questions({ file, reconnecting }: { file: DocumentStatus; reconnecting:
 function End({
   file,
   skipped,
+  waits,
   again,
 }: {
   file: DocumentStatus;
   skipped: number;
+  waits: boolean;
   again: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -165,8 +211,19 @@ function End({
   return (
     <section className="end">
       <h2 ref={heading} tabIndex={-1}>
-        {skipped > 0 ? `You skipped ${count(skipped, "question")}` : "Everything is checked"}
+        {skipped > 0
+          ? `You skipped ${count(skipped, "question")}`
+          : waits
+            ? QUESTIONS_WAIT
+            : "Everything is checked"}
       </h2>
+      {waits && (
+        <p>
+          {skipped > 0
+            ? `More ${QUESTIONS_WAIT.toLowerCase()}.`
+            : "Until then, other pages can still settle a value. This page begins by itself."}
+        </p>
+      )}
       <p>
         {skipped > 0 && (
           <button type="button" onClick={again}>
@@ -204,7 +261,7 @@ function Everything({
             >
               <span>{[item.where, item.name].filter(Boolean).join(", ")}</span>
               <strong>{item.shown}</strong>
-              <small>{item.open ? "To check" : "Confirmed"}</small>
+              <small>{item.open ? "To check" : item.settled ? "Confirmed" : "Not confirmed yet"}</small>
             </button>
           </li>
         ))}

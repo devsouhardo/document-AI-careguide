@@ -14,7 +14,7 @@ All need a [token](auth.md), and someone else's file is `404`.
 
 `limit` is at most 100. When `next` isn't null, send it as `before` for older files. A file whose upload never finished isn't listed.
 
-`to_review` counts the questions a person should still answer: every value that is `needs_review`, every invoice with a failed check about the invoice as a whole, and every correction that no longer fits. A possible duplicate is shown with the result, but isn't counted. Values in the lines of one invoice that lack nothing but a [column heading](extraction.md#lines-without-column-headings) count as one question together.
+`to_review` counts the questions a person should still answer: every value that is `needs_review`, every invoice with a failed check about the invoice as a whole, and every correction that no longer fits. A possible duplicate is shown with the result, but isn't counted. **While a file is being read, only those corrections count**: [no value is asked about](#results) until then. Values in the lines of one invoice that lack nothing but a [column heading](extraction.md#lines-without-column-headings) count as one question together.
 
 ## Status
 
@@ -35,7 +35,9 @@ The document, and one entry for each page:
 
 Each invoice is in the [result format](result-format.md), with an `id`. **Every value carries its own `status`. Only a `confirmed` one may be taken as fact.**
 
-While a file is still being read, `complete` is false and the results hold the pages that are finished. Each of those pages has invoices of its own, which may still be joined with those of other pages. So a value that seems to be missing isn't counted for review until the file is complete.
+While a file is still being read, `complete` is false and the results hold the pages that are finished. Each of those pages has invoices of its own, which may still be joined with those of other pages.
+
+**No value is asked about until the whole file has been read.** Joining pages settles some values and opens others, a page read later can join any two parts, and the pages with doubts get a [second reading](extraction.md#reading-a-page-again) only after the last page. So no doubt about a finished page is certain before the end. The same goes for a file that is paused until tomorrow, and for one that is being read again with its old result in view.
 
 `limit` is at most 100 invoices. When `next` isn't null, send it as `skip`.
 
@@ -60,4 +62,4 @@ The first page lists the files, and `/documents?id=…` shows one. The website i
 
 - [`usePolled`](../web/src/lib/use-polled.ts) asks every 2 seconds while a file is being read, every 30 minutes while it is paused, and not at all when there is nothing to wait for. Everything shown comes from the API, so a reload or a closed tab loses nothing.
 - When the connection drops, the last known state stays, with a note that it is reconnecting. It tries again after 1 second, then more slowly up to 30, and at once when the browser says it is back.
-- Finished pages are shown while others are being read. Joining and splitting pages waits until the whole file has been read.
+- Finished pages are shown while others are being read. Questions, and joining and splitting pages, wait until the whole file has been read, and the page says so.
