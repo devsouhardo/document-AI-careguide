@@ -62,10 +62,12 @@ export function Result({
   documentId,
   pages: progress,
   version,
+  reading,
 }: {
   documentId: string;
   pages: PageProgress[];
   version: string;
+  reading: boolean;
 }) {
   const { data, problem, reload } = useResults(documentId, version);
   const pages = usePageChoice(documentId, reload);
@@ -76,9 +78,9 @@ export function Result({
   return (
     <>
       {complete && invoices.length === 0 && <p>No invoices found in this file.</p>}
-      {!complete && invoices.length > 0 && (
+      {reading && invoices.length > 0 && (
         <p className="quiet">
-          These pages are finished. They may still be joined with pages that are being read.
+          The file is still being read, so these results may change.
         </p>
       )}
       {invoices.map((invoice, index) => (

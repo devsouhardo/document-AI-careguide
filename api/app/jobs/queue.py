@@ -30,6 +30,9 @@ READY = f"""
                 < array_position({_order}, jobs.kind)))
 """  # noqa: S608 - the kinds are the fixed texts above
 
+# Saved replies and scans older than this aren't used again. Takes the document's ID.
+FRESH_SINCE = "coalesce((SELECT fresh_since FROM documents WHERE id = %s), '-infinity')"
+
 
 @dataclass(frozen=True)
 class Job:

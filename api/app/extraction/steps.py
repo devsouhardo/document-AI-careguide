@@ -15,9 +15,9 @@ from app.extraction.places import Places
 from app.extraction.reply import PageReply
 from app.files import apart, sheets
 from app.files.page import WORDS, UnreadableFile, Word
-from app.files.steps import SCAN, download, image_key, kind_of, words_key
+from app.files.steps import EXTRACT, SCAN, download, image_key, kind_of, words_key
 from app.jobs import Job, JobError, Save, add, limits
-from app.jobs.queue import TRIES, record
+from app.jobs.queue import FRESH_SINCE, TRIES, record
 from app.schema.result import Box, DocumentResult
 from app.storage import bucket
 
@@ -116,7 +116,9 @@ def _reread(job: Job, model: str) -> Save:
 def check_result(job: Job) -> Save:
     """Choose the pages that another model should read, before the result is shown."""
     result = _assembled(job.document_id)[1]
-    pages = reread.doubtful_pages(result)[: reread.MOST_PAGES[reread.SECOND]]
+    new = _just_read(job.document_id)
+    doubtful = [page for page in reread.doubtful_pages(result) if page in new]
+    pages = doubtful[: reread.MOST_PAGES[reread.SECOND]]
 
     def save(db: Connection) -> None:
         if pages:
@@ -130,10 +132,12 @@ def check_again(job: Job) -> Save:
     """The strongest model reads only what is still doubtful and where the two others disagree.
     When they agree, a third reading has nothing to settle."""
     read, result = _assembled(job.document_id)
+    new = _just_read(job.document_id)
     split = {
         page.number
         for page in read
         if page.others
+        and page.number in new
         and not all(reread.settle(page.reply, page.others, page.words, page.number).agreed)
     }
     doubtful = [page for page in reread.doubtful_pages(result) if page in split]
@@ -144,6 +148,18 @@ def check_again(job: Job) -> Save:
             add(db, job.owner_id, job.document_id, REREAD_HARD, pages)
 
     return save
+
+
+def _just_read(document: UUID) -> set[int]:
+    """The pages read since the file was last finished. All of them, the first time."""
+    with connect() as db:
+        rows = db.execute(
+            "SELECT page_number FROM jobs JOIN documents ON documents.id = document_id "
+            "WHERE document_id = %s AND kind = %s AND jobs.status = 'done' "
+            "AND (documents.finished_at IS NULL OR jobs.finished_at > documents.finished_at)",
+            [document, EXTRACT],
+        ).fetchall()
+    return {row["page_number"] for row in rows}
 
 
 def sees_other_amounts(reply: PageReply, text: str) -> bool:
@@ -168,10 +184,11 @@ def _reply[R: BaseModel](
     fingerprint = gemini.fingerprint(request, model)
     with connect() as db:
         known = db.execute(
-            "SELECT reply FROM ai_calls WHERE document_id = %s "
+            "SELECT reply FROM ai_calls WHERE document_id = %s "  # noqa: S608 - only a fixed text is put in
             "AND page_number IS NOT DISTINCT FROM %s "
-            "AND request_hash = %s AND outcome = 'ok'",
-            [job.document_id, job.page_number, fingerprint],
+            "AND request_hash = %s AND outcome = 'ok' AND replaced_at IS NULL "
+            f"AND created_at >= {FRESH_SINCE}",
+            [job.document_id, job.page_number, fingerprint, job.document_id],
         ).fetchone()
     if known:
         return shape.model_validate_json(known["reply"])
@@ -179,6 +196,15 @@ def _reply[R: BaseModel](
     answer = gemini.ask(request, shape, model)
     # Saved at once, whatever happens next, so that no paid-for reply is lost or repeated.
     with connect() as db:
+        if answer.outcome == "ok":
+            # The earlier reply was in use until now, in case there was no fresh one.
+            db.execute(
+                "UPDATE ai_calls SET replaced_at = now() WHERE document_id = %s "  # noqa: S608 - only a fixed text is put in
+                "AND page_number IS NOT DISTINCT FROM %s AND request_hash = %s "
+                "AND outcome = 'ok' AND replaced_at IS NULL "
+                f"AND created_at < {FRESH_SINCE}",
+                [job.document_id, job.page_number, fingerprint, job.document_id],
+            )
         db.execute(
             "INSERT INTO ai_calls (owner_id, document_id, page_number, model, prompt_version, "
             "request_hash, outcome, reply, input_tokens, output_tokens, duration_ms) "
@@ -294,12 +320,13 @@ def _assembled(document: UUID) -> tuple[list[ReadPage], DocumentResult]:
         replies = db.execute(
             "SELECT page_number, text, reply, reread_hashes FROM pages JOIN ai_calls "
             "USING (document_id, page_number, request_hash) "
-            "WHERE document_id = %s AND outcome = 'ok' ORDER BY page_number",
+            "WHERE document_id = %s AND outcome = 'ok' AND replaced_at IS NULL "
+            "ORDER BY page_number",
             [document],
         ).fetchall()
         others = db.execute(
             "SELECT pages.page_number, reply FROM pages JOIN ai_calls USING (document_id, "
-            "page_number) WHERE document_id = %s AND outcome = 'ok' "
+            "page_number) WHERE document_id = %s AND outcome = 'ok' AND replaced_at IS NULL "
             "AND ai_calls.request_hash = ANY(reread_hashes) "
             "ORDER BY array_position(reread_hashes, ai_calls.request_hash)",
             [document],

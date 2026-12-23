@@ -35,7 +35,8 @@ const invoice: Invoice = {
 
 function answer(status: number, body: unknown, pages: PageProgress[] = []) {
   vi.stubGlobal("fetch", async () => new Response(JSON.stringify(body), { status }));
-  render(<Result documentId="a" pages={pages} version="1" />);
+  const reading = (body as { complete?: boolean }).complete === false;
+  render(<Result documentId="a" pages={pages} version="1" reading={reading} />);
 }
 const field = (name: string) => screen.getByText(name, { selector: "dt" }).nextElementSibling?.textContent;
 
@@ -69,16 +70,17 @@ test("says so when there is nothing to show", async () => {
 
 test("names every page that is in no invoice", async () => {
   answer(200, { complete: true, invoices: [invoice], next: null }, [
-    { page: 1, state: "done", outcome: "used", detail: null },
-    { page: 2, state: "done", outcome: "irrelevant", detail: "This page has no invoice" },
-    { page: 3, state: "done", outcome: "failed", detail: "The AI didn't answer" },
+    { page: 1, state: "done", outcome: "used", detail: null, attempts: 0 },
+    { page: 2, state: "done", outcome: "irrelevant", detail: "This page has no invoice", attempts: 0 },
+    { page: 3, state: "done", outcome: "flagged", detail: "Nothing was found on it", attempts: 0 },
+    { page: 4, state: "failed", outcome: "failed", detail: "The AI didn't answer", attempts: 1 },
   ]);
 
   const list = await screen.findByRole("list", { name: "Pages without an invoice" });
   const items = within(list).getAllByRole("listitem");
   expect(items.map((item) => item.textContent)).toEqual([
     "Page 2: This page has no invoice",
-    "Page 3: The AI didn't answer",
+    "Page 3: Nothing was found on it",
   ]);
 });
 
@@ -94,7 +96,7 @@ test("lets a person split pages, and shows the file put together again", async (
     const whole = { ...invoice, pages: [1, 2], checks: [{ result: "fail", detail: "Not certain" }] };
     return Response.json({ complete: true, invoices: split ? [invoice, { ...invoice, pages: [2] }] : [whole], next: null });
   });
-  render(<Result documentId="a" pages={[]} version="1" />);
+  render(<Result documentId="a" pages={[]} version="1" reading={false} />);
 
   await screen.findByText("Pages 1, 2");
   expect(screen.getByText("Not certain")).toBeDefined();
@@ -112,13 +114,13 @@ test("fetches more than one hundred invoices in parts", async () => {
     const more = url.endsWith("?skip=100");
     return Response.json({ complete: true, invoices: [invoice], next: more ? null : 100 });
   });
-  render(<Result documentId="a" pages={[]} version="1" />);
+  render(<Result documentId="a" pages={[]} version="1" reading={false} />);
   expect(await screen.findByRole("heading", { name: "Invoice 2" })).toBeDefined();
 });
 
 test("shows finished pages before the rest, without offering to join them yet", async () => {
   answer(200, { complete: false, invoices: [invoice, { ...invoice, pages: [2] }], next: null });
-  expect(await screen.findByText(/These pages are finished/)).toBeDefined();
+  expect(await screen.findByText(/still being read/)).toBeDefined();
   expect(screen.queryByText("No invoices found in this file.")).toBeNull();
   const join = screen.getByRole<HTMLButtonElement>("button", { name: "Join with page 1" });
   expect(join.disabled).toBe(true);

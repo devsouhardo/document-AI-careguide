@@ -51,6 +51,7 @@ erDiagram
     documents ||--o{ comparisons : left_document_id
     documents ||--o{ comparisons : right_document_id
     documents ||--o{ corrections : document_id
+    documents ||--o{ earlier_results : document_id
     documents ||--o{ invoices : document_id
     documents ||--o{ jobs : document_id
     documents ||--o{ ocr_results : document_id
@@ -79,6 +80,7 @@ erDiagram
         integer output_tokens
         integer duration_ms
         timestamp_with_time_zone created_at
+        timestamp_with_time_zone replaced_at
     }
     ai_limits {
         text model
@@ -142,6 +144,15 @@ erDiagram
         timestamp_with_time_zone finished_at
         timestamp_with_time_zone paused_until
         text paused_why
+        timestamp_with_time_zone fresh_since
+    }
+    earlier_results {
+        uuid id
+        text owner_id
+        uuid document_id
+        jsonb result
+        text error
+        timestamp_with_time_zone created_at
     }
     evidence {
         uuid id

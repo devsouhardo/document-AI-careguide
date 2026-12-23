@@ -11,7 +11,7 @@ from pydantic import AfterValidator, BaseModel, Field
 from app.auth import Owner, load
 from app.corrections.router import InvoiceFound, LostCorrection, found, lost
 from app.db import connect
-from app.documents import progress, uploads
+from app.documents import again, progress, uploads
 from app.extraction.tables import SheetReport
 from app.jobs import LAST, redo, start_worker
 
@@ -143,8 +143,15 @@ class PageProgress(BaseModel):
     )
     detail: str | None = Field(description="Why it failed, is flagged or has no invoice")
 
+    attempts: int = Field(description="How often it failed for the reason in `detail`")
+
 
 class DocumentStatus(Document):
+    attempts: int = Field(
+        description="How often the whole file failed for the reason in `error`. 0 when only "
+        "pages failed"
+    )
+    can_read_again: bool = Field(description="False while it is being read, and if it wasn't kept")
     pages: list[PageProgress] = Field(
         description="Every page. Empty for a spreadsheet, and until the file has been opened"
     )
@@ -155,8 +162,36 @@ def get_status(document_id: UUID, owner: Owner) -> DocumentStatus:
     """How far the file has got, page by page."""
     document = get_document(document_id, owner)
     with connect() as db:
-        pages = progress.pages(db, document_id)
-    return DocumentStatus.model_validate(document.model_dump() | {"pages": pages})
+        found = {
+            "pages": progress.pages(db, document_id),
+            "attempts": progress.attempts(db, document_id, document.error),
+            "can_read_again": document.status in ("done", "failed")
+            and again.has_tasks(db, document_id),
+        }
+    return DocumentStatus.model_validate(document.model_dump() | found)
+
+
+class ReadAgain(BaseModel):
+    what: Literal["failed", "all"] = Field(
+        description="Only what failed, or the whole file from the start"
+    )
+    fresh: bool = Field(
+        default=False,
+        description="Ask the AI and OCR again instead of using their saved answers",
+    )
+
+
+@router.post("/{document_id}/reprocess", status_code=202)
+def reprocess(document_id: UUID, new: ReadAgain, owner: Owner) -> Document:
+    """Read a file again. The result there is now stays until the new one is ready, and every
+    correction is kept. Does nothing while the file is being read."""
+    with connect() as db:
+        started = again.begin(
+            db, load(db, "documents", document_id, owner), new.what, fresh=new.fresh
+        )
+    if started:
+        start_worker()
+    return get_document(document_id, owner)
 
 
 class PageChoice(BaseModel):

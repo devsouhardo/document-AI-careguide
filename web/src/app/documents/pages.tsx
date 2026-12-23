@@ -1,4 +1,4 @@
-import type { PageProgress } from "@/lib/documents";
+import { type PageProgress, tries } from "@/lib/documents";
 
 const STATES = { waiting: "Waiting", reading: "Reading", done: "Finished", failed: "Failed" };
 /** Seen at a glance. The word beside it says the same. */
@@ -7,8 +7,7 @@ const SIGNS = { waiting: "·", reading: "…", done: "✓", failed: "✕" };
 /** How far each page is, and why one failed. */
 export function Pages({ pages }: { pages: PageProgress[] }) {
   if (pages.length === 0) return null;
-  // Once the file is done, the reason is with the other pages that are in no invoice.
-  const failed = pages.filter((page) => page.state === "failed" && page.outcome === null);
+  const failed = pages.filter((page) => page.state === "failed");
   return (
     <section aria-label="Progress">
       <ol className="progress">
@@ -19,9 +18,10 @@ export function Pages({ pages }: { pages: PageProgress[] }) {
           </li>
         ))}
       </ol>
-      {failed.map(({ page, detail }) => (
+      {failed.map(({ page, detail, attempts }) => (
         <p key={page} className="bad">
           Page {page}: {detail ?? "This page couldn’t be read"}
+          {tries(attempts)}
         </p>
       ))}
     </section>
