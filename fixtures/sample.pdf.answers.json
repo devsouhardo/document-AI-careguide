@@ -1,0 +1,2171 @@
+{
+  "schema_version": 1,
+  "invoices": [
+    {
+      "invoice_number": {
+        "kind": "printed",
+        "printed": "NW-1042",
+        "value": "NW-1042",
+        "label": "Invoice no.",
+        "place": {
+          "kind": "page",
+          "page": 1,
+          "box": {
+            "left": 0.7353,
+            "top": 0.1172,
+            "right": 0.8043,
+            "bottom": 0.1289
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "invoice_date": {
+        "kind": "printed",
+        "printed": "14 March 2026",
+        "value": "2026-03-14",
+        "label": "Invoice date",
+        "place": {
+          "kind": "page",
+          "page": 1,
+          "box": {
+            "left": 0.7353,
+            "top": 0.1374,
+            "right": 0.8443,
+            "bottom": 0.1491
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "supplier": {
+        "kind": "printed",
+        "printed": "Northwind Paper Co.",
+        "value": "Northwind Paper Co.",
+        "label": null,
+        "place": {
+          "kind": "page",
+          "page": 1,
+          "box": {
+            "left": 0.0882,
+            "top": 0.0663,
+            "right": 0.3468,
+            "bottom": 0.085
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "customer": {
+        "kind": "printed",
+        "printed": "Example Clinic",
+        "value": "Example Clinic",
+        "label": "Bill to",
+        "place": {
+          "kind": "page",
+          "page": 1,
+          "box": {
+            "left": 0.0882,
+            "top": 0.2132,
+            "right": 0.1963,
+            "bottom": 0.2248
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "currency": {
+        "kind": "printed",
+        "printed": "USD",
+        "value": "USD",
+        "label": "Currency",
+        "place": {
+          "kind": "page",
+          "page": 1,
+          "box": {
+            "left": 0.7353,
+            "top": 0.1576,
+            "right": 0.7698,
+            "bottom": 0.1693
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "subtotal": {
+        "kind": "printed",
+        "printed": "905.00",
+        "value": "905.00",
+        "label": "Subtotal",
+        "place": {
+          "kind": "page",
+          "page": 1,
+          "box": {
+            "left": 0.8618,
+            "top": 0.3697,
+            "right": 0.9118,
+            "bottom": 0.3814
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "tax": {
+        "kind": "printed",
+        "printed": "72.40",
+        "value": "72.40",
+        "label": "Sales tax",
+        "place": {
+          "kind": "page",
+          "page": 1,
+          "box": {
+            "left": 0.8709,
+            "top": 0.3899,
+            "right": 0.9118,
+            "bottom": 0.4016
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "total": {
+        "kind": "printed",
+        "printed": "977.40",
+        "value": "977.40",
+        "label": "Total due",
+        "place": {
+          "kind": "page",
+          "page": 1,
+          "box": {
+            "left": 0.8618,
+            "top": 0.4101,
+            "right": 0.9118,
+            "bottom": 0.4218
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "line_items": [
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Copy paper, A4",
+            "value": "Copy paper, A4",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 1,
+              "box": {
+                "left": 0.0882,
+                "top": 0.2839,
+                "right": 0.2018,
+                "bottom": 0.2955
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "20",
+            "value": "20",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 1,
+              "box": {
+                "left": 0.6027,
+                "top": 0.2839,
+                "right": 0.6209,
+                "bottom": 0.2955
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "42.00",
+            "value": "42.00",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 1,
+              "box": {
+                "left": 0.7108,
+                "top": 0.2839,
+                "right": 0.7516,
+                "bottom": 0.2955
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "840.00",
+            "value": "840.00",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 1,
+              "box": {
+                "left": 0.8618,
+                "top": 0.2839,
+                "right": 0.9118,
+                "bottom": 0.2955
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Envelopes, C5",
+            "value": "Envelopes, C5",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 1,
+              "box": {
+                "left": 0.0882,
+                "top": 0.3066,
+                "right": 0.1945,
+                "bottom": 0.3183
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "4",
+            "value": "4",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 1,
+              "box": {
+                "left": 0.6118,
+                "top": 0.3066,
+                "right": 0.6209,
+                "bottom": 0.3183
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "12.50",
+            "value": "12.50",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 1,
+              "box": {
+                "left": 0.7108,
+                "top": 0.3066,
+                "right": 0.7516,
+                "bottom": 0.3183
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "50.00",
+            "value": "50.00",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 1,
+              "box": {
+                "left": 0.8709,
+                "top": 0.3066,
+                "right": 0.9118,
+                "bottom": 0.3183
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Delivery",
+            "value": "Delivery",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 1,
+              "box": {
+                "left": 0.0882,
+                "top": 0.3293,
+                "right": 0.1472,
+                "bottom": 0.341
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "1",
+            "value": "1",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 1,
+              "box": {
+                "left": 0.6118,
+                "top": 0.3293,
+                "right": 0.6209,
+                "bottom": 0.341
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "15.00",
+            "value": "15.00",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 1,
+              "box": {
+                "left": 0.7108,
+                "top": 0.3293,
+                "right": 0.7516,
+                "bottom": 0.341
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "15.00",
+            "value": "15.00",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 1,
+              "box": {
+                "left": 0.8709,
+                "top": 0.3293,
+                "right": 0.9118,
+                "bottom": 0.341
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        }
+      ]
+    },
+    {
+      "invoice_number": {
+        "kind": "printed",
+        "printed": "BL-2208",
+        "value": "BL-2208",
+        "label": "Reference",
+        "place": {
+          "kind": "page",
+          "page": 2,
+          "box": {
+            "left": 0.2647,
+            "top": 0.1176,
+            "right": 0.3237,
+            "bottom": 0.129
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "invoice_date": {
+        "kind": "printed",
+        "printed": "2026-04-02",
+        "value": "2026-04-02",
+        "label": "Date of issue",
+        "place": {
+          "kind": "page",
+          "page": 2,
+          "box": {
+            "left": 0.2647,
+            "top": 0.1378,
+            "right": 0.3409,
+            "bottom": 0.1492
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "supplier": {
+        "kind": "printed",
+        "printed": "Bluepeak Lab Supplies",
+        "value": "Bluepeak Lab Supplies",
+        "label": null,
+        "place": {
+          "kind": "page",
+          "page": 2,
+          "box": {
+            "left": 0.1176,
+            "top": 0.0672,
+            "right": 0.3748,
+            "bottom": 0.0849
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "customer": {
+        "kind": "printed",
+        "printed": "Example Clinic",
+        "value": "Example Clinic",
+        "label": "Customer",
+        "place": {
+          "kind": "page",
+          "page": 2,
+          "box": {
+            "left": 0.1176,
+            "top": 0.2136,
+            "right": 0.2198,
+            "bottom": 0.225
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "currency": {
+        "kind": "printed",
+        "printed": "USD",
+        "value": "USD",
+        "label": "Currency",
+        "place": {
+          "kind": "page",
+          "page": 2,
+          "box": {
+            "left": 0.2647,
+            "top": 0.158,
+            "right": 0.2974,
+            "bottom": 0.1694
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "subtotal": {
+        "kind": "printed",
+        "printed": "589.80",
+        "value": "589.80",
+        "label": "Net amount",
+        "place": {
+          "kind": "page",
+          "page": 3,
+          "box": {
+            "left": 0.8374,
+            "top": 0.2843,
+            "right": 0.8824,
+            "bottom": 0.2957
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "tax": {
+        "kind": "printed",
+        "printed": "58.94",
+        "value": "58.94",
+        "label": "Tax",
+        "place": {
+          "kind": "page",
+          "page": 3,
+          "box": {
+            "left": 0.8456,
+            "top": 0.3045,
+            "right": 0.8824,
+            "bottom": 0.3159
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "total": {
+        "kind": "printed",
+        "printed": "648.74",
+        "value": "648.74",
+        "label": "Amount payable",
+        "place": {
+          "kind": "page",
+          "page": 3,
+          "box": {
+            "left": 0.8374,
+            "top": 0.3247,
+            "right": 0.8824,
+            "bottom": 0.3361
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "line_items": [
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Nitrile gloves, box 50",
+            "value": "Nitrile gloves, box 50",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.1176,
+                "top": 0.2843,
+                "right": 0.2602,
+                "bottom": 0.2957
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "2",
+            "value": "2",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.6127,
+                "top": 0.2843,
+                "right": 0.6209,
+                "bottom": 0.2957
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "18.75",
+            "value": "18.75",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.7149,
+                "top": 0.2843,
+                "right": 0.7516,
+                "bottom": 0.2957
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "37.50",
+            "value": "37.50",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.8456,
+                "top": 0.2843,
+                "right": 0.8824,
+                "bottom": 0.2957
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Pipette tips, box 50",
+            "value": "Pipette tips, box 50",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.1176,
+                "top": 0.307,
+                "right": 0.2438,
+                "bottom": 0.3184
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "2",
+            "value": "2",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.6127,
+                "top": 0.307,
+                "right": 0.6209,
+                "bottom": 0.3184
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "24.00",
+            "value": "24.00",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.7149,
+                "top": 0.307,
+                "right": 0.7516,
+                "bottom": 0.3184
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "48.00",
+            "value": "48.00",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.8456,
+                "top": 0.307,
+                "right": 0.8824,
+                "bottom": 0.3184
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Sample tubes, box 50",
+            "value": "Sample tubes, box 50",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.1176,
+                "top": 0.3298,
+                "right": 0.2583,
+                "bottom": 0.3411
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "2",
+            "value": "2",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.6127,
+                "top": 0.3298,
+                "right": 0.6209,
+                "bottom": 0.3411
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "31.20",
+            "value": "31.20",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.7149,
+                "top": 0.3298,
+                "right": 0.7516,
+                "bottom": 0.3411
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "62.40",
+            "value": "62.40",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.8456,
+                "top": 0.3298,
+                "right": 0.8824,
+                "bottom": 0.3411
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Glass slides, box 50",
+            "value": "Glass slides, box 50",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.1176,
+                "top": 0.3525,
+                "right": 0.2484,
+                "bottom": 0.3639
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "2",
+            "value": "2",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.6127,
+                "top": 0.3525,
+                "right": 0.6209,
+                "bottom": 0.3639
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "9.95",
+            "value": "9.95",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.723,
+                "top": 0.3525,
+                "right": 0.7516,
+                "bottom": 0.3639
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "19.90",
+            "value": "19.90",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.8456,
+                "top": 0.3525,
+                "right": 0.8824,
+                "bottom": 0.3639
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Filter paper, box 50",
+            "value": "Filter paper, box 50",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.1176,
+                "top": 0.3752,
+                "right": 0.2465,
+                "bottom": 0.3866
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "2",
+            "value": "2",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.6127,
+                "top": 0.3752,
+                "right": 0.6209,
+                "bottom": 0.3866
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "14.40",
+            "value": "14.40",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.7149,
+                "top": 0.3752,
+                "right": 0.7516,
+                "bottom": 0.3866
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "28.80",
+            "value": "28.80",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.8456,
+                "top": 0.3752,
+                "right": 0.8824,
+                "bottom": 0.3866
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Nitrile gloves, box 100",
+            "value": "Nitrile gloves, box 100",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.1176,
+                "top": 0.3979,
+                "right": 0.2683,
+                "bottom": 0.4093
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "3",
+            "value": "3",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.6127,
+                "top": 0.3979,
+                "right": 0.6209,
+                "bottom": 0.4093
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "18.75",
+            "value": "18.75",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.7149,
+                "top": 0.3979,
+                "right": 0.7516,
+                "bottom": 0.4093
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "56.25",
+            "value": "56.25",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.8456,
+                "top": 0.3979,
+                "right": 0.8824,
+                "bottom": 0.4093
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Pipette tips, box 100",
+            "value": "Pipette tips, box 100",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.1176,
+                "top": 0.4207,
+                "right": 0.252,
+                "bottom": 0.432
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "3",
+            "value": "3",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.6127,
+                "top": 0.4207,
+                "right": 0.6209,
+                "bottom": 0.432
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "24.00",
+            "value": "24.00",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.7149,
+                "top": 0.4207,
+                "right": 0.7516,
+                "bottom": 0.432
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "72.00",
+            "value": "72.00",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.8456,
+                "top": 0.4207,
+                "right": 0.8824,
+                "bottom": 0.432
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Sample tubes, box 100",
+            "value": "Sample tubes, box 100",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.1176,
+                "top": 0.4434,
+                "right": 0.2665,
+                "bottom": 0.4548
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "3",
+            "value": "3",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.6127,
+                "top": 0.4434,
+                "right": 0.6209,
+                "bottom": 0.4548
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "31.20",
+            "value": "31.20",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.7149,
+                "top": 0.4434,
+                "right": 0.7516,
+                "bottom": 0.4548
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "93.60",
+            "value": "93.60",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.8456,
+                "top": 0.4434,
+                "right": 0.8824,
+                "bottom": 0.4548
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Glass slides, box 100",
+            "value": "Glass slides, box 100",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.1176,
+                "top": 0.4661,
+                "right": 0.2565,
+                "bottom": 0.4775
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "3",
+            "value": "3",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.6127,
+                "top": 0.4661,
+                "right": 0.6209,
+                "bottom": 0.4775
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "9.95",
+            "value": "9.95",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.723,
+                "top": 0.4661,
+                "right": 0.7516,
+                "bottom": 0.4775
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "29.85",
+            "value": "29.85",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.8456,
+                "top": 0.4661,
+                "right": 0.8824,
+                "bottom": 0.4775
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Filter paper, box 100",
+            "value": "Filter paper, box 100",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.1176,
+                "top": 0.1303,
+                "right": 0.2547,
+                "bottom": 0.1416
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "3",
+            "value": "3",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.6127,
+                "top": 0.1303,
+                "right": 0.6209,
+                "bottom": 0.1416
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "14.40",
+            "value": "14.40",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.7149,
+                "top": 0.1303,
+                "right": 0.7516,
+                "bottom": 0.1416
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "43.20",
+            "value": "43.20",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.8456,
+                "top": 0.1303,
+                "right": 0.8824,
+                "bottom": 0.1416
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Nitrile gloves, box 200",
+            "value": "Nitrile gloves, box 200",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.1176,
+                "top": 0.153,
+                "right": 0.2683,
+                "bottom": 0.1644
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "1",
+            "value": "1",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.6127,
+                "top": 0.153,
+                "right": 0.6209,
+                "bottom": 0.1644
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "18.75",
+            "value": "18.75",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.7149,
+                "top": 0.153,
+                "right": 0.7516,
+                "bottom": 0.1644
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "18.75",
+            "value": "18.75",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.8456,
+                "top": 0.153,
+                "right": 0.8824,
+                "bottom": 0.1644
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Pipette tips, box 200",
+            "value": "Pipette tips, box 200",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.1176,
+                "top": 0.1757,
+                "right": 0.252,
+                "bottom": 0.1871
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "1",
+            "value": "1",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.6127,
+                "top": 0.1757,
+                "right": 0.6209,
+                "bottom": 0.1871
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "24.00",
+            "value": "24.00",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.7149,
+                "top": 0.1757,
+                "right": 0.7516,
+                "bottom": 0.1871
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "24.00",
+            "value": "24.00",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.8456,
+                "top": 0.1757,
+                "right": 0.8824,
+                "bottom": 0.1871
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Sample tubes, box 200",
+            "value": "Sample tubes, box 200",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.1176,
+                "top": 0.1984,
+                "right": 0.2665,
+                "bottom": 0.2098
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "1",
+            "value": "1",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.6127,
+                "top": 0.1984,
+                "right": 0.6209,
+                "bottom": 0.2098
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "31.20",
+            "value": "31.20",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.7149,
+                "top": 0.1984,
+                "right": 0.7516,
+                "bottom": 0.2098
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "31.20",
+            "value": "31.20",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.8456,
+                "top": 0.1984,
+                "right": 0.8824,
+                "bottom": 0.2098
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Glass slides, box 200",
+            "value": "Glass slides, box 200",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.1176,
+                "top": 0.2212,
+                "right": 0.2565,
+                "bottom": 0.2325
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "1",
+            "value": "1",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.6127,
+                "top": 0.2212,
+                "right": 0.6209,
+                "bottom": 0.2325
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "9.95",
+            "value": "9.95",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.723,
+                "top": 0.2212,
+                "right": 0.7516,
+                "bottom": 0.2325
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "9.95",
+            "value": "9.95",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.8538,
+                "top": 0.2212,
+                "right": 0.8824,
+                "bottom": 0.2325
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Filter paper, box 200",
+            "value": "Filter paper, box 200",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.1176,
+                "top": 0.2439,
+                "right": 0.2547,
+                "bottom": 0.2553
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "1",
+            "value": "1",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.6127,
+                "top": 0.2439,
+                "right": 0.6209,
+                "bottom": 0.2553
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "14.40",
+            "value": "14.40",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.7149,
+                "top": 0.2439,
+                "right": 0.7516,
+                "bottom": 0.2553
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "14.40",
+            "value": "14.40",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.8456,
+                "top": 0.2439,
+                "right": 0.8824,
+                "bottom": 0.2553
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        }
+      ]
+    },
+    {
+      "invoice_number": {
+        "kind": "printed",
+        "printed": "CR-0077",
+        "value": "CR-0077",
+        "label": "Invoice no.",
+        "place": {
+          "kind": "page",
+          "page": 4,
+          "box": {
+            "left": 0.7196,
+            "top": 0.1101,
+            "right": 0.7854,
+            "bottom": 0.1233
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "invoice_date": {
+        "kind": "printed",
+        "printed": "27 February 2026",
+        "value": "2026-02-27",
+        "label": "Invoice date",
+        "place": {
+          "kind": "page",
+          "page": 4,
+          "box": {
+            "left": 0.7204,
+            "top": 0.1287,
+            "right": 0.8498,
+            "bottom": 0.1435
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "supplier": {
+        "kind": "printed",
+        "printed": "Cedar Ridge Plumbing",
+        "value": "Cedar Ridge Plumbing",
+        "label": null,
+        "place": {
+          "kind": "page",
+          "page": 4,
+          "box": {
+            "left": 0.0708,
+            "top": 0.0697,
+            "right": 0.3518,
+            "bottom": 0.0952
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "customer": {
+        "kind": "printed",
+        "printed": "Example Clinic",
+        "value": "Example Clinic",
+        "label": "Bill to",
+        "place": {
+          "kind": "page",
+          "page": 4,
+          "box": {
+            "left": 0.0768,
+            "top": 0.2207,
+            "right": 0.1852,
+            "bottom": 0.235
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "currency": {
+        "kind": "printed",
+        "printed": "USD",
+        "value": "USD",
+        "label": "Currency",
+        "place": {
+          "kind": "page",
+          "page": 4,
+          "box": {
+            "left": 0.7213,
+            "top": 0.1512,
+            "right": 0.7562,
+            "bottom": 0.1637
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "subtotal": {
+        "kind": "printed",
+        "printed": "345.00",
+        "value": "345.00",
+        "label": "Subtotal",
+        "place": {
+          "kind": "page",
+          "page": 4,
+          "box": {
+            "left": 0.8554,
+            "top": 0.3371,
+            "right": 0.9058,
+            "bottom": 0.35
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "tax": {
+        "kind": "printed",
+        "printed": "27.60",
+        "value": "27.60",
+        "label": "Sales tax",
+        "place": {
+          "kind": "page",
+          "page": 4,
+          "box": {
+            "left": 0.8653,
+            "top": 0.3573,
+            "right": 0.9066,
+            "bottom": 0.3699
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "total": {
+        "kind": "printed",
+        "printed": "372.60",
+        "value": "372.60",
+        "label": "Total due",
+        "place": {
+          "kind": "page",
+          "page": 4,
+          "box": {
+            "left": 0.857,
+            "top": 0.3775,
+            "right": 0.9075,
+            "bottom": 0.3903
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "line_items": [
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Replace mixer tap",
+            "value": "Replace mixer tap",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 4,
+              "box": {
+                "left": 0.0797,
+                "top": 0.2908,
+                "right": 0.2117,
+                "bottom": 0.3056
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "1",
+            "value": "1",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 4,
+              "box": {
+                "left": 0.603,
+                "top": 0.281,
+                "right": 0.6125,
+                "bottom": 0.2929
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "185.00",
+            "value": "185.00",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 4,
+              "box": {
+                "left": 0.6928,
+                "top": 0.2779,
+                "right": 0.7432,
+                "bottom": 0.2907
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "185.00",
+            "value": "185.00",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 4,
+              "box": {
+                "left": 0.8528,
+                "top": 0.274,
+                "right": 0.9033,
+                "bottom": 0.2869
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Labour, hours",
+            "value": "Labour, hours",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 4,
+              "box": {
+                "left": 0.0806,
+                "top": 0.3142,
+                "right": 0.1818,
+                "bottom": 0.3284
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "2.5",
+            "value": "2.5",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 4,
+              "box": {
+                "left": 0.5903,
+                "top": 0.3038,
+                "right": 0.6135,
+                "bottom": 0.316
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "64.00",
+            "value": "64.00",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 4,
+              "box": {
+                "left": 0.7028,
+                "top": 0.3006,
+                "right": 0.7441,
+                "bottom": 0.3132
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "160.00",
+            "value": "160.00",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 4,
+              "box": {
+                "left": 0.8538,
+                "top": 0.2967,
+                "right": 0.9042,
+                "bottom": 0.3096
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        }
+      ]
+    },
+    {
+      "invoice_number": {
+        "kind": "empty",
+        "reason": "not_printed",
+        "printed": null,
+        "label": null,
+        "place": null,
+        "checks": [],
+        "status": "needs_review"
+      },
+      "invoice_date": {
+        "kind": "printed",
+        "printed": "30 Mar 2026",
+        "value": "2026-03-30",
+        "label": "Date",
+        "place": {
+          "kind": "page",
+          "page": 5,
+          "box": {
+            "left": 0.3922,
+            "top": 0.0939,
+            "right": 0.4892,
+            "bottom": 0.1028
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "supplier": {
+        "kind": "printed",
+        "printed": "Corner Cafe",
+        "value": "Corner Cafe",
+        "label": null,
+        "place": {
+          "kind": "page",
+          "page": 5,
+          "box": {
+            "left": 0.3268,
+            "top": 0.0663,
+            "right": 0.4562,
+            "bottom": 0.0779
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "customer": {
+        "kind": "empty",
+        "reason": "not_printed",
+        "printed": null,
+        "label": null,
+        "place": null,
+        "checks": [],
+        "status": "needs_review"
+      },
+      "currency": {
+        "kind": "empty",
+        "reason": "unclear",
+        "printed": "$",
+        "label": null,
+        "place": {
+          "kind": "page",
+          "page": 5,
+          "box": {
+            "left": 0.598,
+            "top": 0.1689,
+            "right": 0.6078,
+            "bottom": 0.1786
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "subtotal": {
+        "kind": "empty",
+        "reason": "not_printed",
+        "printed": null,
+        "label": null,
+        "place": null,
+        "checks": [],
+        "status": "needs_review"
+      },
+      "tax": {
+        "kind": "empty",
+        "reason": "not_printed",
+        "printed": null,
+        "label": null,
+        "place": null,
+        "checks": [],
+        "status": "needs_review"
+      },
+      "total": {
+        "kind": "printed",
+        "printed": "26.00",
+        "value": "26.00",
+        "label": "TOTAL",
+        "place": {
+          "kind": "page",
+          "page": 5,
+          "box": {
+            "left": 0.6209,
+            "top": 0.1689,
+            "right": 0.6699,
+            "bottom": 0.1786
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "line_items": [
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Flat white",
+            "value": "Flat white",
+            "label": null,
+            "place": {
+              "kind": "page",
+              "page": 5,
+              "box": {
+                "left": 0.366,
+                "top": 0.1242,
+                "right": 0.4542,
+                "bottom": 0.1331
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "3",
+            "value": "3",
+            "label": null,
+            "place": {
+              "kind": "page",
+              "page": 5,
+              "box": {
+                "left": 0.3268,
+                "top": 0.1242,
+                "right": 0.3356,
+                "bottom": 0.1331
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "empty",
+            "reason": "not_printed",
+            "printed": null,
+            "label": null,
+            "place": null,
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "13.50",
+            "value": "13.50",
+            "label": null,
+            "place": {
+              "kind": "page",
+              "page": 5,
+              "box": {
+                "left": 0.6258,
+                "top": 0.1242,
+                "right": 0.6699,
+                "bottom": 0.1331
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Banana bread",
+            "value": "Banana bread",
+            "label": null,
+            "place": {
+              "kind": "page",
+              "page": 5,
+              "box": {
+                "left": 0.366,
+                "top": 0.1418,
+                "right": 0.4719,
+                "bottom": 0.1508
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "2",
+            "value": "2",
+            "label": null,
+            "place": {
+              "kind": "page",
+              "page": 5,
+              "box": {
+                "left": 0.3268,
+                "top": 0.1418,
+                "right": 0.3356,
+                "bottom": 0.1508
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "empty",
+            "reason": "not_printed",
+            "printed": null,
+            "label": null,
+            "place": null,
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "10.50",
+            "value": "10.50",
+            "label": null,
+            "place": {
+              "kind": "page",
+              "page": 5,
+              "box": {
+                "left": 0.6258,
+                "top": 0.1418,
+                "right": 0.6699,
+                "bottom": 0.1508
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        }
+      ]
+    }
+  ]
+}

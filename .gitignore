@@ -25,3 +25,6 @@ web/next-env.d.ts
 
 # Local
 .DS_Store
+
+# Large, and made by `make fixtures`
+fixtures/long-1000.*

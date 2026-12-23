@@ -30,6 +30,7 @@ The website is at <http://localhost:3000> and the API at <http://localhost:8000/
 | `make check` | Everything CI runs |
 | `make migrate` | Update the local database to the latest schema |
 | `make db-diagram` | Redraw the schema in `docs/database.md` |
+| `make fixtures` | Draw the test files again, with their answers |
 | `make db-stop` | Stop the database and storage, and keep their data |
 
 CI runs these same commands on every push and pull request.
@@ -43,6 +44,7 @@ CI runs these same commands on every push and pull request.
 | `evals/` | Accuracy measurements with live AI |
 | `fixtures/` | Test files with known answers |
 | `infra/` | Sets up Google Cloud |
+| `scripts/` | Makes the test files |
 | `docs/` | How each part works |
 
 ## Secrets

@@ -1,0 +1,1409 @@
+{
+  "schema_version": 1,
+  "invoices": [
+    {
+      "invoice_number": {
+        "kind": "printed",
+        "printed": "NW-1042",
+        "value": "NW-1042",
+        "label": "Invoice no.",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "A2"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "invoice_date": {
+        "kind": "printed",
+        "printed": "2026-03-14",
+        "value": "2026-03-14",
+        "label": "Date",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "B2"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "supplier": {
+        "kind": "printed",
+        "printed": "Northwind Paper Co.",
+        "value": "Northwind Paper Co.",
+        "label": "Supplier",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "C2"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "customer": {
+        "kind": "printed",
+        "printed": "Example Clinic",
+        "value": "Example Clinic",
+        "label": "Customer",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "D2"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "currency": {
+        "kind": "printed",
+        "printed": "USD",
+        "value": "USD",
+        "label": "Currency",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "E2"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "subtotal": {
+        "kind": "printed",
+        "printed": "905.00",
+        "value": "905.00",
+        "label": "Subtotal",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "F2"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "tax": {
+        "kind": "printed",
+        "printed": "72.40",
+        "value": "72.40",
+        "label": "Tax",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "G2"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "total": {
+        "kind": "printed",
+        "printed": "977.40",
+        "value": "977.40",
+        "label": "Total",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "H2"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "line_items": [
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Copy paper, A4",
+            "value": "Copy paper, A4",
+            "label": "Description",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "B2"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "20.00",
+            "value": "20",
+            "label": "Qty",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "C2"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "42.00",
+            "value": "42.00",
+            "label": "Unit price",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "D2"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "840.00",
+            "value": "840.00",
+            "label": "Amount",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "E2"
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Envelopes, C5",
+            "value": "Envelopes, C5",
+            "label": "Description",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "B3"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "4.00",
+            "value": "4",
+            "label": "Qty",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "C3"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "12.50",
+            "value": "12.50",
+            "label": "Unit price",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "D3"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "50.00",
+            "value": "50.00",
+            "label": "Amount",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "E3"
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Delivery",
+            "value": "Delivery",
+            "label": "Description",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "B4"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "1.00",
+            "value": "1",
+            "label": "Qty",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "C4"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "15.00",
+            "value": "15.00",
+            "label": "Unit price",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "D4"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "15.00",
+            "value": "15.00",
+            "label": "Amount",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "E4"
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        }
+      ]
+    },
+    {
+      "invoice_number": {
+        "kind": "printed",
+        "printed": "BL-2208",
+        "value": "BL-2208",
+        "label": "Invoice no.",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "A3"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "invoice_date": {
+        "kind": "printed",
+        "printed": "2026-04-02",
+        "value": "2026-04-02",
+        "label": "Date",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "B3"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "supplier": {
+        "kind": "printed",
+        "printed": "Bluepeak Lab Supplies",
+        "value": "Bluepeak Lab Supplies",
+        "label": "Supplier",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "C3"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "customer": {
+        "kind": "printed",
+        "printed": "Example Clinic",
+        "value": "Example Clinic",
+        "label": "Customer",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "D3"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "currency": {
+        "kind": "printed",
+        "printed": "USD",
+        "value": "USD",
+        "label": "Currency",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "E3"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "subtotal": {
+        "kind": "printed",
+        "printed": "589.80",
+        "value": "589.80",
+        "label": "Subtotal",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "F3"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "tax": {
+        "kind": "printed",
+        "printed": "58.94",
+        "value": "58.94",
+        "label": "Tax",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "G3"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "total": {
+        "kind": "printed",
+        "printed": "648.74",
+        "value": "648.74",
+        "label": "Total",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "H3"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "line_items": [
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Nitrile gloves, box 50",
+            "value": "Nitrile gloves, box 50",
+            "label": "Description",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "B5"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "2.00",
+            "value": "2",
+            "label": "Qty",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "C5"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "18.75",
+            "value": "18.75",
+            "label": "Unit price",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "D5"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "37.50",
+            "value": "37.50",
+            "label": "Amount",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "E5"
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Pipette tips, box 50",
+            "value": "Pipette tips, box 50",
+            "label": "Description",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "B6"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "2.00",
+            "value": "2",
+            "label": "Qty",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "C6"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "24.00",
+            "value": "24.00",
+            "label": "Unit price",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "D6"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "48.00",
+            "value": "48.00",
+            "label": "Amount",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "E6"
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Sample tubes, box 50",
+            "value": "Sample tubes, box 50",
+            "label": "Description",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "B7"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "2.00",
+            "value": "2",
+            "label": "Qty",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "C7"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "31.20",
+            "value": "31.20",
+            "label": "Unit price",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "D7"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "62.40",
+            "value": "62.40",
+            "label": "Amount",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "E7"
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Glass slides, box 50",
+            "value": "Glass slides, box 50",
+            "label": "Description",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "B8"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "2.00",
+            "value": "2",
+            "label": "Qty",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "C8"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "9.95",
+            "value": "9.95",
+            "label": "Unit price",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "D8"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "19.90",
+            "value": "19.90",
+            "label": "Amount",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "E8"
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Filter paper, box 50",
+            "value": "Filter paper, box 50",
+            "label": "Description",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "B9"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "2.00",
+            "value": "2",
+            "label": "Qty",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "C9"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "14.40",
+            "value": "14.40",
+            "label": "Unit price",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "D9"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "28.80",
+            "value": "28.80",
+            "label": "Amount",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "E9"
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Nitrile gloves, box 100",
+            "value": "Nitrile gloves, box 100",
+            "label": "Description",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "B10"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "3.00",
+            "value": "3",
+            "label": "Qty",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "C10"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "18.75",
+            "value": "18.75",
+            "label": "Unit price",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "D10"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "56.25",
+            "value": "56.25",
+            "label": "Amount",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "E10"
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Pipette tips, box 100",
+            "value": "Pipette tips, box 100",
+            "label": "Description",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "B11"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "3.00",
+            "value": "3",
+            "label": "Qty",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "C11"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "24.00",
+            "value": "24.00",
+            "label": "Unit price",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "D11"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "72.00",
+            "value": "72.00",
+            "label": "Amount",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "E11"
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Sample tubes, box 100",
+            "value": "Sample tubes, box 100",
+            "label": "Description",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "B12"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "3.00",
+            "value": "3",
+            "label": "Qty",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "C12"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "31.20",
+            "value": "31.20",
+            "label": "Unit price",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "D12"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "93.60",
+            "value": "93.60",
+            "label": "Amount",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "E12"
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Glass slides, box 100",
+            "value": "Glass slides, box 100",
+            "label": "Description",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "B13"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "3.00",
+            "value": "3",
+            "label": "Qty",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "C13"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "9.95",
+            "value": "9.95",
+            "label": "Unit price",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "D13"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "29.85",
+            "value": "29.85",
+            "label": "Amount",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "E13"
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Filter paper, box 100",
+            "value": "Filter paper, box 100",
+            "label": "Description",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "B14"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "3.00",
+            "value": "3",
+            "label": "Qty",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "C14"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "14.40",
+            "value": "14.40",
+            "label": "Unit price",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "D14"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "43.20",
+            "value": "43.20",
+            "label": "Amount",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "E14"
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Nitrile gloves, box 200",
+            "value": "Nitrile gloves, box 200",
+            "label": "Description",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "B15"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "1.00",
+            "value": "1",
+            "label": "Qty",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "C15"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "18.75",
+            "value": "18.75",
+            "label": "Unit price",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "D15"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "18.75",
+            "value": "18.75",
+            "label": "Amount",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "E15"
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Pipette tips, box 200",
+            "value": "Pipette tips, box 200",
+            "label": "Description",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "B16"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "1.00",
+            "value": "1",
+            "label": "Qty",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "C16"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "24.00",
+            "value": "24.00",
+            "label": "Unit price",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "D16"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "24.00",
+            "value": "24.00",
+            "label": "Amount",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "E16"
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Sample tubes, box 200",
+            "value": "Sample tubes, box 200",
+            "label": "Description",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "B17"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "1.00",
+            "value": "1",
+            "label": "Qty",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "C17"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "31.20",
+            "value": "31.20",
+            "label": "Unit price",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "D17"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "31.20",
+            "value": "31.20",
+            "label": "Amount",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "E17"
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Glass slides, box 200",
+            "value": "Glass slides, box 200",
+            "label": "Description",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "B18"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "1.00",
+            "value": "1",
+            "label": "Qty",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "C18"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "9.95",
+            "value": "9.95",
+            "label": "Unit price",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "D18"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "9.95",
+            "value": "9.95",
+            "label": "Amount",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "E18"
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Filter paper, box 200",
+            "value": "Filter paper, box 200",
+            "label": "Description",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "B19"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "1.00",
+            "value": "1",
+            "label": "Qty",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "C19"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "14.40",
+            "value": "14.40",
+            "label": "Unit price",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "D19"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "14.40",
+            "value": "14.40",
+            "label": "Amount",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "E19"
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        }
+      ]
+    },
+    {
+      "invoice_number": {
+        "kind": "printed",
+        "printed": "CR-0077",
+        "value": "CR-0077",
+        "label": "Invoice no.",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "A4"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "invoice_date": {
+        "kind": "printed",
+        "printed": "2026-02-27",
+        "value": "2026-02-27",
+        "label": "Date",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "B4"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "supplier": {
+        "kind": "printed",
+        "printed": "Cedar Ridge Plumbing",
+        "value": "Cedar Ridge Plumbing",
+        "label": "Supplier",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "C4"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "customer": {
+        "kind": "printed",
+        "printed": "Example Clinic",
+        "value": "Example Clinic",
+        "label": "Customer",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "D4"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "currency": {
+        "kind": "printed",
+        "printed": "USD",
+        "value": "USD",
+        "label": "Currency",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "E4"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "subtotal": {
+        "kind": "printed",
+        "printed": "345.00",
+        "value": "345.000",
+        "label": "Subtotal",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "F4"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "tax": {
+        "kind": "printed",
+        "printed": "27.60",
+        "value": "27.60",
+        "label": "Tax",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "G4"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "total": {
+        "kind": "printed",
+        "printed": "327.60",
+        "value": "327.60",
+        "label": "Total",
+        "place": {
+          "kind": "cell",
+          "sheet": "Invoices",
+          "cell": "H4"
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "line_items": [
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Replace mixer tap",
+            "value": "Replace mixer tap",
+            "label": "Description",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "B20"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "1.00",
+            "value": "1",
+            "label": "Qty",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "C20"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "185.00",
+            "value": "185.00",
+            "label": "Unit price",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "D20"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "185.00",
+            "value": "185.00",
+            "label": "Amount",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "E20"
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Labour, hours",
+            "value": "Labour, hours",
+            "label": "Description",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "B21"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "2.50",
+            "value": "2.5",
+            "label": "Qty",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "C21"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "64.00",
+            "value": "64.00",
+            "label": "Unit price",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "D21"
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "160.00",
+            "value": "160.000",
+            "label": "Amount",
+            "place": {
+              "kind": "cell",
+              "sheet": "Lines",
+              "cell": "E21"
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        }
+      ]
+    }
+  ]
+}
