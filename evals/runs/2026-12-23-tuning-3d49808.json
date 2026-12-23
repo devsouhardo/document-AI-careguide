@@ -1,7 +1,7 @@
 {
  "set": "tuning",
  "date": "2026-12-23",
- "commit": "a82681a460fb6ea176d93537dc9c5a16fa7a99af",
+ "commit": "3d498082a4f465a8847bdbea971762d71a942bfd",
  "model": "gemini-3.1-flash-lite",
  "prompt": "read-invoice-v1, read-scan-v1",
  "pages": 46,
