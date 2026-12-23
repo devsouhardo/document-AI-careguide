@@ -201,6 +201,8 @@ erDiagram
         double_precision height
         timestamp_with_time_zone created_at
         double_precision quality
+        text source_reason
+        text request_hash
     }
     processing_history {
         bigint id

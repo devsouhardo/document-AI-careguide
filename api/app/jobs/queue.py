@@ -64,6 +64,17 @@ def add(
         )
 
 
+def redo(db: Connection, owner_id: str, document_id: UUID, kind: str, page: int | None) -> None:
+    """Queue a task again after it was done, because what it worked from has changed."""
+    add(db, owner_id, document_id, kind, None if page is None else [page])
+    db.execute(
+        "UPDATE jobs SET status = 'waiting', attempts = 0, run_after = now(), finished_at = NULL, "
+        "error = NULL WHERE document_id = %s AND kind = %s "
+        "AND page_number IS NOT DISTINCT FROM %s AND status IN ('done', 'failed')",
+        [document_id, kind, page],
+    )
+
+
 def claim() -> Job | None:
     """Take the next task that is due. SKIP LOCKED means two workers never take the same one."""
     with connect() as db:

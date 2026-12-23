@@ -39,13 +39,15 @@ def read_page(path: Path, number: int) -> PageContent:
             width, height = page.get_size()
             if not (0 < width < math.inf and 0 < height < math.inf):
                 raise UnreadableFile("This page has no size")
-            text, words = _read_words(page)
+            text, words, garbled = _read_words(page)
             return PageContent(
                 text=text,
                 words=words,
                 width=width,
                 height=height,
                 image=_draw(page, max(width, height)),
+                garbled=garbled,
+                picture=_pictures(page),
             )
         finally:
             page.close()
@@ -75,12 +77,26 @@ def _draw(page: pdfium.PdfPage, longest: float) -> bytes:
         bitmap.close()
 
 
-def _read_words(page: pdfium.PdfPage) -> tuple[str, tuple[Word, ...]]:
-    """Return the text, one line for each printed line, and its words with their places."""
+def _pictures(page: pdfium.PdfPage) -> float:
+    """The share of the page that pictures cover. A scan may be saved as many strips."""
+    left, bottom, right, top = page.get_bbox()
+    covered = 0.0
+    for picture in page.get_objects(filter=(raw.FPDF_PAGEOBJ_IMAGE,)):
+        x0, y0, x1, y1 = picture.get_bounds()
+        across = min(x1, right) - max(x0, left)
+        up = min(y1, top) - max(y0, bottom)
+        covered += max(0.0, across) * max(0.0, up)
+    return min(1.0, covered / ((right - left) * (top - bottom)))
+
+
+def _read_words(page: pdfium.PdfPage) -> tuple[str, tuple[Word, ...], float]:
+    """The text, one line for each printed line, its words with their places, and how much of it
+    is garbled."""
     to_fraction = _page_to_fraction(page)
     lines: list[list[Word]] = [[]]
     letters: list[str] = []
     corners: list[Point] = []
+    good = bad = 0
 
     def end_word() -> None:
         box = _box(corners)
@@ -98,7 +114,9 @@ def _read_words(page: pdfium.PdfPage) -> tuple[str, tuple[Word, ...]]:
                 end_word()
                 if letter == "\n" and lines[-1]:
                     lines.append([])
-            elif letter:
+            elif letter and not _is_invisible(text_page, index):
+                nonsense = _is_nonsense(text_page, index, letter)
+                bad, good = bad + nonsense, good + (not nonsense)
                 letters.append(letter)
                 left, bottom, right, top = text_page.get_charbox(index, loose=True)
                 corners += [to_fraction(left, bottom), to_fraction(right, top)]
@@ -106,7 +124,22 @@ def _read_words(page: pdfium.PdfPage) -> tuple[str, tuple[Word, ...]]:
     finally:
         text_page.close()
     text = "\n".join(" ".join(word.text for word in line) for line in lines if line)
-    return text, tuple(word for line in lines for word in line)
+    return text, tuple(word for line in lines for word in line), bad / max(1, good + bad)
+
+
+def _is_invisible(text_page: pdfium.PdfTextPage, index: int) -> bool:
+    """Scanners put their own reading behind the picture like this. Nobody can see it."""
+    shown = raw.FPDFText_GetTextObject(text_page, index)
+    # Spaces that PDFium adds itself belong to no object.
+    return bool(shown) and (
+        raw.FPDFTextObj_GetTextRenderMode(shown) == raw.FPDF_TEXTRENDERMODE_INVISIBLE
+    )
+
+
+def _is_nonsense(text_page: pdfium.PdfTextPage, index: int, letter: str) -> bool:
+    """A letter whose font doesn't say what it means."""
+    private = 0xE000 <= ord(letter) <= 0xF8FF or letter == "\ufffd"
+    return private or raw.FPDFText_HasUnicodeMapError(text_page, index) == 1
 
 
 def _letter(text_page: pdfium.PdfTextPage, index: int) -> str:

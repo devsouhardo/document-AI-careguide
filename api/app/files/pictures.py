@@ -63,12 +63,6 @@ def webp(picture: Image.Image) -> bytes:
     return file.getvalue()
 
 
-def is_blank(image: bytes) -> bool:
-    """Whether every dot has nearly the same colour, so there is nothing to read."""
-    darkest, lightest = Image.open(io.BytesIO(image)).convert("L").getextrema()
-    return bool(lightest - darkest < 16)  # type: ignore[operator]
-
-
 @contextmanager
 def _open(path: Path) -> Iterator[Image.Image]:
     try:
