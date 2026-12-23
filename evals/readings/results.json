@@ -1,0 +1,22 @@
+{
+ "documents": 11,
+ "values": {
+  "picture alone": 163,
+  "picture and OCR text": 163
+ },
+ "silent errors": {
+  "picture alone": 0,
+  "picture and OCR text": 0,
+  "chance": 1.0
+ },
+ "wrong values": {
+  "picture alone": 19,
+  "picture and OCR text": 20,
+  "chance": 1.0
+ },
+ "sent to review": {
+  "picture alone": 105,
+  "picture and OCR text": 105,
+  "chance": 1.0
+ }
+}

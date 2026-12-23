@@ -37,6 +37,8 @@ The reply is streamed. Google's free tier is sometimes busy: requests are refuse
 
 A pass says the text was read right, not that it is the right text for the field, so it doesn't confirm a value alone. Both can still misread the same digit. Sums show that in an amount, but nothing shows it in an **invoice number or date, so on a scan those two always go to a person**. On a tilted scan, rows are followed at the angle that OCR's words show.
 
+[`evals/readings/`](../evals/readings/README.md) compared this with sending OCR's text too. Neither way made a silent error on 11 scans, so the readings stay separate.
+
 ## Does the label fit
 
 A value that stands somewhere on the page proves little: a due date is there too. [`evidence.py`](../api/app/checks/evidence.py) looks at what the page itself prints beside each value. It finds the label by its position, so the label the AI claims doesn't count.

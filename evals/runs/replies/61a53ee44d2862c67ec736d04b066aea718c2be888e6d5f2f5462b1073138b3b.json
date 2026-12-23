@@ -1,0 +1,12 @@
+{
+ "model": "gemini-3.1-flash-lite",
+ "prompt": "read-invoice-v1",
+ "outcome": "ok",
+ "text": "{\n  \"invoices\": [\n    {\n      \"invoice_number\": {\n        \"printed\": \"CR-0077\",\n        \"why_empty\": null,\n        \"label\": \"Invoice no.\"\n      },\n      \"invoice_date\": {\n        \"printed\": \"27 February 2026\",\n        \"why_empty\": null,\n        \"label\": \"Invoice date\"\n      },\n      \"supplier\": {\n        \"printed\": \"Cedar Ridge Plumbing\",\n        \"why_empty\": null,\n        \"label\": null\n      },\n      \"customer\": {\n        \"printed\": \"Example Clinic\",\n        \"why_empty\": null,\n        \"label\": \"Bill to\"\n      },\n      \"currency\": {\n        \"printed\": \"USD\",\n        \"why_empty\": null,\n        \"label\": \"Currency\"\n      },\n      \"subtotal\": {\n        \"printed\": \"345.00\",\n        \"why_empty\": null,\n        \"label\": \"Subtotal\"\n      },\n      \"tax\": {\n        \"printed\": \"27.60\",\n        \"why_empty\": null,\n        \"label\": \"Sales tax\"\n      },\n      \"total\": {\n        \"printed\": \"372.60\",\n        \"why_empty\": null,\n        \"label\": \"Total due\"\n      },\n      \"columns\": {\n        \"description\": \"Description\",\n        \"quantity\": \"Qty\",\n        \"unit_price\": \"Unit price\",\n        \"amount\": \"Amount\"\n      },\n      \"lines\": [\n        {\n          \"description\": {\n            \"printed\": \"Replace mixer tap\",\n            \"why_empty\": null\n          },\n          \"quantity\": {\n            \"printed\": \"1\",\n            \"why_empty\": null\n          },\n          \"unit_price\": {\n            \"printed\": \"185.00\",\n            \"why_empty\": null\n          },\n          \"amount\": {\n            \"printed\": \"185.00\",\n            \"why_empty\": null\n          }\n        },\n        {\n          \"description\": {\n            \"printed\": \"Labour, hours\",\n            \"why_empty\": null\n          },\n          \"quantity\": {\n            \"printed\": \"2.5\",\n            \"why_empty\": null\n          },\n          \"unit_price\": {\n            \"printed\": \"64.00\",\n            \"why_empty\": null\n          },\n          \"amount\": {\n            \"printed\": \"160.00\",\n            \"why_empty\": null\n          }\n        }\n      ]\n    }\n  ]\n}",
+ "problem": null,
+ "retry": false,
+ "limit": null,
+ "input_tokens": 1896,
+ "output_tokens": 623,
+ "milliseconds": 2716
+}

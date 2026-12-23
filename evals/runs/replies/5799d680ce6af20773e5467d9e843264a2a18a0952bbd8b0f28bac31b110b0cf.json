@@ -1,0 +1,12 @@
+{
+ "model": "gemini-3.1-flash-lite",
+ "prompt": "read-invoice-v1",
+ "outcome": "ok",
+ "text": "{\n  \"invoices\": [\n    {\n      \"invoice_number\": {\n        \"printed\": \"INV/43-12/071\",\n        \"why_empty\": null,\n        \"label\": \"INVOICE ID\"\n      },\n      \"invoice_date\": {\n        \"printed\": \"03-May-2008\",\n        \"why_empty\": null,\n        \"label\": \"Invoice Date:\"\n      },\n      \"supplier\": {\n        \"printed\": \"Morton-Leach\",\n        \"why_empty\": null,\n        \"label\": null\n      },\n      \"customer\": {\n        \"printed\": \"Timothy Gaines\",\n        \"why_empty\": null,\n        \"label\": null\n      },\n      \"currency\": {\n        \"printed\": \"EUR\",\n        \"why_empty\": null,\n        \"label\": null\n      },\n      \"subtotal\": {\n        \"printed\": \"323.84\",\n        \"why_empty\": null,\n        \"label\": \"SUB_TOTAL :\"\n      },\n      \"tax\": {\n        \"printed\": \"10.61\",\n        \"why_empty\": null,\n        \"label\": \"TAX:VAT (3.28%):\"\n      },\n      \"total\": {\n        \"printed\": \"330.60\",\n        \"why_empty\": null,\n        \"label\": \"TOTAL :\"\n      },\n      \"columns\": {\n        \"description\": \"ITEMS\",\n        \"quantity\": \"QUANTITY\",\n        \"unit_price\": \"PRICE\",\n        \"amount\": \"AMOUNT\"\n      },\n      \"lines\": [\n        {\n          \"description\": {\n            \"printed\": \"Prove discuss.\",\n            \"why_empty\": null\n          },\n          \"quantity\": {\n            \"printed\": \"1.00\",\n            \"why_empty\": null\n          },\n          \"unit_price\": {\n            \"printed\": \"$27.72\",\n            \"why_empty\": null\n          },\n          \"amount\": {\n            \"printed\": \"27.72\",\n            \"why_empty\": null\n          }\n        },\n        {\n          \"description\": {\n            \"printed\": \"Story oil throughout.\",\n            \"why_empty\": null\n          },\n          \"quantity\": {\n            \"printed\": \"4.00\",\n            \"why_empty\": null\n          },\n          \"unit_price\": {\n            \"printed\": \"$74.03\",\n            \"why_empty\": null\n          },\n          \"amount\": {\n            \"printed\": \"296.12\",\n            \"why_empty\": null\n          }\n        }\n      ]\n    }\n  ]\n}",
+ "problem": null,
+ "retry": false,
+ "limit": null,
+ "input_tokens": 2084,
+ "output_tokens": 637,
+ "milliseconds": 2755
+}
