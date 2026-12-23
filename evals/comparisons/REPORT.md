@@ -33,7 +33,7 @@ Certain differences that nobody planted, in invoices that do have a planted one:
 | invoice number without its letters | 96 | 3 | The same invoice without a supplier |
 | the same invoice twice in both files | 108 | 24 | Two that are equal fit two others equally well, and none is chosen. An invoice that is in a file twice is worth a look |
 
-Nothing else was a question while every value was confirmed. When some aren't, every invoice that has one is `unsure`, and so is one that could belong to it. That is the rule, and it is what review is for.
+Nothing else was a question while every value was confirmed. When some aren't, every invoice with one in a compared field is `unsure`, and so is one that could belong to it. That is the rule, and it is what review is for.
 
 ## Reported, but not as certain
 

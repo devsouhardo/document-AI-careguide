@@ -14,7 +14,7 @@ Certain differences that nobody planted, in invoices that do have a planted one:
 
 {questions}
 
-Nothing else was a question while every value was confirmed. When some aren't, every invoice that has one is `unsure`, and so is one that could belong to it. That is the rule, and it is what review is for.
+Nothing else was a question while every value was confirmed. When some aren't, every invoice with one in a compared field is `unsure`, and so is one that could belong to it. That is the rule, and it is what review is for.
 
 ## Reported, but not as certain
 

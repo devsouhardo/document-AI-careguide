@@ -48,3 +48,4 @@ It also breaks the comparison on purpose, to see that the scorer notices. And it
 
 - How often such differences happen, or how often files are read wrongly. `make eval` measures the reading.
 - Discounts, shipping and other amounts without a field of their own. They aren't compared.
+- What happens with a wrong value that isn't confirmed, a failed check on a whole invoice, or a part of a file that couldn't be read. Every value here is right, only sometimes not confirmed. [`test_comparisons.py`](../../api/tests/test_comparisons.py) tests examples of when these hold back an answer.
