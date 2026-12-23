@@ -20,11 +20,14 @@ LAST = "build_result"
 IN_TURN = ("check_result", "check_again", LAST)
 # These can only improve a result. Without them the file is still complete.
 OPTIONAL = ["check_result", "check_again", "reread_page", "reread_hard_page"]
+# This one isn't part of reading a file. Nothing waits for it, and the file's status ignores it.
+EMBED = "embed_invoices"
 _order = "ARRAY[" + ", ".join(f"'{kind}'" for kind in IN_TURN) + "]"
 # Any other kind has no position, so it counts as earlier than all of these.
 READY = f"""
     (array_position({_order}, kind) IS NULL OR NOT EXISTS (
         SELECT 1 FROM jobs other WHERE other.document_id = jobs.document_id
+            AND other.kind <> '{EMBED}'
             AND other.status IN ('waiting', 'running')
             AND coalesce(array_position({_order}, other.kind), 0)
                 < array_position({_order}, jobs.kind)))
@@ -189,7 +192,7 @@ def pause(job: Job, reason: Paused) -> bool:
             "AND owner_id = coalesce(%(owner)s, owner_id) FOR UPDATE SKIP LOCKED)",
             others | {"wait": wait},
         )
-    if wait > SHORT:
+    if wait > SHORT and job.kind != EMBED:
         # A file that is just saving a page is waited for, or nobody would be told that it pauses.
         # No task is locked here, and files always in the same order, so this can't deadlock.
         with connect() as db:
@@ -228,6 +231,8 @@ def _still_ours(db: Connection, job: Job) -> bool:
 
 def _close_document(db: Connection, job: Job) -> None:
     """When no task is left, say how the file ended. Failed pages are named, never hidden."""
+    if job.kind == EMBED:
+        return
     db.execute(
         """
         WITH tasks AS (
@@ -236,7 +241,7 @@ def _close_document(db: Connection, job: Job) -> None:
                     FILTER (WHERE status = 'failed' AND page_number IS NOT NULL) AS failed_pages,
                 count(DISTINCT page_number) AS pages,
                 min(error) FILTER (WHERE status = 'failed' AND page_number IS NULL) AS file_error
-            FROM jobs WHERE document_id = %(document)s
+            FROM jobs WHERE document_id = %(document)s AND kind <> %(embed)s
                 AND NOT (status = 'failed' AND kind = ANY(%(optional)s))
         )
         UPDATE documents SET finished_at = now(), paused_until = NULL, paused_why = NULL,
@@ -252,5 +257,5 @@ def _close_document(db: Connection, job: Job) -> None:
                     CASE WHEN cardinality(failed_pages) > 10 THEN ' and more' ELSE '' END) END
         FROM tasks WHERE id = %(document)s AND left_to_do = 0
         """,
-        {"document": job.document_id, "optional": OPTIONAL},
+        {"document": job.document_id, "optional": OPTIONAL, "embed": EMBED},
     )

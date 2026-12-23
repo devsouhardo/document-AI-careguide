@@ -13,6 +13,10 @@ export function Frame({ children, wide = false }: { children: ReactNode; wide?: 
           Careguide
         </Link>
         <Show when="signed-in">
+          <nav>
+            <Link href="/">Files</Link>
+            <Link href="/search">Search</Link>
+          </nav>
           <UserButton />
         </Show>
       </header>

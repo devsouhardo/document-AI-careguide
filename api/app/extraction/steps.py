@@ -19,6 +19,7 @@ from app.files.steps import EXTRACT, SCAN, download, image_key, kind_of, words_k
 from app.jobs import Job, JobError, Save, add, limits
 from app.jobs.queue import FRESH_SINCE, TRIES, record
 from app.schema.result import Box, DocumentResult
+from app.search import index
 from app.storage import bucket
 
 AMOUNTS = ("quantity", "unit_price", "amount")
@@ -248,6 +249,7 @@ def read_sheets(job: Job) -> Save:
 
     def save(db: Connection) -> None:
         corrections.save_result(db, job.owner_id, job.document_id, result)
+        index.queue(db, job.owner_id, job.document_id)
         db.execute("DELETE FROM sheets WHERE document_id = %s", [job.document_id])
         for position, report in enumerate(reports, start=1):
             db.execute(
@@ -300,6 +302,7 @@ def build_result(job: Job) -> Save:
 
     def save(db: Connection) -> None:
         corrections.save_result(db, job.owner_id, job.document_id, result)
+        index.queue(db, job.owner_id, job.document_id)
         db.execute("DELETE FROM page_outcomes WHERE document_id = %s", [job.document_id])
         with db.cursor() as cursor:
             cursor.executemany(

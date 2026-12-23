@@ -1,0 +1,23 @@
+[
+ {"kind": "words", "q": "NW-1042", "right": ["sample.pdf 1"]},
+ {"kind": "words", "q": "1042", "right": ["sample.pdf 1"]},
+ {"kind": "words", "q": "Bluepeak", "right": ["sample.pdf 2"]},
+ {"kind": "words", "q": "banana bread", "right": ["sample.pdf 4"]},
+ {"kind": "words", "q": "toner cartridge alder", "right": ["mixed-10.pdf 7", "mixed-15.pdf 1"]},
+ {"kind": "meaning", "q": "coffee and cake", "right": ["sample.pdf 4"]},
+ {"kind": "meaning", "q": "fixing a leaking sink", "right": ["sample.pdf 3"]},
+ {"kind": "meaning", "q": "equipment for a laboratory", "right": ["sample.pdf 2"]},
+ {"kind": "meaning", "q": "fontanero", "right": ["sample.pdf 3"], "note": "Spanish for plumber"},
+ {"kind": "meaning", "q": "food delivered for a meeting", "right": ["mixed-10.pdf 2", "mixed-10.pdf 4", "mixed-10.pdf 9", "mixed-15.pdf 10"], "note": "The caterer"},
+ {"kind": "meaning", "q": "car insurance", "right": [], "note": "There is none, so nothing should be found"},
+ {"kind": "filters", "supplier": "alder", "currency": "EUR", "right": ["mixed-15.pdf 7", "mixed-15.pdf 2"]},
+ {"kind": "filters", "date_from": "2026-03-01", "date_to": "2026-03-31", "amount_min": "1000.00", "right": ["mixed-10.pdf 2", "mixed-15.pdf 8", "mixed-15.pdf 4"]},
+ {"kind": "filters", "q": "desk lamp", "currency": "EUR", "amount_max": "820.80", "right": ["mixed-15.pdf 2", "mixed-15.pdf 7"]},
+ {"kind": "filters", "q": "someone to look after the hedges", "supplier": "fernhill", "right": ["mixed-10.pdf 1"], "note": "By meaning, with a filter"},
+ {"kind": "meaning, new", "q": "plumber", "right": ["sample.pdf 3"]},
+ {"kind": "meaning, new", "q": "courier service", "right": ["mixed-10.pdf 3", "mixed-15.pdf 3", "mixed-15.pdf 5", "mixed-15.pdf 6"]},
+ {"kind": "meaning, new", "q": "print shop", "right": ["mixed-10.pdf 8", "mixed-15.pdf 4", "mixed-15.pdf 8", "mixed-15.pdf 11"]},
+ {"kind": "meaning, new", "q": "gardener", "right": ["mixed-10.pdf 1"]},
+ {"kind": "meaning, new", "q": "breakfast", "right": ["sample.pdf 4"]},
+ {"kind": "meaning, new", "q": "hotel stay", "right": []}
+]

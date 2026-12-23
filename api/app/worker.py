@@ -13,7 +13,8 @@ from app.extraction import steps as extraction
 from app.files import steps as files
 from app.jobs import Job, JobError, Step, start_worker
 from app.jobs.limits import Paused
-from app.jobs.queue import TRIES, claim, fail, finish, next_due, pause
+from app.jobs.queue import EMBED, TRIES, claim, fail, finish, next_due, pause
+from app.search import index
 from app.settings import get_settings
 
 log = logging.getLogger("worker")
@@ -30,6 +31,7 @@ STEPS: Mapping[str, Step] = {
     extraction.CHECK_AGAIN: extraction.check_again,
     extraction.REREAD_HARD: extraction.reread_hard_page,
     files.BUILD: extraction.build_result,
+    EMBED: index.embed_invoices,
 }
 
 # One worker does only one of these at a time, because it has 1 GB of memory. The first four open
@@ -55,6 +57,8 @@ def run(
     """Return how many tasks were done."""
     if removed := remove_unfinished():
         log.info("Removed unfinished uploads: %d", removed)
+    if missing := index.queue_missing():
+        log.info("Files that the search by meaning lacks: %d", missing)
     crew = Crew(time.monotonic() + shift.total_seconds())
     count = threads or get_settings().tasks_at_once
     with ThreadPoolExecutor(count, thread_name_prefix="worker") as pool:

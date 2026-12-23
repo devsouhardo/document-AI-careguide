@@ -102,6 +102,8 @@ PUBLIC = {
 PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
     ("GET", "/ready"): None,
     ("GET", "/documents"): None,
+    # Its own tests are in test_search.py.
+    ("GET", "/search"): None,
     ("POST", "/documents"): None,
     ("GET", "/documents/{document_id}"): add_document,
     ("POST", "/documents/{document_id}/complete"): add_finished_document,
