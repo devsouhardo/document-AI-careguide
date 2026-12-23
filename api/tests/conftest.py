@@ -58,7 +58,7 @@ def clerk(monkeypatch: pytest.MonkeyPatch) -> None:
 def no_ai(monkeypatch: pytest.MonkeyPatch) -> None:
     """No test may call the AI. A test that needs an answer sets its own."""
     answer = gemini.Answer("error", problem="No AI in tests")
-    monkeypatch.setattr(gemini, "ask", lambda request, shape=None: answer)
+    monkeypatch.setattr(gemini, "ask", lambda request, shape=None, model=None: answer)
 
 
 @pytest.fixture(autouse=True)

@@ -163,8 +163,9 @@ def test_a_scan_is_sent_as_a_picture_and_never_with_the_ocr_text(
 ) -> None:
     asked: list[dict[str, Any]] = []
 
-    def ask(request: dict[str, Any], shape: object) -> gemini.Answer:
-        asked.append(request)
+    def ask(request: dict[str, Any], shape: object, model: str | None = None) -> gemini.Answer:
+        if model is None:
+            asked.append(request)
         return seen("8,150.00")
 
     monkeypatch.setattr(gemini, "ask", ask)

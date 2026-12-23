@@ -17,7 +17,7 @@ from app.storage import bucket
 
 OPEN, READ, SCAN = "open_file", "read_page", "scan_page"
 # What follows, in app/extraction/steps.py.
-EXTRACT, BUILD, SHEETS = "extract_page", LAST, "read_sheets"
+EXTRACT, CHECK, BUILD, SHEETS = "extract_page", "check_result", LAST, "read_sheets"
 
 # The last file used, kept because a worker usually reads many pages of the same one.
 _folder = Path(tempfile.gettempdir()) / f"careguide-worker-{os.getpid()}"
@@ -37,6 +37,7 @@ def open_file(job: Job) -> Save:
     def save(db: Connection) -> None:
         db.execute("UPDATE documents SET page_count = %s WHERE id = %s", [pages, job.document_id])
         add(db, job.owner_id, job.document_id, READ, range(1, pages + 1))
+        add(db, job.owner_id, job.document_id, CHECK)
         add(db, job.owner_id, job.document_id, BUILD)
 
     return save

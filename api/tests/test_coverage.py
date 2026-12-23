@@ -160,7 +160,7 @@ def partly(db: Connection, monkeypatch: pytest.MonkeyPatch) -> UUID:
         raise JobError("The scan reader didn't answer", retry=False)
 
     monkeypatch.setattr(ocr, "ask", refuse)
-    monkeypatch.setattr(gemini, "ask", lambda request, shape: answer("normal"))
+    monkeypatch.setattr(gemini, "ask", lambda request, shape, model=None: answer("normal"))
     document: UUID = add_document(db)
     upload(db, document, (FIXTURES / "sample.pdf").read_bytes())
     worker.run()

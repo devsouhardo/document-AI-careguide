@@ -68,7 +68,7 @@ def test_saved_replies_become_the_known_invoices(name: str) -> None:
 def joined(db: Connection, monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> UUID:
     """Two pages of one file, which both say that they are invoice NW-1042."""
     monkeypatch.setattr("app.documents.start_worker", lambda: None)
-    monkeypatch.setattr(gemini, "ask", lambda request, shape: answer("normal"))
+    monkeypatch.setattr(gemini, "ask", lambda request, shape, model=None: answer("normal"))
     document = add_document(db)
     upload(db, document, (FIXTURES / "sample.pdf").read_bytes())
     monkeypatch.setattr("app.extraction.steps.assemble", only_two(document))

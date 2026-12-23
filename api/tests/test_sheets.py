@@ -495,7 +495,7 @@ def test_only_unclear_headings_are_asked_about(
         ]
     }
 
-    def ask(request: dict[str, Any], shape: Any) -> gemini.Answer:
+    def ask(request: dict[str, Any], shape: Any, model: str | None = None) -> gemini.Answer:
         asked.append(request)
         return gemini.understand(200, said(json.dumps(answer)), shape)
 

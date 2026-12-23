@@ -309,11 +309,13 @@ def test_currencies() -> None:
 
 @pytest.fixture
 def asked(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
-    """Answer every page as if it were the first page of the sample. Keeps the requests."""
+    """Answer every page as if it were the first page of the sample. Keeps the first requests, not
+    the rereads that follow because that answer is wrong."""
     requests: list[dict[str, Any]] = []
 
-    def ask(request: dict[str, Any], shape: object) -> gemini.Answer:
-        requests.append(request)
+    def ask(request: dict[str, Any], shape: object, model: str | None = None) -> gemini.Answer:
+        if model is None:
+            requests.append(request)
         return answer("normal")
 
     monkeypatch.setattr(gemini, "ask", ask)
@@ -324,7 +326,7 @@ def test_a_file_becomes_a_result(db: Connection, asked: list[dict[str, Any]]) ->
     document = add_document(db)
     upload(db, document, (FIXTURES / "trap-two-dates.pdf").read_bytes())
 
-    assert worker.run() == 4
+    assert worker.run() == 5
     response = TestClient(app).get(f"/documents/{document}/result", headers=headers())
     assert response.status_code == 200
     (invoice,) = response.json()["invoices"]
@@ -341,7 +343,7 @@ def test_a_saved_reply_is_used_again(db: Connection, asked: list[dict[str, Any]]
     before = results.load(db, document)
     db.execute("UPDATE jobs SET status = 'waiting', finished_at = NULL, attempts = 0")
 
-    assert worker.run() == 4
+    assert worker.run() == 5
     assert len(asked) == 1
     assert results.load(db, document) == before
 
@@ -355,7 +357,7 @@ def test_nothing_is_shown_before_reading_has_finished(db: Connection) -> None:
 def test_an_unusable_reply_is_kept_and_the_page_fails(
     db: Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(gemini, "ask", lambda request, shape: answer("cut-off"))
+    monkeypatch.setattr(gemini, "ask", lambda request, shape, model=None: answer("cut-off"))
     document = add_document(db)
     upload(db, document, (FIXTURES / "trap-two-dates.pdf").read_bytes())
     worker.run()

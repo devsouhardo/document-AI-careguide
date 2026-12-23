@@ -11,6 +11,7 @@ from typing import Any, Literal
 
 from app.checks import required, sums
 from app.checks.sums import Sum
+from app.extraction import reread
 from app.extraction.reply import Columns
 from app.schema.result import HEADER, LINE, Check, EmptyValue, Invoice, LineItem, PrintedValue
 
@@ -47,6 +48,8 @@ class Part:
     extras: tuple[Sum, ...] = ()
     # What is known about the page's part of the invoice as a whole.
     checks: tuple[Check, ...] = ()
+    # Whether two readings of the page agree on every number. None when there is only one.
+    agreed: bool | None = None
 
 
 def group(parts: Sequence[Part], choices: Mapping[int, Choice] | None = None) -> list[Invoice]:
@@ -215,9 +218,11 @@ def _whole(parts: Sequence[Part], notes: tuple[Check, ...]) -> Invoice:
         }
     )
     kind = required.kind_of(whole, " ".join(part.text for part in parts))
-    return sums.check(
+    whole = sums.check(
         required.check(whole, kind), [extra for part in parts for extra in part.extras]
     )
+    note = reread.inconsistent(whole, {part.page: part.agreed for part in parts})
+    return whole.model_copy(update={"checks": (*whole.checks, note)}) if note else whole
 
 
 def _combined(checks: Sequence[Check]) -> list[Check]:

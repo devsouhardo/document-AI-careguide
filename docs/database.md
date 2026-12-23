@@ -236,6 +236,7 @@ erDiagram
         double_precision quality
         text source_reason
         text request_hash
+        text[] reread_hashes
     }
     processing_history {
         bigint id
