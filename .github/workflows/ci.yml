@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [lint, typecheck, test, build]
+        target: [lint, typecheck, test, build, e2e]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,6 +38,13 @@ jobs:
           cache-dependency-path: web/pnpm-lock.yaml
       - run: make install
       - run: make ${{ matrix.target }}
+      - name: Keep the screenshot and steps of a failed browser test
+        if: failure() && matrix.target == 'e2e'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-tests
+          path: web/e2e/report
+          retention-days: 7
 
   secrets:
     runs-on: ubuntu-24.04

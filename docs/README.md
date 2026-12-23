@@ -13,4 +13,5 @@ One page per subject, added by the issue that builds it:
 | [`files.md`](files.md) | #14 |
 | [`extraction.md`](extraction.md) | #15 |
 | [`documents.md`](documents.md) | #35 |
+| [`browser-tests.md`](browser-tests.md) | #36 |
 | [`corrections.md`](corrections.md) | #37 |

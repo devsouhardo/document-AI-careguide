@@ -25,6 +25,7 @@ The website is at <http://localhost:3000> and the API at <http://localhost:8000/
 | `make lint` | Lint and check formatting |
 | `make typecheck` | Check types |
 | `make test` | Run the tests (starts the database) |
+| `make e2e` | Test the main paths in a real browser, see [`docs/browser-tests.md`](docs/browser-tests.md) |
 | `make build` | Build the static website into `web/out` |
 | `make planted` | Plant mistakes and count what the checks notice |
 | `make grouping` | Count how the pages of mixed files are grouped |
@@ -46,7 +47,7 @@ CI runs these same commands on every push and pull request.
 | `evals/` | Accuracy measurements with live AI |
 | `fixtures/` | Test files with known answers |
 | `infra/` | Sets up Google Cloud |
-| `scripts/` | Makes the test files |
+| `scripts/` | Makes the test files, and runs the API for the browser tests |
 | `docs/` | How each part works |
 
 ## Secrets

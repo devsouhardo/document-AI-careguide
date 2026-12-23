@@ -1,9 +1,10 @@
 "use client";
 
-import { useLoaded } from "@/lib/use-loaded";
+import type { PageProgress } from "@/lib/documents";
 
 import { PageNotes } from "./page-notes";
 import { type PageChoice, usePageChoice } from "./use-page-choice";
+import { useResults } from "./use-results";
 
 interface Check {
   result: "pass" | "fail" | "not_checked";
@@ -18,6 +19,12 @@ export interface Value {
   printed?: string | null;
   status: "confirmed" | "needs_review";
   checks?: Check[];
+}
+
+export interface Results {
+  complete: boolean;
+  invoices: Invoice[];
+  next: number | null;
 }
 
 type Line = Record<keyof typeof COLUMNS, Value>;
@@ -50,26 +57,37 @@ const REASONS = {
   not_read: "Not read",
 };
 
-/** What was read from one file, fetched when it is first shown. */
-export function Result({ documentId }: { documentId: string }) {
-  const { data, problem, reload } = useLoaded<{ invoices: Invoice[] }>(
-    `/documents/${documentId}/results`,
-  );
+/** What was read from one file so far. `version` changes when there may be more to fetch. */
+export function Result({
+  documentId,
+  pages: progress,
+  version,
+}: {
+  documentId: string;
+  pages: PageProgress[];
+  version: string;
+}) {
+  const { data, problem, reload } = useResults(documentId, version);
   const pages = usePageChoice(documentId, reload);
 
   if (problem) return <p role="alert">{problem}</p>;
   if (!data) return <p className="quiet">Loading…</p>;
-  const { invoices } = data;
+  const { invoices, complete } = data;
   return (
     <>
-      {invoices.length === 0 && <p>No invoices found in this file.</p>}
+      {complete && invoices.length === 0 && <p>No invoices found in this file.</p>}
+      {!complete && invoices.length > 0 && (
+        <p className="quiet">
+          These pages are finished. They may still be joined with pages that are being read.
+        </p>
+      )}
       {invoices.map((invoice, index) => (
         <section key={index} className="invoice" aria-label={`Invoice ${index + 1}`}>
           {invoices.length > 1 && <h2>Invoice {index + 1}</h2>}
           <Pages
             invoice={invoice}
             before={invoices[index - 1]}
-            busy={pages.busy}
+            busy={pages.busy || !complete}
             onChoose={pages.choose}
           />
           {pages.problem && <p role="alert">{pages.problem}</p>}
@@ -98,7 +116,7 @@ export function Result({ documentId }: { documentId: string }) {
         </section>
       ))}
       <PageNotes
-        documentId={documentId}
+        pages={progress}
         shown={new Set(invoices.flatMap((invoice) => invoice.pages))}
       />
     </>

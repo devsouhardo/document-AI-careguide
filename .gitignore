@@ -20,6 +20,10 @@ __pycache__/
 node_modules/
 .next/
 web/out/
+web/.next-e2e/
+web/.wrangler/
+web/e2e/report/
+web/e2e/results/
 web/next-env.d.ts
 *.tsbuildinfo
 

@@ -1,0 +1,16 @@
+# Browser tests
+
+`make e2e` builds the website and tests it in a real browser, at desktop and phone size. `make e2e E2E="-g reload"` runs only the tests with that in their name.
+
+Everything is the real thing (website, API, database, storage, queue and worker) except three outside services:
+
+| Service | In these tests |
+| --- | --- |
+| The AI and OCR | The real replies saved in `evals/runs`, found by the exact request |
+| Clerk | [`web/e2e/clerk.tsx`](../web/e2e/clerk.tsx), which signs in whoever the test names |
+
+[`scripts/e2e_api.py`](../scripts/e2e_api.py) puts these in place and starts the API with an empty database, `careguide_e2e`. The app itself has no test mode. A page without a saved reply fails, and never gets an invented one.
+
+- Every test is a new person, so tests can't see each other's files and can run at the same time.
+- `person.orders({ hold: [4], fail: [2] })` makes page 4 wait until told otherwise and page 2 fail. That is how a test looks at a file that is half read, without a fixed wait.
+- Nothing is retried. When a test fails, its screenshot, the step it stopped at and a full trace are in `web/e2e/results`. In CI they are in the `browser-tests` artifact.
