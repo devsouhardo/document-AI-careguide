@@ -18,6 +18,7 @@ from app.settings import get_settings
 
 MODEL = "gemini-3.1-flash-lite"
 PROMPT = "read-invoice-v1"
+SCAN_PROMPT = "read-scan-v1"
 FOLDER = Path(__file__).resolve().parents[2] / "prompts"
 URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse"
@@ -50,12 +51,17 @@ def prompt(name: str = PROMPT) -> str:
     return (FOLDER / f"{name}.md").read_text()
 
 
-def build(text: str, image: bytes, most_tokens: int = MOST_TOKENS) -> dict[str, Any]:
-    """The whole request. The page's text is one JSON string, so it can't pose as our words."""
+def build(text: str | None, image: bytes, most_tokens: int = MOST_TOKENS) -> dict[str, Any]:
+    """The whole request. The page's text is one JSON string, so it can't pose as our words.
+
+    A scan has no text of its own. What OCR read is never sent, because the AI could copy a wrong
+    digit from it, and comparing the two would then prove nothing."""
     picture = {
         "inlineData": {"mimeType": "image/webp", "data": base64.b64encode(image).decode()},
         "mediaResolution": {"level": "MEDIA_RESOLUTION_HIGH"},
     }
+    if text is None:
+        return wrap(SCAN_PROMPT, [picture], PageReply, most_tokens)
     words = {"text": json.dumps({"page_text": text}, ensure_ascii=False)}
     return wrap(PROMPT, [picture, words], PageReply, most_tokens)
 

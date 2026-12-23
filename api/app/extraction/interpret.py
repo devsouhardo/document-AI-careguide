@@ -1,13 +1,15 @@
 """Turns what the AI copied from one page into the agreed format.
 
-The AI's word is not enough: a number that isn't in the page's own text is not accepted.
+The AI's word is not enough. A number that isn't in the page's own text is not accepted, and on a
+scan, where that text is only OCR's reading, both readings are compared.
 """
 
 from collections.abc import Callable, Sequence
 from typing import Any
 
+from app.checks import readings
 from app.extraction import values
-from app.extraction.places import Places, around, nearest, overlap, same_row, under
+from app.extraction.places import Places, around, nearest, overlap, under
 from app.extraction.reply import Cell, Line, PageInvoice, PageReply
 from app.files.page import Word
 from app.schema.result import (
@@ -34,6 +36,7 @@ def interpret(reply: PageReply, words: Sequence[Word], page: int) -> tuple[Invoi
 class _Reader:
     def __init__(self, copied: PageInvoice, places: Places, page: int, shared: bool) -> None:
         self.copied, self.places, self.page = copied, places, page
+        self.is_scan = any(word.confidence is not None for word in places.words)
         numbers: list[Cell] = [copied.subtotal, copied.tax, copied.total]
         for line in copied.lines:
             numbers += [line.quantity, line.unit_price, line.amount]
@@ -80,7 +83,7 @@ class _Reader:
         labels = self._find(cell.label)
         # Without a label, the first place that shows it, which for a name is the heading.
         box = nearest(labels, options) or (options[0] if options else None)
-        return self._field(cell, cell.label, convert, box, bool(options))
+        return self._field(cell, cell.label, convert, box, bool(options), labels)
 
     def _lines(self) -> tuple[LineItem, ...]:
         columns = self.copied.columns
@@ -97,15 +100,18 @@ class _Reader:
                     values.words,
                     row,
                     row is not None,
+                    headings["description"],
                 )
             }
             for name in ("quantity", "unit_price", "amount"):
                 cell = getattr(line, name)
                 options = self._find(cell.printed)
-                beside = [box for box in options if row and same_row(row, box)]
+                beside = [box for box in options if row and self.places.same_row(row, box)]
                 box = under(headings[name], beside) or self._by_order(name, beside)
                 label = getattr(columns, name)
-                found[name] = self._field(cell, label, self._amount, box, bool(options))
+                found[name] = self._field(
+                    cell, label, self._amount, box, bool(options), headings[name], row
+                )
             items.append(LineItem.model_validate(found))
         return tuple(items)
 
@@ -130,11 +136,16 @@ class _Reader:
         convert: Callable[[str], Any],
         box: Box | None,
         on_page: bool,
+        labels: Sequence[Box],
+        row: Box | None = None,
     ) -> Field:
         if cell.printed is None:
             return self._empty(cell.why_empty or "unreadable", label)
+        checks: tuple[Check, ...] = ()
         is_number = convert == self._amount
-        if is_number and not on_page:
+        if self.is_scan:
+            checks, box = self._compare(cell.printed, box, labels, row)
+        elif is_number and not on_page:
             # The page's own text is exact, so this was calculated or made up. Say so, and drop it.
             shown = values.words(cell.printed)[:40]
             return self._empty(
@@ -152,11 +163,22 @@ class _Reader:
             value = convert(cell.printed)
         except values.Unclear:
             return EmptyValue(
-                reason="unclear", printed=cell.printed, label=label, place=place, checks=()
+                reason="unclear", printed=cell.printed, label=label, place=place, checks=checks
             )
         return PrintedValue[Any](
-            printed=cell.printed, value=value, label=label, place=place, checks=()
+            printed=cell.printed, value=value, label=label, place=place, checks=checks
         )
+
+    def _compare(
+        self, printed: str, box: Box | None, labels: Sequence[Box], row: Box | None
+    ) -> tuple[tuple[Check, ...], Box | None]:
+        """Hold the AI's reading against OCR's at the same spot. The AI's is kept, and flagged when
+        they differ, because either may be the wrong one."""
+        if box:
+            return (readings.agree(printed, self.places.within(box)),), box
+        other = self.places.similar(printed, labels, row)
+        seen, place = other or (None, None)
+        return (readings.differ(printed, seen),), place
 
     @staticmethod
     def _empty(reason: Any, label: str | None, *checks: Check) -> EmptyValue:

@@ -36,9 +36,11 @@ def extract_page(job: Job) -> Save:
         # A blank page. There is nothing to ask about.
         return lambda db: None
     image = bucket().blob(image_key(job.document_id, job.page_number)).download_as_bytes(timeout=30)
-    request = gemini.build(page["text"], image)
-    reply = _reply(job, request, gemini.PROMPT, PageReply)
-    doubtful = page["text_source"] == "digital" and sees_other_amounts(reply, page["text"])
+    digital = page["text_source"] == "digital"
+    request = gemini.build(page["text"] if digital else None, image)
+    prompt = gemini.PROMPT if digital else gemini.SCAN_PROMPT
+    reply = _reply(job, request, prompt, PageReply)
+    doubtful = digital and sees_other_amounts(reply, page["text"])
 
     def save(db: Connection) -> None:
         db.execute(

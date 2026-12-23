@@ -12,7 +12,7 @@ After a page has been [read](files.md), an AI copies the values from it. It may 
 
 ## The request
 
-[`gemini.py`](../api/app/extraction/gemini.py) sends one page at a time to Gemini 3.1 Flash-Lite: the picture, the page's text, and the instructions. The reply must fit [`reply.py`](../api/app/extraction/reply.py), which holds, for each value, the text as printed, the label beside it, and why it is empty. There is no field for a converted or calculated value.
+[`gemini.py`](../api/app/extraction/gemini.py) sends one page at a time to Gemini 3.1 Flash-Lite: the picture, the page's text, and the instructions. A scan has only the picture, see [below](#two-readings-of-a-scan). The reply must fit [`reply.py`](../api/app/extraction/reply.py), which holds, for each value, the text as printed, the label beside it, and why it is empty. There is no field for a converted or calculated value.
 
 A page can have several invoices, or none.
 
@@ -25,7 +25,17 @@ The reply is streamed. Google's free tier is sometimes busy: requests are refuse
 - **A number that isn't in the page's own text.** The AI worked it out or made it up. The value becomes empty, with a failed `on_page` check that says what the AI gave.
 - **Text with two meanings.** `03/04/2026`, `$` and `1.234` stay `unclear`, unless the invoice's other numbers show which decimal mark it uses.
 
-A scan's text comes from [OCR](files.md#scans-and-photos), and is used in the same way.
+## Two readings of a scan
+
+[OCR](files.md#scans-and-photos) gives a scan its text, and OCR misreads digits. If the AI saw that text it could copy the mistake, and finding the value in the same text would then prove nothing. So a scan is sent to the AI **as a picture only**, and [`readings.py`](../api/app/checks/readings.py) compares what it copied with OCR's words at the same spot:
+
+| The `two_readings` check | When |
+| --- | --- |
+| Passes | Both read the same, and OCR is at least 80% sure |
+| Fails, "The AI read 8,150, but OCR read 3,150" | They differ, or OCR has nothing there. The AI's reading is kept, because either may be wrong |
+| Fails, "both read 3,150, but OCR is only 61% sure" | They could be making the same mistake |
+
+A pass says the text was read right, not that it is the right text for the field, so it doesn't confirm a value alone. On a tilted scan, rows are followed at the angle that OCR's words show.
 
 ## Instructions hidden in a document
 
