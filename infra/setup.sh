@@ -21,7 +21,7 @@ retry() { for _ in 1 2 3 4 5 6; do "$@" >/dev/null && return; sleep 5; done; ret
 
 g services enable run.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com \
 	storage.googleapis.com iamcredentials.googleapis.com sts.googleapis.com \
-	documentai.googleapis.com
+	documentai.googleapis.com cloudscheduler.googleapis.com
 
 for name in careguide-app careguide-deploy; do
 	have iam service-accounts describe "$name@$PROJECT.iam.gserviceaccount.com" ||
@@ -92,6 +92,14 @@ g run services add-iam-policy-binding careguide-api --region="$REGION" \
 	--member=allUsers --role=roles/run.invoker >/dev/null
 retry g run jobs add-iam-policy-binding careguide-worker --region="$REGION" \
 	--member="serviceAccount:$APP" --role=roles/run.invoker
+
+# Goes on with files that waited for Google's daily limits, which reset at midnight Pacific time.
+daily=(careguide-daily --location="$REGION" --schedule='5 0 * * *' --time-zone=America/Los_Angeles
+	--uri="https://run.googleapis.com/v2/projects/$PROJECT/locations/$REGION/jobs/careguide-worker:run"
+	--http-method=POST --oauth-service-account-email="$APP")
+verb=update
+have scheduler jobs describe careguide-daily --location="$REGION" || verb=create
+g scheduler jobs "$verb" http "${daily[@]}" >/dev/null
 
 # GitHub signs in with a short-lived token, and only from main of this repo.
 have iam workload-identity-pools describe github --location=global ||

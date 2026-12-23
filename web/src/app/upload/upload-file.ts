@@ -6,6 +6,9 @@ export interface StoredDocument {
   status: "uploading" | "processing" | "done" | "failed";
   page_count: number | null;
   error: string | null;
+  /** Set while the file waits for a daily limit to reset. */
+  paused_until?: string | null;
+  paused_why?: string | null;
 }
 
 interface Begun {
@@ -24,6 +27,8 @@ export type Progress =
   | { step: "failed"; message: string; canRetry: boolean };
 
 const LOOK_AGAIN_MS = 2000;
+/** A paused file can take until tomorrow, and each look keeps the database awake. */
+const LOOK_AGAIN_PAUSED_MS = 30 * 60 * 1000;
 
 /** Takes one file from the browser to finished. It never throws: `report` hears how it ends. */
 export async function uploadFile(
@@ -75,7 +80,7 @@ export async function finished(
 ): Promise<StoredDocument> {
   while (document.status === "processing") {
     waiting?.(document);
-    await pause(LOOK_AGAIN_MS, signal);
+    await pause(document.paused_until ? LOOK_AGAIN_PAUSED_MS : LOOK_AGAIN_MS, signal);
     document = await api<StoredDocument>(`/documents/${document.id}`, { signal });
   }
   return document;

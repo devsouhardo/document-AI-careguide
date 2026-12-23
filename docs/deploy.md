@@ -7,6 +7,7 @@ A push to `main` runs every check, then deploys. If any check fails, the deploy 
 | Website | Cloudflare Workers, static files only | [`web/wrangler.jsonc`](../web/wrangler.jsonc) |
 | API | Cloud Run service `careguide-api` | [`deploy.yml`](../.github/workflows/deploy.yml) |
 | Background work and migrations | Cloud Run job `careguide-worker`, same image as the API | [`deploy.yml`](../.github/workflows/deploy.yml) |
+| Daily start, for files that waited for a limit | Cloud Scheduler job `careguide-daily` | [`infra/setup.sh`](../infra/setup.sh) |
 | Files | A private Cloud Storage bucket | [`infra/setup.sh`](../infra/setup.sh) |
 | Database | Neon, Postgres 17, in the same area as the API | Neon console |
 
@@ -21,9 +22,10 @@ The order is: build one image, update the job, migrate the database, read one dr
 | API | At most 2 instances, none when idle | `deploy.yml` |
 | Background job | 1 task, 30 minutes, 1 retry | `deploy.yml` |
 | Reading scans | 900 pages a month, counted by the app. The first 1,000 are free, and this service can't have a spend cap | `ocr_pages_a_month` in [`settings.py`](../api/app/settings.py) |
+| Reading with AI | The key has no billing. The app [counts requests](jobs.md#staying-inside-the-free-limits) and pauses at Google's free limits | `ai_limits` and `pages_a_day_each` in the same file |
 | Images | Deleted after a day, except the latest 3 | [`infra/image-cleanup.json`](../infra/image-cleanup.json) |
 
-Neon sleeps after 5 idle minutes. Nothing polls it: the job starts on upload and exits when no work is left, and `/health` never touches it.
+Neon sleeps after 5 idle minutes. Nothing polls it: the job starts on upload and once a day, and exits when no work is left, and `/health` never touches it.
 
 ## Who can do what
 

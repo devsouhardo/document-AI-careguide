@@ -10,7 +10,8 @@ from app.documents.uploads import remove_unfinished
 from app.extraction import steps as extraction
 from app.files import steps as files
 from app.jobs import Job, JobError, Step, start_worker
-from app.jobs.queue import TRIES, claim, fail, finish, next_due
+from app.jobs.limits import Paused
+from app.jobs.queue import TRIES, claim, fail, finish, next_due, pause
 
 log = logging.getLogger("worker")
 
@@ -32,6 +33,9 @@ STEPS: Mapping[str, Step] = {
 SHIFT = timedelta(minutes=20)
 # The longest sleep before looking again, in case another worker finished what was left.
 NAP = timedelta(seconds=10)
+# A longer wait means that a daily limit is reached. Don't keep the database awake for that: the
+# daily start in infra/setup.sh goes on with the work.
+PATIENCE = timedelta(minutes=5)
 
 
 def run(known: Mapping[str, Step] = STEPS, shift: timedelta = SHIFT) -> int:
@@ -44,6 +48,9 @@ def run(known: Mapping[str, Step] = STEPS, shift: timedelta = SHIFT) -> int:
         wait = next_due()
         if wait is None:
             log.info("No work left. Tasks done: %d", done)
+            return done
+        if wait > PATIENCE:
+            log.info("The rest waits for a limit to reset. Tasks done: %d", done)
             return done
         if time.monotonic() >= ends:
             log.info("Handing over to a new worker. Tasks done: %d", done)
@@ -66,6 +73,10 @@ def _do(job: Job, known: Mapping[str, Step]) -> bool:
         if job.kind not in known:
             raise JobError("This version can't do this step", retry=False)
         saved = finish(job, known[job.kind](job))
+    except Paused as reason:
+        log.info("%s: paused until %s, %s", name, reason.until, reason)
+        pause(job, reason)
+        return False
     except JobError as error:
         log.warning("%s: %s", name, error)
         fail(job, str(error), retry=error.retry)

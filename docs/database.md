@@ -29,10 +29,11 @@ Tests use their own databases, named `careguide_test_...`, which are rebuilt on 
 | `sheets` | What became of each sheet of a spreadsheet, and the rows that weren't used |
 | `ocr_results` | Which pictures were already read, and by which document |
 | `usage_counts` | How much of each free allowance is used. Shared by everyone, so it has no owner |
+| `ai_limits` | What each AI model may still be asked, and until when it is paused. No owner either |
 
 ## Rules
 
-- **Every row has an owner**, except in `usage_counts`. Foreign keys include `owner_id`, so the database refuses a row whose parent belongs to someone else.
+- **Every row has an owner**, except in `usage_counts` and `ai_limits`. Foreign keys include `owner_id`, so the database refuses a row whose parent belongs to someone else.
 - **Money is `exact_decimal`**: `numeric` without `NaN` or infinity. It keeps every digit, including trailing zeros. The only floating-point columns are positions and page sizes.
 - **An empty value is `NULL`** in `invoices` or `line_items`, and its `evidence` row says why. It is never `0`.
 - **Files, page images and word positions stay in storage.** The free database holds 1 GB; page text and results are all it keeps.
@@ -76,6 +77,13 @@ erDiagram
         integer output_tokens
         integer duration_ms
         timestamp_with_time_zone created_at
+    }
+    ai_limits {
+        text model
+        timestamp_with_time_zone[] recent
+        timestamp_with_time_zone paused_until
+        text paused_why
+        integer refusals
     }
     check_results {
         uuid id
@@ -127,6 +135,8 @@ erDiagram
         text error
         timestamp_with_time_zone created_at
         timestamp_with_time_zone finished_at
+        timestamp_with_time_zone paused_until
+        text paused_why
     }
     evidence {
         uuid id

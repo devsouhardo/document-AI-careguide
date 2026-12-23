@@ -144,7 +144,6 @@ def test_a_reply_in_another_shape_is_not_used(text: str) -> None:
 @pytest.mark.parametrize(
     ("status", "reply", "retry"),
     [
-        (429, {}, True),
         (503, {}, True),
         (400, {}, False),
         (200, {}, True),
@@ -314,7 +313,7 @@ def asked(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     requests: list[dict[str, Any]] = []
 
     def ask(request: dict[str, Any], shape: object, model: str | None = None) -> gemini.Answer:
-        if model is None:
+        if model == gemini.MODEL:
             requests.append(request)
         return answer("normal")
 

@@ -49,7 +49,10 @@ let complete: (name: string) => Reply;
 beforeEach(() => {
   FakeStorage.requests = [];
   FakeStorage.answer = (request) => request.finish(200);
-  begin = (name) => ({ id: name, upload: { url: `https://storage/${name}`, headers: { "X-A": "1" } } });
+  begin = (name) => ({
+    id: name,
+    upload: { url: `https://storage/${name}`, headers: { "X-A": "1" } },
+  });
   complete = (name) => [200, { id: name, status: "done", page_count: 2, error: null }];
   vi.stubGlobal("XMLHttpRequest", FakeStorage);
   vi.stubGlobal(
@@ -59,7 +62,10 @@ beforeEach(() => {
       const id = url.split("/")[4];
       const [status, body] = id
         ? complete(id)
-        : [201, JSON.parse(String(init.body)).files.map((f: { filename: string }) => begin(f.filename))];
+        : [
+            201,
+            JSON.parse(String(init.body)).files.map((f: { filename: string }) => begin(f.filename)),
+          ];
       return new Response(JSON.stringify(body), { status });
     }),
   );
@@ -97,7 +103,9 @@ test("one file that fails leaves the other four alone", async () => {
 test("files can be dropped, and each gets its own link and headers", async () => {
   render(<Uploader />);
   const target = screen.getByText("or drop them here").parentElement as HTMLElement;
-  fireEvent.drop(target, { dataTransfer: { files: [new File(["a"], "a.pdf"), new File(["b"], "b.pdf")] } });
+  fireEvent.drop(target, {
+    dataTransfer: { files: [new File(["a"], "a.pdf"), new File(["b"], "b.pdf")] },
+  });
 
   await waitFor(() => expect(screen.getAllByText("Done, 2 pages")).toHaveLength(2));
   expect(FakeStorage.sentTo("a.pdf")).toHaveLength(1);
@@ -151,9 +159,21 @@ test("a file already in storage carries on after a lost answer", async () => {
 });
 
 test.each<[string, Reply, string]>([
-  ["a file that can't be read", [200, { status: "failed", error: "This file is locked" }], "This file is locked"],
-  ["pages that failed", [200, { status: "done", page_count: 5, error: "Partly done. Page 4 could not be read" }], "Partly done. Page 4 could not be read"],
-  ["a refusal", [503, { detail: "Processing can't start right now. Try again" }], "Processing can't start right now. Try again"],
+  [
+    "a file that can't be read",
+    [200, { status: "failed", error: "This file is locked" }],
+    "This file is locked",
+  ],
+  [
+    "pages that failed",
+    [200, { status: "done", page_count: 5, error: "Partly done. Page 4 could not be read" }],
+    "Partly done. Page 4 could not be read",
+  ],
+  [
+    "a refusal",
+    [503, { detail: "Processing can't start right now. Try again" }],
+    "Processing can't start right now. Try again",
+  ],
   ["an answer without a reason", [500, null], "Something went wrong. Try again"],
 ])("shows the reason for %s", async (_name, reply, words) => {
   complete = () => reply;
@@ -178,4 +198,25 @@ test("keeps looking until reading has finished", async () => {
   await act(() => vi.advanceTimersByTimeAsync(4100));
   expect(state("a.pdf")).toBe("Done, 1 page");
   vi.useRealTimers();
+});
+
+test("a paused file says why, when it goes on, and that nothing is needed", async () => {
+  complete = () => [
+    200,
+    {
+      status: "processing",
+      paused_until: "2026-07-02T07:00:00Z",
+      paused_why: "Today's free AI readings are used up",
+    },
+  ];
+  render(<Uploader />);
+  choose("a.pdf");
+
+  const until = new Date("2026-07-02T07:00:00Z").toLocaleString(undefined, {
+    weekday: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const said = `Paused. Today's free AI readings are used up. It goes on by itself after ${until}`;
+  await waitFor(() => expect(state("a.pdf")).toBe(said));
 });

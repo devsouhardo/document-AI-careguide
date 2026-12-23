@@ -47,8 +47,8 @@ export function Uploader() {
         <p>or drop them here</p>
         <p className="quiet">PDF, JPG, PNG, TIFF, XLSX, XLS or CSV, up to 50 MB each</p>
         <p className="quiet">
-          Don&apos;t upload private documents yet. Google&apos;s free AI reads these files, and people
-          at Google may see them.
+          Don&apos;t upload private documents yet. Google&apos;s free AI reads these files, and
+          people at Google may see them.
         </p>
       </div>
       {uploads.length > 0 && (
@@ -86,7 +86,11 @@ function Row({
         {words(progress)}
       </span>
       {canCancel && (
-        <button type="button" aria-label={`Cancel ${file.name}`} onClick={() => onCancel(upload.key)}>
+        <button
+          type="button"
+          aria-label={`Cancel ${file.name}`}
+          onClick={() => onCancel(upload.key)}
+        >
           Cancel
         </button>
       )}
@@ -118,6 +122,15 @@ function Row({
   );
 }
 
+/** In the person's own time and language, such as "Thu 8:00 AM". */
+function moment(time: string): string {
+  return new Date(time).toLocaleString(undefined, {
+    weekday: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 function words(progress: Progress): string {
   switch (progress.step) {
     case "waiting":
@@ -126,8 +139,10 @@ function words(progress: Progress): string {
       return "Checking";
     case "sending":
       return `${Math.floor(progress.sent * 100)}% sent`;
-    case "reading":
-      return "Reading";
+    case "reading": {
+      const { paused_until: until, paused_why: why } = progress.document;
+      return until ? `Paused. ${why}. It goes on by itself after ${moment(until)}` : "Reading";
+    }
     case "canceled":
       return "Canceled";
     case "failed":

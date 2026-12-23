@@ -164,7 +164,7 @@ def test_a_scan_is_sent_as_a_picture_and_never_with_the_ocr_text(
     asked: list[dict[str, Any]] = []
 
     def ask(request: dict[str, Any], shape: object, model: str | None = None) -> gemini.Answer:
-        if model is None:
+        if model == gemini.MODEL:
             asked.append(request)
         return seen("8,150.00")
 

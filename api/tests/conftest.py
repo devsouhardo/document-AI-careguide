@@ -76,7 +76,7 @@ def no_ocr(monkeypatch: pytest.MonkeyPatch) -> None:
 def db() -> Iterator[Connection]:
     """A connection to an empty set of tables."""
     with connect(autocommit=True) as connection:
-        connection.execute("TRUNCATE documents, usage_counts CASCADE")
+        connection.execute("TRUNCATE documents, usage_counts, ai_limits CASCADE")
         yield connection
 
 

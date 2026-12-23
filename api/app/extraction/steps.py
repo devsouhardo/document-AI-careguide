@@ -23,8 +23,6 @@ from app.storage import bucket
 
 AMOUNTS = ("quantity", "unit_price", "amount")
 REREAD, CHECK_AGAIN, REREAD_HARD = "reread_page", "check_again", "reread_hard_page"
-# Google's free limit for the strongest model.
-HARDEST_A_DAY = 20
 
 
 def extract_page(job: Job) -> Save:
@@ -85,6 +83,12 @@ def _reread(job: Job, model: str) -> Save:
     request = gemini.for_model(request, model)
     try:
         _reply(job, request, prompt, PageReply, model)
+    except limits.Paused as pause:
+        # The file is complete without this reading, so it doesn't wait until tomorrow for it.
+        if pause.wait <= limits.SHORT:
+            raise
+        why = str(pause)
+        return lambda db: record(db, job, "reread_given_up", why)
     except JobError as error:
         if error.retry and job.attempts < TRIES:
             raise
@@ -155,7 +159,7 @@ def sees_other_amounts(reply: PageReply, text: str) -> bool:
 
 
 def _reply[R: BaseModel](
-    job: Job, request: dict[str, Any], prompt: str, shape: type[R], model: str | None = None
+    job: Job, request: dict[str, Any], prompt: str, shape: type[R], model: str = gemini.MODEL
 ) -> R:
     """The saved reply to exactly this request, or a new one."""
     fingerprint = gemini.fingerprint(request, model)
@@ -168,8 +172,7 @@ def _reply[R: BaseModel](
         ).fetchone()
     if known:
         return shape.model_validate_json(known["reply"])
-    if model == reread.HARDEST and not limits.reserve(model, limits.day(), HARDEST_A_DAY):
-        raise JobError("Today's readings by the strongest model are used up", retry=False)
+    limits.take_call(model)
     answer = gemini.ask(request, shape, model)
     # Saved at once, whatever happens next, so that no paid-for reply is lost or repeated.
     with connect() as db:
@@ -180,7 +183,7 @@ def _reply[R: BaseModel](
             "FROM documents WHERE id = %s ON CONFLICT DO NOTHING",
             [
                 job.page_number,
-                model or gemini.MODEL,
+                model,
                 prompt,
                 fingerprint,
                 answer.outcome,
@@ -191,6 +194,9 @@ def _reply[R: BaseModel](
                 job.document_id,
             ],
         )
+    if answer.limit:
+        raise limits.refused(model, for_today=answer.limit == "day")
+    limits.answered(model)
     if answer.problem:
         raise JobError(answer.problem, retry=answer.retry)
     return shape.model_validate_json(answer.text or "")
