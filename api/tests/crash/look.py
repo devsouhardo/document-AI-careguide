@@ -20,11 +20,12 @@ IDS = {"id", "document_id", "invoice_id", "line_item_id", "evidence_id", "correc
 }
 TIMES = {"created_at", "finished_at", "run_after", "claimed_until", "paused_until", "at"} | {
     "fresh_since",
+    "kept_until",
     "replaced_at",
     "dismissed_at",
 }
 # Not about one file. The tests look at the counts themselves.
-SHARED = {"schema_migrations", "usage_counts", "ai_limits"}
+SHARED = {"schema_migrations", "usage_counts", "ai_limits", "access_keys", "agent_calls"}
 
 type Seen = dict[str, Any]
 

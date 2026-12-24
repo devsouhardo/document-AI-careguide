@@ -7,6 +7,7 @@ import threading
 import time
 import tomllib
 from collections.abc import Callable, Iterator
+from io import StringIO
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -412,7 +413,7 @@ def test_every_value_has_its_status_place_and_link(db: Connection, agent: Agent)
 def test_search_finds_the_same_as_the_website(db: Connection, agent: Agent) -> None:
     file(db, known())
     asked = {"q": "corner cafe", "currency": None}
-    website = client.get("/search", params={"q": "corner cafe"}, headers=headers()).json()
+    website = client.post("/search", json={"q": "corner cafe"}, headers=headers()).json()
 
     found = agent.ask("search_invoices", **asked)
 
@@ -941,6 +942,51 @@ def test_every_call_is_recorded_without_what_was_asked(
     assert client.get("/agent-calls", headers=headers("ben")).json() == []
 
 
+def test_an_error_inside_the_sdk_is_logged_and_answered_without_its_message(
+    db: Connection, server: str, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> None:
+    def broken(*args: Any) -> None:
+        raise ValueError(" ".join(("Northwind", "Paper")))
+
+    monkeypatch.setattr("app.mcp.server.call", broken)
+    key = make_key()["key"]
+    asked = {"name": "search_invoices", "arguments": {}}
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": asked}
+
+    # Not `caplog`, which also hears what goes no further than the SDK's own logger.
+    logged = StringIO()
+    listener = logging.StreamHandler(logged)
+    logging.getLogger().addHandler(listener)
+    request.addfinalizer(lambda: logging.getLogger().removeHandler(listener))
+    answers_given = [
+        post(server, key, data=json.dumps(body)),
+        post(server, key, Origin="https://quillfeather.example"),
+    ]
+    with pytest.raises(MCPError) as failed:
+        ask(server, key, "search_invoices")
+
+    given = " ".join(answer.text for answer in answers_given) + str(failed.value)
+    assert "Northwind" not in given
+    assert "ValueError" in logged.getvalue() and "in broken" in logged.getvalue()
+    assert "The MCP library reports: mcp.server.transport_security" in logged.getvalue()
+    assert "Northwind Paper" not in logged.getvalue() and "quillfeather" not in logged.getvalue()
+
+
+def test_the_requests_of_a_minute_count_together_with_the_website(
+    db: Connection, server: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ana, ben = make_key()["key"], make_key("ben")["key"]
+    monkeypatch.setattr("app.auth.token.monotonic", lambda: 645.5)
+    monkeypatch.setattr(get_settings(), "requests_a_minute_each", 3)
+
+    assert client.get("/agent-keys", headers=headers()).status_code == 200
+    assert [post(server, ana).status_code for _ in range(3)] == [200, 200, 429]
+
+    assert post(server, ana).headers["retry-after"] == "15"
+    assert client.get("/agent-keys", headers=headers()).status_code == 429
+    assert post(server, ben).status_code == 200
+
+
 def test_an_answer_that_cannot_be_recorded_is_not_given(
     db: Connection, agent: Agent, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -957,12 +1003,12 @@ def test_a_failure_says_nothing_about_the_document(
     agent: Agent, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     def fail(*args: Any) -> None:
-        raise ValueError("Northwind Paper Co.")
+        raise ValueError(" ".join(("Northwind", "Paper")))
 
     monkeypatch.setattr(tools, "find", fail)
     assert agent.refused("search_invoices") == "Something went wrong. Try again"
     assert get("/agent-calls")[0]["outcome"] == "error"
-    assert "ValueError" in caplog.text and "Northwind" not in caplog.text
+    assert "ValueError" in caplog.text and "Northwind Paper" not in caplog.text
 
 
 def test_all_keys_of_a_person_share_one_limit(

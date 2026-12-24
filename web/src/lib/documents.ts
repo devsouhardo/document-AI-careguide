@@ -11,6 +11,8 @@ export interface StoredDocument {
   paused_until?: string | null;
   paused_why?: string | null;
   to_review: number;
+  /** Within a day after this it is deleted. */
+  kept_until: string;
 }
 
 export interface PageProgress {
@@ -88,6 +90,11 @@ export function tries(attempts: number): string {
 
 export function count(number: number, what: string): string {
   return `${number} ${what}${number === 1 ? "" : "s"}`;
+}
+
+/** The day in the person's own time and language, such as "31 December". */
+export function day(time: string): string {
+  return new Date(time).toLocaleDateString(undefined, { day: "numeric", month: "long" });
 }
 
 /** In the person's own time and language, such as "Thu 8:00 AM". */

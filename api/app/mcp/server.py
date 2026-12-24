@@ -6,6 +6,7 @@ There are no sessions, so any instance can answer any of them.
 
 import json
 import logging
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -33,7 +34,9 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.types import Receive, Scope, Send
 
+from app.auth import token
 from app.jobs import limits
+from app.logs import where
 from app.mcp import hidden, keys
 from app.mcp.answers import MOST, NOTICE
 from app.mcp.guesses import address_of
@@ -54,6 +57,21 @@ INSTRUCTIONS = (
     "couldn't confirm. These tools show one person's own files. They can't approve or change "
     f"a value. {NOTICE}"
 )
+
+
+class FromTheSdk(logging.Handler):
+    """Logs where something happened in the SDK, in our own words. The SDK itself would log the
+    message of an error, and names that a caller made up."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        error = sys.exception()
+        what = where(error) if error else f"{record.name}, line {record.lineno}"
+        log.log(record.levelno, "The MCP library reports: %s", what)
+
+
+_sdk = logging.getLogger("mcp")
+_sdk.addHandler(FromTheSdk(logging.WARNING))
+_sdk.propagate = False
 
 type Context = ServerRequestContext[Any, Request]
 
@@ -83,13 +101,20 @@ class Agents:
                 headers={"Retry-After": "60"},
             )
         except psycopg.Error as error:
-            log.error("A key could not be checked: %s", type(error).__name__)
+            log.error("A key could not be checked: %s", where(error))
             return JSONResponse({"detail": "Keys can't be checked right now"}, 503)
         if who is None:
             return JSONResponse(
                 {"detail": "This needs an access key that still works. Make one on the website"},
                 401,
                 headers={"WWW-Authenticate": "Bearer"},
+            )
+        # The same count as on the website, so that a key gives nobody more.
+        if wait := token.pace.wait(who.owner):
+            return JSONResponse(
+                {"detail": "Too many requests. Wait a minute and try again"},
+                429,
+                headers={"Retry-After": str(wait)},
             )
         request.state.caller = who
         return None
@@ -164,7 +189,7 @@ def call(who: keys.Caller, name: str, arguments: dict[str, Any]) -> CallToolResu
         outcome, result = _answer(who, name, arguments)
         keys.record(who, known, outcome)
     except psycopg.Error as error:
-        log.error("A call could not be counted or recorded: %s", type(error).__name__)
+        log.error("A call could not be counted or recorded: %s", where(error))
         return _problem(FAILED)
     if result is None:
         raise MCPError(INVALID_PARAMS, "There is no such tool")
@@ -207,7 +232,7 @@ def _answer(
         return "refused", _problem("This can't be answered")
     except Exception as error:
         # Not its message, which could hold what a document says.
-        log.error("%s failed: %s", name, type(error).__name__)
+        log.error("%s failed: %s", name, where(error))
         return "error", _problem(FAILED)
     return "ok", CallToolResult(content=[TextContent(text=text)], structured_content=shown)
 

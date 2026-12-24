@@ -6,7 +6,7 @@ An AI agent such as Claude Code or Cursor can search and compare a person's file
 
 | Tool | Answers | Same as on the website |
 | --- | --- | --- |
-| `search_invoices` | Invoices by words, meaning and filters | `GET /search` |
+| `search_invoices` | Invoices by words, meaning and filters | `POST /search` |
 | `get_document` | A file: how far it has got, its invoices, what wasn't read | `GET /documents/{id}` and its results |
 | `get_invoice` | One invoice with its lines and doubts | the results of the file |
 | `list_review_items` | What a person should still check, in one file or all | the review page |
@@ -39,9 +39,9 @@ Each one in [`tools.py`](../api/app/mcp/tools.py) calls the functions behind the
 
 ## Limits and history
 
-All keys of a person together may make 2,000 calls a day (`agent_calls_a_day_each` in [`settings.py`](../api/app/settings.py)). Every call counts, also one of a tool that doesn't exist. The limits on searches count as well.
+All keys of a person together may make 2,000 calls a day (`agent_calls_a_day_each` in [`settings.py`](../api/app/settings.py)). Every call counts, also one of a tool that doesn't exist. The limits on searches count as well, and so does the limit on requests in a minute, which the website and all keys share: over it, the answer is `429` and says how long to wait.
 
-Each call is kept in `agent_calls` with its key, tool, outcome and time, before the answer is given. What was asked, what was answered and which file it was about aren't kept. Of the calls over the limit, only the first of a day is kept. After 90 days a call is removed, by the next ones that anyone's agent makes. The logs hold only the kind of an error. The page shows the latest 50.
+Each call is kept in `agent_calls` with its key, tool, outcome and time, before the answer is given. What was asked, what was answered and which file it was about aren't kept. Of the calls over the limit, only the first of a day is kept. After 90 days a call is removed, by the next ones that anyone's agent makes. The logs hold only the kind of an error and where in the code it happened. That goes for the SDK too, whose own log lines are replaced. The page shows the latest 50.
 
 ## Transport
 

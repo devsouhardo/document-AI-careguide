@@ -32,15 +32,16 @@ Tests use their own databases, named `careguide_test_...`, which are rebuilt on 
 | `access_keys` | The hash of each key that a person made for an [agent](mcp.md) |
 | `agent_calls` | Which tool an agent called and how that ended. It names no document |
 | `usage_counts` | How much of each free allowance is used. Shared by everyone, so it has no owner |
+| `deletions` | The IDs of deleted files whose folder in storage may not be empty yet. No owner, and nothing about the file |
 | `ai_limits` | What each AI model may still be asked, and until when it is paused. No owner either |
 
 ## Rules
 
-- **Every row has an owner**, except in `usage_counts` and `ai_limits`. Foreign keys include `owner_id`, so the database refuses a row whose parent belongs to someone else.
+- **Every row has an owner**, except in `usage_counts`, `ai_limits` and `deletions`. Foreign keys include `owner_id`, so the database refuses a row whose parent belongs to someone else.
 - **Money is `exact_decimal`**: `numeric` without `NaN` or infinity. It keeps every digit, including trailing zeros. The only floating-point columns are positions and page sizes.
 - **An empty value is `NULL`** in `invoices` or `line_items`, and its `evidence` row says why. It is never `0`.
 - **Files, page images and word positions stay in storage.** The free database holds 1 GB; page text and results are all it keeps.
-- **Deleting a document deletes everything about it.** Deleting only its invoices, as reprocessing does, keeps the corrections.
+- **Deleting a document deletes everything about it.** Only [`deletion.py`](../api/app/documents/deletion.py) does that, because its [folder in storage](security.md#deleting) has to go too. Deleting only its invoices, as reprocessing does, keeps the corrections.
 
 The [result format](result-format.md) explains `kind`, `reason`, `status` and the checks.
 
@@ -152,6 +153,11 @@ erDiagram
         text place_field
         boolean placed
         timestamp_with_time_zone dismissed_at
+    }
+    deletions {
+        uuid document_id
+        timestamp_with_time_zone deleted_at
+        timestamp_with_time_zone erased_at
     }
     documents {
         uuid id

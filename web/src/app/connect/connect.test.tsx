@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { AccessKey, AgentCall } from "@/lib/agents";
@@ -105,6 +105,48 @@ test("asks once for two clicks, and says that a comparison is saved", async () =
   fireEvent.click(screen.getByRole("button", { name: "Make a key" }));
   await screen.findByRole("region", { name: /Copy the key/ });
   expect(sent).toHaveLength(1);
+});
+
+const later = (seconds: string) =>
+  Response.json({ detail: "Too many requests" }, { status: 429, headers: { "Retry-After": seconds } });
+
+test("waits its turn when there were too many requests, and makes one key", async () => {
+  refuse = later("0.05");
+  render(<ConnectView />);
+  make();
+  await waitFor(() => expect(sent).toHaveLength(1));
+  const button = screen.getByRole("button", { name: "Make a key" });
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(button);
+  refuse = null;
+
+  await screen.findByRole("region", { name: /Copy the key/ });
+  expect(sent).toHaveLength(2);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(button.getAttribute("aria-disabled")).toBe("false");
+});
+
+test("makes no key for somebody who left while it waited, but still cancels one", async () => {
+  const wait = () => new Promise((done) => setTimeout(done, 150));
+  refuse = later("0.05");
+  const { unmount } = render(<ConnectView />);
+  make();
+  await waitFor(() => expect(sent).toHaveLength(1));
+  unmount();
+  refuse = null;
+  await wait();
+  expect(sent).toHaveLength(1);
+
+  keys = [laptop];
+  refuse = later("0.05");
+  const again = render(<ConnectView />);
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel key “Laptop”" }));
+  await waitFor(() => expect(sent).toHaveLength(2));
+  again.unmount();
+  refuse = null;
+  await wait();
+  expect(sent.at(-1)).toEqual(["DELETE", "/agent-keys/a", null]);
+  expect(keys).toEqual([]);
 });
 
 test("lists the calls with how each one ended", async () => {

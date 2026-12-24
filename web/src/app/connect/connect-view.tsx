@@ -18,6 +18,12 @@ export function ConnectView() {
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const list = useRef<HTMLHeadingElement>(null);
+  const here = useRef<AbortController>(null);
+  useEffect(() => {
+    const control = new AbortController();
+    here.current = control;
+    return () => control.abort();
+  }, []);
 
   const attempt = async (work: () => Promise<void>) => {
     if (busy) return;
@@ -39,7 +45,10 @@ export function ConnectView() {
     const { name, access } = Object.fromEntries(new FormData(form));
     void attempt(async () => {
       const body = JSON.stringify({ name, access });
-      setMade(await api<MadeKey>("/agent-keys", { method: "POST", body }));
+      // A request can wait up to a minute for its turn. Without this, somebody who left by then
+      // would get a key that nobody ever saw. A cancellation does go on.
+      const signal = here.current?.signal;
+      setMade(await api<MadeKey>("/agent-keys", { method: "POST", body, signal }));
       form.reset();
     });
   };

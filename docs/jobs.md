@@ -19,6 +19,8 @@ When a file has no task left, it becomes `done`. Its `error` names any pages tha
 
 The worker exits when no work is left or the rest waits for a daily limit, so nothing keeps the database awake. After 20 minutes it starts its own replacement and exits, because Cloud Run stops a job after 30. `make worker` runs one by hand.
 
+Beside the tasks, every worker [deletes old files](security.md#deleting).
+
 ## Several tasks at once
 
 One worker has 4 threads (`tasks_at_once` in [`settings.py`](../api/app/settings.py)). Each one claims a task, does it and saves it, then takes the next.
@@ -64,7 +66,7 @@ def count_words(job: Job) -> Save:
 
 - It must finish well inside the 3-minute claim, so give every outside call a timeout.
 - It runs beside other steps, so it can't keep anything in a global. If it opens the file or loads every page, add it to `ALONE`.
-- It may run more than once. Anything it writes outside the database must be safe to repeat.
+- It may run more than once. Anything it writes outside the database must be safe to repeat, and belongs in the file's `folder(...)`, or it would stay when the file is deleted.
 - Call `limits.take_call(model)` before any AI request. Let its `Paused` through.
 - Raise `JobError("plain words", retry=...)` for a failure a person should understand. Never quote the file in it.
 - To queue the next step, call `add(...)` in the function that saves.

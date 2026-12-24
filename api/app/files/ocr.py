@@ -20,7 +20,7 @@ from app.jobs.limits import month, reserve
 from app.jobs.queue import FRESH_SINCE
 from app.schema.result import Box
 from app.settings import get_settings
-from app.storage import bucket
+from app.storage import bucket, folder
 
 NAME = "document_ai"
 # Kept with every result. A new version means that saved results aren't used again.
@@ -52,7 +52,7 @@ def read(job: Job, page: PageContent) -> PageContent:
     with connect() as db:
         db.execute(
             "INSERT INTO ocr_results (owner_id, document_id, content_hash) "
-            "SELECT owner_id, id, %s FROM documents WHERE id = %s "
+            "SELECT owner_id, id, %s FROM documents WHERE id = %s FOR KEY SHARE "
             "ON CONFLICT (document_id, content_hash) DO UPDATE SET created_at = now()",
             [fingerprint, job.document_id],
         )
@@ -183,4 +183,4 @@ def _saved(job: Job, fingerprint: str) -> PageContent | None:
 
 
 def _key(document: object, fingerprint: str) -> str:
-    return f"documents/{document}/ocr/{fingerprint}.json"
+    return f"{folder(document)}ocr/{fingerprint}.json"

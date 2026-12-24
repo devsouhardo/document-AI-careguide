@@ -18,4 +18,5 @@ One page per subject, added by the issue that builds it:
 | [`review.md`](review.md) | #38 |
 | [`comparisons.md`](comparisons.md) | #42, #43 |
 | [`search.md`](search.md) | #45 |
+| [`security.md`](security.md) | #46 |
 | [`mcp.md`](mcp.md) | #48 |

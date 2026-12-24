@@ -7,11 +7,11 @@ task, not the worker.
 import contextlib
 import logging
 import multiprocessing
+import os
 import resource
 import signal
 import sys
 import threading
-import traceback
 from collections.abc import Callable
 from multiprocessing.connection import Connection
 from multiprocessing.context import SpawnProcess
@@ -19,6 +19,7 @@ from typing import Any
 
 from app.files.page import UnreadableFile
 from app.jobs import JobError
+from app.logs import where
 
 log = logging.getLogger("files")
 
@@ -92,6 +93,11 @@ def _ready() -> Connection:
 def _serve(pipe: Connection, memory: int) -> None:
     """What runs in the other process: one piece of work after another."""
     signal.signal(signal.SIGINT, signal.SIG_IGN)
+    # The libraries warn about a file with its own words, such as the value of a cell, and this
+    # process has nothing else to say: what happens goes back through the pipe.
+    with open(os.devnull, "w") as nowhere:
+        os.dup2(nowhere.fileno(), 1)
+        os.dup2(nowhere.fileno(), 2)
     if sys.platform == "linux":
         resource.setrlimit(resource.RLIMIT_DATA, (memory, memory))
     # The worker went away when nothing more can be received.
@@ -118,5 +124,4 @@ def _outcome(work: Callable[..., Any], args: tuple[object, ...]) -> tuple[str, A
         return "memory", None
     except Exception as error:
         # An error's message may quote the file, so keep only its type and where it happened.
-        where = "".join(traceback.format_tb(error.__traceback__))
-        return "error", f"{type(error).__name__}\n{where}"
+        return "error", where(error)

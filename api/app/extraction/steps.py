@@ -210,7 +210,8 @@ def _reply[R: BaseModel](
             "INSERT INTO ai_calls (owner_id, document_id, page_number, model, prompt_version, "
             "request_hash, outcome, reply, input_tokens, output_tokens, duration_ms) "
             "SELECT owner_id, id, %s, %s, %s, %s, %s, %s, %s, %s, %s "
-            "FROM documents WHERE id = %s ON CONFLICT DO NOTHING",
+            # Locked, so that nothing is written for a file that is being deleted.
+            "FROM documents WHERE id = %s FOR KEY SHARE ON CONFLICT DO NOTHING",
             [
                 job.page_number,
                 model,
