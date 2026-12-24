@@ -156,6 +156,38 @@ def test_words_that_are_nowhere_are_named(db: Connection) -> None:
     assert search(q="submarines")["results"] == []
 
 
+@pytest.mark.parametrize(
+    ("q", "found"),
+    [
+        # Only the start of "Pipette tips" is one of the words. The AI knows what they mean.
+        ("fixing a leaky pipe", ["Cedar Ridge Plumbing", "Bluepeak Lab Supplies"]),
+        # Every word, so it comes before what only means the same.
+        ("tap pipe", ["Cedar Ridge Plumbing", "Bluepeak Lab Supplies"]),
+        ("pipette tips", ["Bluepeak Lab Supplies"]),
+        # The exact number, with words that its invoice doesn't have.
+        ("plumbing invoice NW-1042", ["Northwind Paper Co.", "Cedar Ridge Plumbing"]),
+        ("plumbing invoice 1042", ["Northwind Paper Co.", "Cedar Ridge Plumbing"]),
+        # Only a part of that number.
+        ("leaky 104", ["Cedar Ridge Plumbing", "Northwind Paper Co."]),
+    ],
+)
+def test_some_of_the_words_say_less_than_the_meaning(
+    db: Connection, asked: list[str], q: str, found: list[str]
+) -> None:
+    keep(db)
+    worker.run()
+    assert suppliers(search(q=q)) == found
+
+
+def test_every_word_comes_before_the_meaning(db: Connection, asked: list[str]) -> None:
+    keep(db)
+    worker.run()
+    # The AI takes this for the plumber, but only the lab has the word.
+    asked_for = "tips"
+    embeddings.recent.keep(asked_for, json.dumps([1.0] + [0.0] * 767))
+    assert suppliers(search(q=asked_for)) == ["Bluepeak Lab Supplies", "Cedar Ridge Plumbing"]
+
+
 def test_words_after_the_most_that_are_looked_for_are_named(db: Connection) -> None:
     keep(db)
     found = search(q="bluepeak one two three four five six seven eight nine ten eleven gloves tap")

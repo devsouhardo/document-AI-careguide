@@ -243,9 +243,11 @@ def find(owner: str, search: Search) -> Found:
         # One moment for all of it, also while a worker is saving.
         db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
         if search.q:
-            by_words = _by_words(db, given)
+            whole, partly = _by_words(db, given)
             by_meaning = _by_meaning(db, given) if meaning.vector else []
-            order = fuse(by_words, by_meaning)[search.skip :][: search.limit + 1]
+            # One of several words says less than the meaning of all of them.
+            order = list(dict.fromkeys([*fuse(whole, by_meaning), *partly]))
+            order = order[search.skip :][: search.limit + 1]
         else:
             by_meaning = []
             order = _newest(db, given)
@@ -282,22 +284,28 @@ def _newest(db: Connection, given: Mapping[str, Any]) -> list[UUID]:
     return [row["id"] for row in rows]
 
 
-def _by_words(db: Connection, given: Mapping[str, Any]) -> list[UUID]:
-    """Those with every word. If there are none, those with the most."""
+def _by_words(db: Connection, given: Mapping[str, Any]) -> tuple[list[UUID], list[UUID]]:
+    """Those with every word or with exactly the number that is searched for: "1042" is NW-1042, but
+    "104" isn't. Then those with only some words, if none has every word: those with the most."""
     rows = db.execute(
         f"""
         WITH {_MINE}, {_HITS}, counted AS (
-            SELECT id, count(DISTINCT n) AS words, min({_BEST_FIRST}) AS best
-            FROM hits GROUP BY id
+            SELECT id, count(DISTINCT n) AS words, min({_BEST_FIRST}) AS best,
+                count(DISTINCT n) = (SELECT count(*) FROM words) AS every,
+                bool_or(field = 'invoice_number' AND length(plain) >= 3 AND plain ~ '[0-9]'
+                    AND regexp_replace(lower(text), '[^[:alnum:]]', '', 'g')
+                        ~ ('(^|[^0-9])' || plain || '$')) AS exact
+            FROM hits JOIN words USING (n) GROUP BY id
         )
-        SELECT id FROM (
+        SELECT id, every OR exact AS whole FROM (
             SELECT *, max(words) OVER () AS most FROM counted JOIN mine USING (id)
-        ) AS each WHERE words = most
-        ORDER BY best, invoice_date DESC NULLS LAST, created_at DESC, id
+        ) AS each WHERE words = most OR exact
+        ORDER BY every DESC, best, invoice_date DESC NULLS LAST, created_at DESC, id
         """,  # noqa: S608
         given,
-    )
-    return [row["id"] for row in rows]
+    ).fetchall()
+    whole = [row["id"] for row in rows if row["whole"]]
+    return whole, [row["id"] for row in rows if not row["whole"]]
 
 
 def _by_meaning(db: Connection, given: Mapping[str, Any]) -> list[UUID]:
