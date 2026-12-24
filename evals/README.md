@@ -19,6 +19,19 @@ make eval-compare BEFORE=evals/runs/one.json AFTER=evals/runs/two.json
 - When the AI's limit runs out, or it stays busy, the run stops without a score. Run the same command later, and it goes on from there.
 - A run on the unseen set never shows or saves which values were wrong, only the counts.
 
+## The final evaluation
+
+[`report.md`](report.md) holds the numbers to quote. They come from one run of the whole system on the unseen set:
+
+```
+doppler run -- make final     # needs OCR_PROCESSOR and a Google Cloud login too
+make report
+```
+
+Unlike `make eval`, it goes through the upload, the worker, the database and the further readings by other models, so it also says how long a file takes and how many succeed. It then corrects values, reads every file again, and counts the corrections that are lost. The trap files in `fixtures/` are read too, and counted apart.
+
+If a daily limit stops it, run the same command the next day at the same commit, and it goes on. Each commit has a database of its own.
+
 ## Without any AI
 
 [`planted/`](planted/README.md) plants mistakes in correct readings and counts what the checks notice. It runs in CI.

@@ -2,7 +2,7 @@
 .DEFAULT_GOAL := help
 .PHONY: help install demo demo-snapshot dev dev-api dev-web worker db migrate db-diagram db-stop fixtures \
 	lint lint-api lint-web typecheck typecheck-api typecheck-web \
-	eval eval-compare evals-lock planted grouping comparisons readings searches agents live-report \
+	eval eval-compare evals-lock planted grouping comparisons readings searches agents final report live-report \
 	test test-api test-web e2e live-check build secrets audit check
 
 GITLEAKS := ghcr.io/gitleaks/gitleaks:v8.30.1
@@ -73,6 +73,12 @@ agents: ## Check what agents answered to real tasks (SAVE=1, READ=1, TAKE=person
 	cd api && PYTHONPATH=.:.. uv run python -m evals.agents.measure $(if $(SAVE),--save) \
 		$(if $(READ),--read) $(if $(TAKE),"--take=$(TAKE)") \
 		$(if $(ASK),--ask --model=$(MODEL) --tasks=$(TASKS) --most=$(MOST))
+
+final: ## Read the unseen files once with the whole system and live AI, and save the scores
+	cd api && PYTHONPATH=.:.. uv run python -m evals.final.measure
+
+report: ## Write evals/report.md from the last saved final run
+	cd api && PYTHONPATH=.:.. uv run python -m evals.final.report
 
 evals-lock: ## Accept a corrected label in the unseen set
 	cd api && PYTHONPATH=.:.. uv run python -c "from evals.files import DATA, lock; (DATA / 'unseen.lock').write_text(lock())"
