@@ -1,11 +1,12 @@
 "use client";
 
-import { ChevronLeft } from "lucide-react";
+import { cn } from "cn";
+import { ChevronLeft, CircleCheck } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ApiError, sayWhy, useApi } from "@/lib/api";
 import {
   count,
@@ -16,6 +17,7 @@ import {
   nextLook,
   noSuchFile,
   QUESTIONS_WAIT,
+  type StoredDocument,
 } from "@/lib/documents";
 import type { Invoice, Suggestion } from "@/lib/results";
 import { RECONNECTING, usePolled } from "@/lib/use-polled";
@@ -76,6 +78,10 @@ function Questions({
   const [chosen, setChosen] = useState<string | null>(null);
   const [started, setStarted] = useState(false);
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
+  // What was answered or skipped since this page was opened, to go back to it.
+  const [passed, setPassed] = useState<string[]>([]);
+  // The invoice whose page is shown, of those that one answer covers.
+  const [looking, setLooking] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // What the last answer did, when that can't be seen: it settled several invoices, or none.
@@ -119,6 +125,14 @@ function Questions({
   // The most that was open since this page was opened. The line at the top fills up from there.
   const [most, setMost] = useState(0);
   if (open > most) setMost(open);
+  const isShared = item?.together?.[0]?.field === "supplier";
+  const looked = isShared
+    ? (item?.together?.find((one) => one.key === looking) ?? item?.together?.[0] ?? null)
+    : null;
+  // The one on the screen, or the joint one that it is a part of.
+  const asked = item?.askedIn ?? item?.key;
+  const put = items.filter((one) => one.open && skipped.has(one.key) && one.key !== asked).length;
+  const number = most - open + put + 1;
   // Remembered, so that the question stays when another one before it opens.
   if (item && item.key !== wanted) setChosen(item.key);
   if (item !== (shown?.item ?? null)) {
@@ -137,6 +151,16 @@ function Questions({
     const joint = items.find((one) => one.key === after)?.askedIn;
     const back = from.find((one) => one.key === joint && one.open && !skip.has(one.key));
     setChosen((back ?? nextOpen(from, after, skip))?.key ?? null);
+  };
+  const pass = (key: string) => setPassed((all) => [...all.filter((one) => one !== key), key]);
+  // Someone who had the file read again may have changed what is there.
+  const last = passed.findLast((key) => key !== item?.key && items.some((one) => one.key === key));
+  const previous = () => {
+    if (!last) return;
+    setPassed(passed.slice(0, passed.lastIndexOf(last)));
+    setProblem(null);
+    setCovered(null);
+    setChosen(last);
   };
   const answer = async (of: Item, body: object) => {
     setBusy(true);
@@ -185,6 +209,8 @@ function Questions({
       // Another answer about this supplier opens the invoices that the old one settled.
       if (field === "supplier" && of.value?.decision) results.reload();
       // A correction can settle other questions about the same invoice, or open new ones.
+      // A joint question is gone once it is answered, so the first of its values stands for it.
+      pass(together?.[0]?.key ?? of.key);
       const invoices = results.data && withChanges(results.data.invoices, changed);
       go(results.data && invoices ? itemsOf({ ...results.data, invoices }) : [], of.key, skipped);
     } catch (error) {
@@ -216,6 +242,7 @@ function Questions({
   const skip = (of: Item) => {
     const more = of.open ? new Set(skipped).add(of.key) : skipped;
     setSkipped(more);
+    pass(of.key);
     go(items, of.key, more);
   };
 
@@ -232,51 +259,77 @@ function Questions({
         <h1 className="m-0 min-w-0 flex-1 truncate text-base font-semibold" title={file.filename}>
           {file.filename}
         </h1>
-        <span role="status" className="text-sm text-muted-foreground tabular-nums max-sm:basis-full">
+        <p
+          role="status"
+          className="m-0 text-sm text-muted-foreground tabular-nums max-sm:basis-full max-sm:has-[>.sr-only:only-child]:sr-only"
+        >
+          {/* In sight, the number of the question says it. */}
+          {open > 0 && (
+            <span className={item ? "sr-only" : undefined}>{count(open, "question")} left</span>
+          )}
+          {/* The heading at the end says it in sight. */}
+          {open === 0 && !waits && (
+            <span className={item ? undefined : "sr-only"}>Nothing left to check</span>
+          )}
           {[
-            open > 0 ? `${count(open, "question")} left` : !waits && "Nothing left to check",
             waits && (file.paused_until ? describe(file) : "The file is still being read"),
             (reconnecting || results.reconnecting) && RECONNECTING,
           ]
             .filter(Boolean)
-            .join(". ")}
-        </span>
+            .map((one, index) => (index > 0 || open > 0 || !waits ? `. ${one}` : one))}
+        </p>
       </div>
-      <div aria-hidden="true" className="how-far">
-        <div style={{ transform: `scaleX(${most > 0 ? 1 - open / most : 0})` }} />
-      </div>
-      <p className="covered" aria-live="polite">
-        {covered}
-      </p>
       {item ? (
         <div className="review">
-          <Question
-            key={shown?.as}
-            item={item}
+          <div className="panel">
+            <div className="how-far">
+              <p>{!item.open ? aside(item) : `Question ${number} of ${most}`}</p>
+              <div aria-hidden="true">
+                <div style={{ transform: `scaleX(${most > 0 ? 1 - open / most : 0})` }} />
+              </div>
+            </div>
+            <p className="covered" aria-live="polite">
+              {covered}
+            </p>
+            <Question
+              key={shown?.as}
+              item={item}
+              documentId={file.id}
+              busy={busy}
+              problem={problem}
+              accept={() => answer(item, { action: "accept" })}
+              fix={(value) => answer(item, { action: "change", value })}
+              skip={() => skip(item)}
+              previous={last ? previous : null}
+              choose={(one) => {
+                setProblem(null);
+                if (item.together) pass(item.key);
+                setChosen(one.key);
+              }}
+              isInside={item.askedIn !== undefined && last === item.askedIn}
+              looked={looked}
+              look={(one) => setLooking(one.key)}
+              take={({ id, value }) => answer(item, { action: "change", value, suggestion: id })}
+              dismiss={(one) => dismiss(item, one)}
+            />
+          </div>
+          <Spot
+            of={looked ? { ...looked, pages: [firstPage(looked)] } : item}
             documentId={file.id}
-            busy={busy}
-            problem={problem}
-            accept={() => answer(item, { action: "accept" })}
-            fix={(value) => answer(item, { action: "change", value })}
-            skip={() => skip(item)}
-            choose={(one) => {
-              setProblem(null);
-              setChosen(one.key);
-            }}
-            take={({ id, value }) => answer(item, { action: "change", value, suggestion: id })}
-            dismiss={(one) => dismiss(item, one)}
+            canZoom
           />
-          <Spot of={item} documentId={file.id} />
         </div>
       ) : (
         <End
           file={file}
+          covered={covered}
           skipped={open}
           waits={waits}
           again={() => {
             setSkipped(new Set());
             go(items, "", new Set());
           }}
+          previous={last ? previous : null}
         />
       )}
       <Everything items={items} current={item} onChoose={setChosen} />
@@ -284,47 +337,109 @@ function Questions({
   );
 }
 
+function firstPage({ place, pages }: Item): number {
+  return (place?.kind === "page" ? place.page : pages[0]) ?? 1;
+}
+
+/** What is shown when it isn't a question: an answer to look at again, or a value from the list. */
+function aside({ value, invoice, field, settled }: Item): string {
+  const decision = field === "checks" ? invoice?.decision : value?.decision;
+  if (decision) return "Already answered";
+  return settled ? "Already confirmed" : "Not confirmed yet";
+}
+
 function End({
   file,
+  covered,
   skipped,
   waits,
   again,
+  previous,
 }: {
   file: DocumentStatus;
+  covered: string | null;
   skipped: number;
   waits: boolean;
   again: () => void;
+  previous: (() => void) | null;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
+  const isDone = skipped === 0 && !waits;
+  const next = useNextFile(file.id, isDone);
   return (
-    <section className="end">
-      <h2 ref={heading} tabIndex={-1}>
+    <section className="grid min-h-[60dvh] content-center justify-items-center gap-3 text-center">
+      {isDone && <CircleCheck aria-hidden="true" className="size-10 text-success" />}
+      <h2 ref={heading} tabIndex={-1} className="m-0 text-2xl font-semibold tracking-tight outline-none">
         {skipped > 0
           ? `You skipped ${count(skipped, "question")}`
           : waits
             ? QUESTIONS_WAIT
             : "Everything is checked"}
       </h2>
-      {waits && (
-        <p>
-          {skipped > 0
+      {covered && <p className="m-0 [overflow-wrap:anywhere]">{covered}</p>}
+      <p className="m-0 max-w-prose text-muted-foreground">
+        {waits
+          ? skipped > 0
             ? `More ${QUESTIONS_WAIT.toLowerCase()}.`
-            : "Until then, other pages can still settle a value. This page begins by itself."}
-        </p>
-      )}
-      <p>
+            : "Until then, other pages can still settle a value. This page begins by itself."
+          : skipped > 0
+            ? "The rest is answered. You can also come back to them later."
+            : "Nothing in this file waits for you any more."}
+      </p>
+      {/* Nothing moves under a finger while it is looked up. */}
+      <div className={cn("mt-3 flex flex-wrap justify-center gap-2", next === undefined && "invisible")}>
         {skipped > 0 && (
-          <button type="button" onClick={again}>
+          <Button size="lg" onClick={again}>
             Look at {skipped === 1 ? "it" : "them"} now
-          </button>
-        )}{" "}
-        <Link className="button" href={`/documents?id=${file.id}`}>
+          </Button>
+        )}
+        {next && (
+          <Link
+            className={buttonVariants({ size: "lg", className: "max-w-full" })}
+            href={`/review?id=${next.id}`}
+          >
+            <span className="truncate">Go on with {next.filename}</span>
+          </Link>
+        )}
+        <Link
+          className={buttonVariants({
+            size: "lg",
+            variant: skipped > 0 || next ? "outline" : "default",
+          })}
+          href={`/documents?id=${file.id}`}
+        >
           Back to the file
         </Link>
-      </p>
+      </div>
+      {previous && (
+        <Button variant="ghost" onClick={previous}>
+          Look at the last one again
+        </Button>
+      )}
     </section>
   );
+}
+
+/**
+ * Another file that has questions, once this one has none. Undefined while it is looked up. Without
+ * an answer, nobody misses it.
+ */
+function useNextFile(id: string, isDone: boolean): StoredDocument | null | undefined {
+  const api = useApi();
+  const [next, setNext] = useState<StoredDocument | null>();
+  useEffect(() => {
+    if (!isDone) return;
+    const stop = new AbortController();
+    api<{ documents?: StoredDocument[] }>("/documents", { signal: stop.signal })
+      .then(({ documents = [] }) => {
+        if (stop.signal.aborted) return;
+        setNext(documents.find((one) => one.id !== id && one.to_review > 0) ?? null);
+      })
+      .catch(() => !stop.signal.aborted && setNext(null));
+    return () => stop.abort();
+  }, [api, id, isDone]);
+  return isDone ? next : null;
 }
 
 function stateOf({ open, settled, value, note, suggestions }: Item): string {

@@ -53,10 +53,9 @@ export function wordingOf(item: Item): Wording {
     const all = together.length === 2 ? "both" : `all ${together.length}`;
     return {
       question: `Is this the right supplier for ${all} invoices?`,
-      look: `Compare it with ${spotOf(item)[1]}.`,
+      look: "Press an invoice to see it on its page:",
       yes: `Yes, for ${all}`,
       no: null,
-      otherwise: "If it is wrong for one of them, choose that one:",
     };
   }
   if (together) {
@@ -90,7 +89,7 @@ export function wordingOf(item: Item): Wording {
       onFilePage: true,
     };
   }
-  const thing = THINGS[field] ?? item.name.toLowerCase();
+  const thing = thingOf(item);
   if (value?.kind === "calculated") {
     return {
       question: `No ${thing} is printed. Is this one right?`,
@@ -118,6 +117,24 @@ export function wordingOf(item: Item): Wording {
   return { question: `Is this the right ${thing}?`, look: `Compare it with ${spotOf(item)[1]}.`, ...RIGHT };
 }
 
+/** What it is called where a person types it. */
+export function thingOf({ field = "", name }: Item): string {
+  return THINGS[field] ?? name.toLowerCase();
+}
+
+const AMOUNT = "With a point for the cents, such as 1234.50";
+
+/** How to write what the API reads in one way only. */
+export const HOW: Record<string, string> = {
+  invoice_date: "Year-month-day, such as 2026-03-14",
+  currency: "Three letters, such as USD",
+  subtotal: AMOUNT,
+  tax: AMOUNT,
+  total: AMOUNT,
+  unit_price: AMOUNT,
+  amount: AMOUNT,
+};
+
 /** Where to look, with the word that comes before it. */
 function spotOf({ place, pages }: Item): [before: string, spot: string] {
   if (place?.kind === "cell") return ["in", "the marked cell"];
@@ -127,14 +144,18 @@ function spotOf({ place, pages }: Item): [before: string, spot: string] {
 }
 
 /** "Invoice 2 from Northwind, page 3", because a number alone says little about which one it is. */
-export function whichOne({ invoice, field, line, where, place, pages, together, lost }: Item): string {
+export function whichOne({ invoice, field, line, where, place, pages, together, lost, shares }: Item): string {
   if (lost) return pages.length ? `P${pagesOf(pages).slice(1)}` : "";
   if (!invoice || together?.[0]?.field === "supplier") return where;
   const number = where.match(/Invoice \d+/)?.[0] ?? "Invoice";
   // Not while the question is whether that is the supplier.
   const from = field !== "supplier" && invoice.supplier.value;
   const on = place?.kind === "page" ? [place.page] : pages;
-  const all = [`${number}${from ? ` from ${from}` : ""}`, on.length > 0 && pagesOf(on), line && `line ${line}`];
+  // Another invoice is on the same page, often from the same supplier.
+  const { invoice_date: date, total } = invoice;
+  const dated = shares && field !== "invoice_date" && date.printed && `dated ${date.printed}`;
+  const sum = shares && field !== "total" && total.printed && `total ${total.printed}`;
+  const all = [`${number}${from ? ` from ${from}` : ""}`, dated, sum, on.length > 0 && pagesOf(on), line && `line ${line}`];
   return all.filter(Boolean).join(", ");
 }
 

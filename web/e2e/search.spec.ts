@@ -53,11 +53,11 @@ test("find an invoice, open it at its page, and correct it", async ({ person, pa
   });
 
   await person.step("the old text is gone from the search", async () => {
-    await page.keyboard.press("f");
-    await page.getByLabel("The right value").fill("Maple Plumbing");
+    await page.keyboard.press("e");
+    await page.getByLabel(/^The right /).fill("Maple Plumbing");
     await page.keyboard.press("Enter");
     await expect(page.locator("[role=group]").getByRole("heading", { level: 2 })).not.toHaveText(/supplier/i);
-    await page.getByRole("navigation").getByRole("link", { name: "Files" }).click();
+    await page.goto("/");
     await find("cedar");
     await expect(results.getByRole("status")).toHaveText("0 invoices");
     await find("maple");

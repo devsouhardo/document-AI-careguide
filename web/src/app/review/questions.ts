@@ -36,6 +36,10 @@ export interface Item {
   place: Place | null;
   pages: number[];
   invoice?: Invoice;
+  /** Where the invoice is, when it shares its page and the value has no spot of its own. */
+  area?: Place | null;
+  /** What tells it from the other invoice on its page. */
+  shares?: boolean;
   /** What the API calls it. */
   field?: string;
   line?: number;
@@ -69,7 +73,24 @@ export function itemsOf({ invoices, status, lost_corrections: lost }: Results): 
       return inInvoice(invoice, `${page}.${nth}`, number, asking);
     }),
   ];
-  return onceForEachName(items.map((item) => ({ ...item, note: noteOn(item, invoices) })));
+  return onceForEachName(
+    items.map((item) => ({ ...item, note: noteOn(item, invoices), ...besideOthers(item, invoices) })),
+  );
+}
+
+/** Says which one is meant when several invoices are on the page that is shown. */
+function besideOthers({ invoice, place, pages }: Item, invoices: Invoice[]): Partial<Item> {
+  const page = place?.kind === "page" ? place.page : pages[0];
+  if (!invoice || page === undefined || place?.kind === "cell") return {};
+  const shares = invoices.some((one) => one.id !== invoice.id && one.pages.includes(page));
+  if (!shares) return {};
+  const lines = Array.isArray(invoice.line_items) ? invoice.line_items : [];
+  const values = [
+    ...entries(FIELDS).map(([field]) => invoice[field]),
+    ...lines.flatMap((line) => entries(COLUMNS).map(([field]) => line[field])),
+  ];
+  const isMarked = place?.kind === "page" && place.box;
+  return { shares, area: isMarked ? null : around(values, page) };
 }
 
 /** Which answer settled this supplier, or what an answer about it settled besides. */
@@ -237,11 +258,11 @@ function onlyHeadings({ line, value }: Item): boolean {
   );
 }
 
-/** The part of the first page that these values take up. */
-function around(items: Item[]): Place | null {
+/** The part of one page that these values take up. Without a page, it is that of the first one. */
+function around(items: { place?: Place | null }[], on?: number): Place | null {
   const places = items.flatMap(({ place }) => (place?.kind === "page" && place.box ? [place] : []));
-  const page = places[0]?.page;
-  if (!page) return null;
+  const page = on ?? places[0]?.page;
+  if (!page || !places.some((place) => place.page === page)) return null;
   const boxes = places.flatMap((place) => (place.page === page && place.box ? [place.box] : []));
   return {
     kind: "page",

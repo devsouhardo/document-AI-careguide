@@ -31,7 +31,7 @@ async function fixTheTotal(page: Page) {
     await expect(question).not.toHaveAttribute("aria-labelledby", name ?? "");
     await expect(question).toBeFocused();
   }
-  await page.keyboard.press("f");
+  await page.keyboard.press("e");
   await page.keyboard.type("24.00");
   await page.keyboard.press("Enter");
   await expect(wrong).toHaveCount(0);
