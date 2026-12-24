@@ -5,8 +5,18 @@
 @import "./pages.css" layer(pages);
 @import "tailwindcss/utilities.css" layer(utilities);
 
-/* Follows the system, like the colors below. */
-@custom-variant dark (@media (prefers-color-scheme: dark));
+/* What a person chose, and without that what the device has, like the colors below. */
+@custom-variant dark {
+  &:is([data-theme="dark"] *) {
+    @slot;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    &:not([data-theme] *) {
+      @slot;
+    }
+  }
+}
 
 @theme {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -76,6 +86,7 @@
 
 @layer pages {
   :root {
+    /* Decides between the two of every `light-dark` below. */
     color-scheme: light dark;
     --ink: light-dark(#171717, #f5f5f5);
     --quiet: light-dark(#5f5f5c, #a3a3a3);
@@ -109,6 +120,15 @@
     -webkit-font-smoothing: antialiased;
     accent-color: var(--accent);
     scroll-padding-block: 5rem var(--dock);
+  }
+
+  /* See lib/theme.ts. */
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
   }
 
   * {
