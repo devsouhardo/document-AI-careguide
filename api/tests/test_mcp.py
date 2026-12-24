@@ -434,6 +434,21 @@ def test_the_review_items_are_the_questions_of_the_website(db: Connection, agent
     assert (only["items_left"], only["files_being_read"]) == (0, 1)
 
 
+def test_a_lost_correction_that_emptied_a_value_says_why(db: Connection, agent: Agent) -> None:
+    document = file(db, known())
+    db.execute(
+        "INSERT INTO corrections (owner_id, document_id, field, old_value, page_number, "
+        "created_by, placed) VALUES ('ana', %s, 'tax', '1.00', 2, 'ana', false)",
+        [document],
+    )
+
+    items = agent.ask("list_review_items")["from_documents"]["items"]
+
+    (lost,) = [item for item in items if item["about"] == "lost_correction"]
+    (value,) = lost["values"]
+    assert (value["unconfirmed_value"], value["empty_because"]) == (None, "not_printed")
+
+
 def test_a_comparison_is_the_one_of_the_website(db: Connection, agent: Agent) -> None:
     left = file(db, sure(one_file(bill("A-1"), bill("A-2", total="5.00", subtotal="5.00"))))
     right = file(db, one_file(bill("A-1", item("Paper", amount="6.00"))), name="other.pdf")

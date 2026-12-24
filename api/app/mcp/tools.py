@@ -451,7 +451,8 @@ def _lost_item(document: UUID, filename: str, one: LostCorrection) -> Item:
         invoice_id=None,
         field=one.field,
         line=None,
-        values=[spot.value(one.field, one.value, "needs_review", None, place)],
+        # Without a value, the person had found that nothing is printed there.
+        values=[spot.value(one.field, one.value, "needs_review", "not_printed", place)],
         values_not_shown=0,
         why=["A person corrected this, and the file was read again. The value is no longer there"],
         open=spot.link(),
