@@ -315,9 +315,12 @@ class Gemini:
                     raise Stopped("Today's free requests for this model are used up")
                 if response.status_code != 429 and response.status_code < 500:
                     # Our request is wrong. The same one again would be too.
-                    raise Stopped(f"The AI refused the request: {problem}")
+                    print(f"Google says: {problem}", flush=True)
+                    raise Stopped("The AI refused the request")
             if wait is None:
-                raise Stopped(problem)
+                # Only printed, because the reason can be saved, and Google's may name the project.
+                print(f"Google says: {problem}", flush=True)
+                raise Stopped("The AI gave no answer after several tries")
             time.sleep(wait)
         raise AssertionError
 

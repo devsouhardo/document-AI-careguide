@@ -1,6 +1,6 @@
 """The amounts, dates and IDs in an answer in someone's own words.
 
-Nothing here knows a task. README.md says what these can't see.
+Nothing here knows a task, nor whether what it finds is right.
 """
 
 import json
@@ -49,6 +49,23 @@ def plain(text: str) -> str:
     return re.sub(r"\*+|`|(?<!\w)_+|_+(?!\w)", "", text)
 
 
+# "About 13,600" is meant to be another number than the exact one.
+_ABOUT = re.compile(
+    r"(?:\b(?:about|around|roughly|approximately|approx\.?|nearly|almost|over|under|circa|ca\.?|some|"
+    r"more than|less than|close to)|[~≈])\s?(?:us)?[$€£]?\s?$",
+    re.I,
+)
+
+
+@dataclass(frozen=True)
+class Number:
+    printed: str
+    # Every way to understand it, because 1,250 can be two numbers.
+    values: frozenset[Decimal]
+    is_money: bool
+    is_about: bool
+
+
 @dataclass
 class Facts:
     """What can be checked letter by letter."""
@@ -59,12 +76,13 @@ class Facts:
     invoices: set[str] = field(default_factory=set)
     # Year, month and day. 0 for a part that isn't said.
     dates: set[tuple[int, int, int]] = field(default_factory=set)
-    # Each with every way to understand it, because 1,250 can be two numbers.
-    numbers: list[tuple[str, frozenset[Decimal], bool]] = field(default_factory=list)
+    # Those of them with a year, and in a form that can't mean another day.
+    clear_dates: set[tuple[int, int, int]] = field(default_factory=set)
+    numbers: list[Number] = field(default_factory=list)
 
     @property
     def amounts(self) -> set[Decimal]:
-        return {value for _, values, _ in self.numbers for value in values}
+        return {value for one in self.numbers for value in one.values}
 
 
 def facts(text: str) -> Facts:
@@ -82,17 +100,21 @@ def facts(text: str) -> Facts:
 
         text = pattern.sub(one, text)
 
-    def day(year: Any, month: Any, number: Any) -> bool:
+    def day(year: Any, month: Any, number: Any, *, clear: bool = True) -> bool:
         parts = (int(year or 0), int(month), int(number or 0))
         if not (1 <= parts[1] <= 12 and parts[2] <= 31):
             return False
         found.dates.add(parts)
+        if clear and all(parts):
+            found.clear_dates.add(parts)
         return True
 
     def either(match: re.Match[str]) -> bool:
         """03/04/2026 can be two dates. Both count as said."""
         first, second = int(match[1]), int(match[2])
-        said = [day(match[3], one, two) for one, two in ((first, second), (second, first))]
+        said = [
+            day(match[3], one, two, clear=False) for one, two in ((first, second), (second, first))
+        ]
         return any(said)
 
     take(_LINK, lambda match: found.links.add(match[0].rstrip(".,;:!?")))
@@ -112,10 +134,10 @@ def facts(text: str) -> Facts:
         # Anyone can work out a percentage.
         if re.match(r"\s?(?:%|percent\b)", text[match.end() :]):
             continue
-        money = bool(
-            _BEFORE.search(text[: match.start()][-10:]) or _AFTER.search(text[match.end() :][:10])
-        )
-        found.numbers.append((match[0], readings(match[0]), money))
+        before, after = text[: match.start()][-20:], text[match.end() :][:20]
+        money = bool(_BEFORE.search(before) or _AFTER.search(after))
+        about = bool(_ABOUT.search(before) or re.match(r"\s?(?:k|m|thousand|million)\b", after))
+        found.numbers.append(Number(match[0], readings(match[0]), money, about))
     return found
 
 
@@ -166,7 +188,7 @@ def told(texts: Iterable[str]) -> Facts:
             leaves = [text]
         for leaf in leaves:
             one = facts(leaf)
-            for name in ("links", "ids", "files", "invoices", "dates"):
+            for name in ("links", "ids", "files", "invoices", "dates", "clear_dates"):
                 getattr(every, name).update(getattr(one, name))
             every.numbers += one.numbers
     return every

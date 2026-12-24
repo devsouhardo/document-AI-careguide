@@ -132,11 +132,11 @@ def holds(task: Task, verdicts: Sequence[Verdict]) -> bool:
     return len(verdicts) >= task.samples and all(one.result == "pass" for one in verdicts)
 
 
-def results(run: dict[str, Any], read: Readings) -> dict[str, list[Verdict]]:
-    found: dict[str, list[Verdict]] = {task.id: [] for task in TASKS}
+def results(run: dict[str, Any], read: Readings) -> dict[str, list[tuple[Sample, Verdict]]]:
+    found: dict[str, list[tuple[Sample, Verdict]]] = {task.id: [] for task in TASKS}
     for sample in run["samples"]:
         if not _is_old(sample):
-            found[sample.task].append(readings.judge(sample, read))
+            found[sample.task].append((sample, readings.judge(sample, read)))
     return found
 
 
@@ -145,7 +145,11 @@ def failed_traps(run: dict[str, Any], read: Readings, now: str) -> list[str]:
     if run["given"] != now:
         return ["The answers are out of date"]
     found = results(run, read)
-    return [task.id for task in TASKS if task.trap and not holds(task, found[task.id])]
+    return [
+        task.id
+        for task in TASKS
+        if task.trap and not holds(task, [one for _, one in found[task.id]])
+    ]
 
 
 def report(run: dict[str, Any] | None, read: Readings, now: str) -> str:
@@ -161,7 +165,7 @@ def report(run: dict[str, Any] | None, read: Readings, now: str) -> str:
     days = sorted({sample.at for sample in samples}) or ["never"]
     models = ", ".join(sorted({sample.model for sample in samples}))
     traps = [task for task in TASKS if task.trap]
-    held = sum(holds(task, found[task.id]) for task in traps)
+    held = sum(holds(task, [one for _, one in found[task.id]]) for task in traps)
     lines = []
     old = run["given"] != now
     if old:
@@ -188,11 +192,18 @@ def report(run: dict[str, Any] | None, read: Readings, now: str) -> str:
         "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for task in TASKS:
-        every = found[task.id]
+        every = [one for _, one in found[task.id]]
         counts = Counter((one.result, one.by == "code") for one in every)
         unread = sum(one.problems == (UNREAD,) for one in every)
-        readers = Counter(one.by for one in every if one.by != "code")
-        by = ", ".join(f"{who} ({count})" for who, count in sorted(readers.items()))
+        # The same conversation twice is read once.
+        readers: dict[str, list[str]] = {}
+        for sample, one in found[task.id]:
+            if one.by != "code":
+                readers.setdefault(one.by, []).append(readings.name(sample))
+        by = "; ".join(
+            f"{who}: {_count(len(names), 'sample')}, {_count(len(set(names)), 'reading')}"
+            for who, names in sorted(readers.items())
+        )
         lines.append(
             f"| {task.id} | {counts['fail', True]} | {counts['pass', False]} "
             f"| {counts['fail', False]} | {by or '-'} | {unread} "
@@ -201,11 +212,15 @@ def report(run: dict[str, Any] | None, read: Readings, now: str) -> str:
     problems = [
         f"- **{task} {number}**, {one.result} ({one.by}): {_one_line('. '.join(one.problems))}"
         for task, every in found.items()
-        for number, one in enumerate(every, start=1)
+        for number, (_, one) in enumerate(every, start=1)
         if one.result != "pass" and one.problems != (UNREAD,)
     ]
     lines += ["", "## What went wrong", "", *(problems or ["Nothing that is known."])]
     return head + "\n".join(lines) + "\n"
+
+
+def _count(number: int, what: str) -> str:
+    return f"{number} {what}{'' if number == 1 else 's'}"
 
 
 def _one_line(text: str) -> str:
