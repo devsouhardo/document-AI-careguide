@@ -36,7 +36,10 @@ async function signIn(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByLabel("Email address").fill(EMAIL);
+  // The field is there before Clerk is ready for a code, and one that comes too early is refused.
+  const ready = page.waitForResponse((one) => one.url().includes("/prepare_first_factor") && one.ok());
   await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await ready;
   await page.getByLabel(/verification code/i).pressSequentially(CODE);
 }
 
