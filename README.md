@@ -4,6 +4,8 @@ Upload invoices and receipts, and check only the values the system couldn't conf
 
 ## Try it
 
+**[Watch it in 3 minutes](https://careguide.snuggycat.workers.dev/walkthrough.mp4)**, or try it yourself:
+
 1. Open the [live site](https://careguide.snuggycat.workers.dev) and press **Open the demo**. It needs no account.
 2. Press **Answer 14 questions**. The first value that couldn't be confirmed is shown beside its place on the page, with the reason.
 3. Accept it with `A`, fix it with `F` or skip it with `S`.
