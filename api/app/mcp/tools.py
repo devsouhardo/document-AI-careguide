@@ -100,6 +100,11 @@ class Hits(Part):
 
 
 class SearchAnswer(Answer):
+    invoices_so_far: int = Field(
+        description="How many invoices the search has given up to here: those skipped and those in "
+        "this answer. When `next` is null, this is how many it found altogether, so don't count "
+        "them yourself. While `next` isn't null, there are more"
+    )
     next: Next | None
     words_skipped: list[str] = Field(description="Words that weren't looked for")
     meaning: ByMeaning
@@ -113,6 +118,7 @@ def search_invoices(who: Caller, asked: Search) -> SearchAnswer:
     if len(hits) < len(answer.results):
         after = asked.skip + len(hits)
     return SearchAnswer(
+        invoices_so_far=asked.skip + len(hits),
         next=None if after is None else Next(skip=after),
         unconfirmed_values=unconfirmed(*hits),
         words_skipped=some(answer.words_skipped),

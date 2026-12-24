@@ -1040,6 +1040,18 @@ def test_long_answers_come_in_parts_without_gaps(db: Connection, agent: Agent) -
     found, times = all_of(agent, "search_invoices", lambda one: one["invoices"], limit=50)
     assert (len({one["invoice_id"] for one in found}), len(found), times > 3) == (121, 121, True)
 
+
+def test_the_last_part_of_a_search_says_how_many_there_are(db: Connection, agent: Agent) -> None:
+    file(db, one_file(*(bill(f"B-{n}") for n in range(7))))
+    counts: list[int] = []
+    more: dict[str, int] | None = {}
+    while more is not None:
+        answer = agent.ask("search_invoices", limit=3, **more)
+        counts.append(answer["invoices_so_far"])
+        more = answer["next"]
+    assert counts == [3, 6, 7]
+    assert agent.ask("search_invoices", supplier="nobody")["invoices_so_far"] == 0
+
     found, times = all_of(agent, "list_review_items", lambda one: one["items"])
     assert times > 1 or len(found) == 0
 
