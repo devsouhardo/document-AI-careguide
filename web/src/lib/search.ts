@@ -73,6 +73,11 @@ export function queryOf(get: (part: string) => string | null): string {
   return query.toString();
 }
 
+/** The page with the files, which shows the results of this search instead. */
+export function addressFor(query: string): string {
+  return query ? `/?${query}` : "/";
+}
+
 /** The amount with as many zeros at its end as are printed: 327.6 is shown as 327.60. */
 export function amountOf({ value, printed }: Pick<Shown, "value" | "printed">): string | null {
   if (value === null || !printed) return value;

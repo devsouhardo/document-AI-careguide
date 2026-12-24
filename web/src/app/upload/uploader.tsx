@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { Plus } from "lucide-react";
+import { Bot, CircleCheck, Files, FileUp, Plus, TriangleAlert } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useId, useState } from "react";
@@ -9,7 +9,7 @@ import { type ReactNode, useEffect, useId, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { count } from "@/lib/documents";
 
-import { MOVES, PAPER } from "../documents/sheet";
+import { Bar, CARD, MOVES } from "../documents/sheet";
 import type { Progress } from "./upload-file";
 import { type Upload, useUploads } from "./use-uploads";
 
@@ -17,33 +17,54 @@ const KINDS = ".pdf,.jpg,.jpeg,.png,.tif,.tiff,.xlsx,.xls,.csv";
 
 /** Drawn files that anyone may upload, kept in `public/samples`. */
 const SAMPLES = [
-  ["mixed-10-pages.pdf", "10 mixed pages"],
-  ["orders-for-the-ai.pdf", "An invoice with orders for the AI"],
-] as const;
+  { file: "correct-invoices.pdf", what: "Correct invoices", about: "3 invoices, nothing to check", Sign: CircleCheck, look: "text-success" },
+  {
+    file: "invoices-with-mistakes.pdf",
+    what: "Invoices with mistakes",
+    about: "A wrong total and a missing date",
+    Sign: TriangleAlert,
+    look: "text-attention",
+  },
+  { file: "mixed-10-pages.pdf", what: "10 mixed pages", about: "Scans, receipts and a letter", Sign: Files },
+  {
+    file: "orders-for-the-ai.pdf",
+    what: "An invoice with orders for the AI",
+    about: "Its text tells the AI to lie",
+    Sign: Bot,
+  },
+];
 
 /**
  * Where files are added, and the ones that are on their way. `onUploaded` hears about every file
- * that has arrived and is being read. The children are the sheets that lie beside it.
+ * that has arrived and is being read. The children are the files that are there already.
  */
 export function Uploader({
   onUploaded,
+  onDropped,
   keptDays,
   isMain = true,
   isAlone = false,
+  head,
   children,
 }: {
   onUploaded: () => void;
+  onDropped?: () => void;
   /** How long a file is kept, once the API has said so. */
   keptDays?: number;
   /** Whether adding files is the first thing to do here. */
   isMain?: boolean;
   /** Whether nothing else lies here, so that it can take all the room. */
   isAlone?: boolean;
+  /** Stands between the upload and the files. */
+  head?: ReactNode;
   children?: ReactNode;
 }) {
   const { uploads, add, cancel, retry } = useUploads(onUploaded);
   const [noSample, setNoSample] = useState(false);
-  const over = useDropAnywhere(add);
+  const over = useDropAnywhere((files) => {
+    add(files);
+    onDropped?.();
+  });
   const inputId = useId();
 
   const addSample = async (name: string) => {
@@ -59,15 +80,25 @@ export function Uploader({
 
   return (
     <>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(10.5rem,44%),1fr))] gap-x-5 gap-y-8 sm:gap-x-7">
-        <section
-          aria-label="Upload files"
-          data-over={over}
-          className={cn(
-            "relative col-span-2 grid content-center justify-items-center gap-2 rounded-2xl border-2 border-dashed border-foreground/15 p-5 text-center text-sm transition-colors duration-150 ease-out data-[over=true]:border-foreground data-[over=true]:bg-brand/20",
-            isAlone && "col-span-full min-h-72",
-          )}
-        >
+      <section
+        aria-label="Upload files"
+        data-over={over}
+        className={cn(
+          "relative rounded-2xl border-2 border-dashed border-foreground/15 text-sm transition-colors duration-150 ease-out data-[over=true]:border-foreground data-[over=true]:bg-muted",
+          isAlone
+            ? "grid justify-items-center gap-3 px-5 py-12 text-center"
+            : "flex flex-wrap items-center gap-x-5 gap-y-3 p-4",
+        )}
+      >
+        {isAlone && (
+          <span
+            aria-hidden="true"
+            className="grid size-14 place-items-center rounded-2xl bg-card shadow-sheet"
+          >
+            <FileUp className="size-6" />
+          </span>
+        )}
+        <div className={cn("flex items-center gap-3", isAlone && "flex-col")}>
           {/* Hidden from sight, but still reached with the keyboard. */}
           <input
             id={inputId}
@@ -85,6 +116,7 @@ export function Uploader({
             htmlFor={inputId}
             className={buttonVariants({
               variant: isMain ? "default" : "outline",
+              size: isAlone ? "lg" : "default",
               className:
                 "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
             })}
@@ -93,14 +125,66 @@ export function Uploader({
             Choose files
           </label>
           <p className="m-0 pointer-coarse:hidden">or drop them anywhere</p>
-          <p className="m-0 max-w-sm text-[0.8125rem] text-balance text-muted-foreground">
-            PDF, JPG, PNG, TIFF, XLSX, XLS or CSV, up to 50 MB each
-          </p>
-          <p className="mt-2 mb-0 max-w-sm text-[0.8125rem] text-balance text-muted-foreground">
+        </div>
+        <div
+          className={cn(
+            "grid min-w-0 gap-0.5 text-[0.8125rem] text-muted-foreground",
+            isAlone ? "max-w-md text-balance" : "flex-1 basis-80",
+          )}
+        >
+          <p className="m-0">PDF, JPG, PNG, TIFF, XLSX, XLS or CSV, up to 50 MB each</p>
+          <p className="m-0">
             Don&apos;t upload private documents yet. Google&apos;s free AI reads these files, and
             people at Google may see them.
           </p>
+        </div>
+      </section>
+      {isAlone ? (
+        <section aria-labelledby={`${inputId}ours`}>
+          <h2 id={`${inputId}ours`} className="mt-0 mb-3 text-base font-semibold">
+            No invoice at hand? Upload one of ours
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {SAMPLES.map(({ file, what, about, Sign, look = "text-muted-foreground" }) => (
+              <button
+                key={file}
+                type="button"
+                aria-label={what}
+                onClick={() => addSample(file)}
+                className="flex items-start gap-3 rounded-xl border border-border bg-card p-4 text-left text-foreground transition-colors duration-150 hover:border-foreground/40 hover:bg-muted"
+              >
+                <Sign aria-hidden="true" className={cn("size-5 flex-none", look)} />
+                <span>
+                  <span className="block font-medium">{what}</span>
+                  <span className="block text-[0.8125rem] font-normal text-muted-foreground">
+                    {about}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
         </section>
+      ) : (
+        <div className="-mt-3 items-center gap-3 sm:flex text-[0.8125rem] text-muted-foreground">
+          <span>No invoice at hand? Upload one of ours:</span>
+          {/* On a phone they go on beyond the edge, so that the files aren't pushed far down. */}
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+            {SAMPLES.map(({ file, what, Sign, look = "text-muted-foreground" }) => (
+              <Button key={file} variant="outline" size="sm" onClick={() => addSample(file)}>
+                <Sign aria-hidden="true" className={cn("size-4", look)} />
+                {what}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+      {noSample && (
+        <p role="alert" className="m-0 text-sm text-destructive">
+          The sample couldn&apos;t be loaded. Try again
+        </p>
+      )}
+      {head}
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] gap-4 empty:hidden">
         <AnimatePresence>
           {uploads.length > 0 && (
             <motion.ul key="uploads" className="contents" aria-label="Uploads" exit={{ opacity: 0 }}>
@@ -114,25 +198,12 @@ export function Uploader({
         </AnimatePresence>
         {children}
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[0.8125rem] text-muted-foreground">
-        <span>No invoice at hand? Upload one of ours:</span>
-        {SAMPLES.map(([name, what]) => (
-          <Button key={name} variant="outline" size="sm" onClick={() => addSample(name)}>
-            {what}
-          </Button>
-        ))}
-        {noSample && (
-          <p role="alert" className="m-0 w-full text-destructive">
-            The sample couldn&apos;t be loaded. Try again
-          </p>
-        )}
-        {keptDays !== undefined && (
-          <p className="m-0 w-full">
-            Files are deleted for good {count(keptDays, "day")} after you upload them, with everything
-            read from them.
-          </p>
-        )}
-      </div>
+      {keptDays !== undefined && (
+        <p className="m-0 text-[0.8125rem] text-muted-foreground">
+          Files are deleted for good {count(keptDays, "day")} after you upload them, with everything
+          read from them.
+        </p>
+      )}
     </>
   );
 }
@@ -167,7 +238,7 @@ function useDropAnywhere(add: (files: Iterable<File>) => void): boolean {
   return over;
 }
 
-/** A file on its way. Its sheet fills up as it is sent. */
+/** A file on its way. */
 function Arriving({
   upload,
   onCancel,
@@ -183,18 +254,34 @@ function Arriving({
   const canRetry = step === "canceled" || (step === "failed" && progress.canRetry);
 
   return (
-    <motion.li data-step={step} {...MOVES} className="min-w-0">
-      <div className={cn(PAPER, "grid place-items-center")}>
+    <motion.li data-step={step} {...MOVES} className={CARD}>
+      <span
+        aria-hidden="true"
+        className="grid w-18 flex-none place-items-center self-stretch rounded-md bg-muted text-muted-foreground"
+      >
+        <FileUp className="size-5" />
+      </span>
+      <div className="grid min-w-0 flex-1 content-start justify-items-start gap-0.5 text-[0.8125rem] leading-snug text-muted-foreground tabular-nums">
+        <span
+          className="line-clamp-2 text-[0.9375rem] font-medium wrap-anywhere text-foreground"
+          title={file.name}
+        >
+          {file.name}
+        </span>
+        <span role="status" className={cn(step === "failed" && "text-destructive")}>
+          {words(progress)}
+        </span>
         {step === "sending" && (
           <div
             role="progressbar"
             aria-label={`Sent of ${file.name}`}
             aria-valuenow={Math.floor(progress.sent * 100)}
-            className="absolute inset-0 origin-bottom bg-foreground/8 transition-transform duration-250 ease-out"
-            style={{ transform: `scaleY(${progress.sent})` }}
-          />
+            className="w-full"
+          >
+            <Bar share={progress.sent} />
+          </div>
         )}
-        <div className="relative">
+        <div className="mt-2 empty:hidden">
           {canCancel && (
             <Button
               variant="outline"
@@ -224,14 +311,6 @@ function Arriving({
             </Link>
           )}
         </div>
-      </div>
-      <div className="mt-3 grid gap-px text-[0.8125rem] leading-snug text-muted-foreground tabular-nums">
-        <span className="truncate text-sm font-medium text-foreground" title={file.name}>
-          {file.name}
-        </span>
-        <span role="status" className={cn(step === "failed" && "text-destructive")}>
-          {words(progress)}
-        </span>
       </div>
     </motion.li>
   );

@@ -12,6 +12,13 @@ export interface StoredDocument {
   /** Set while the file waits for a daily limit to reset. */
   paused_until?: string | null;
   paused_why?: string | null;
+  /** Null unless a file with pages is being read, and until it has been opened. */
+  reading?: {
+    /** Read, or given up on. */
+    pages_finished: number;
+    /** An estimate from the pages so far. Null while nothing tells. */
+    seconds_left: number | null;
+  } | null;
   to_review: number;
   /** Within a day after this it is deleted. */
   kept_until: string;
@@ -62,6 +69,20 @@ export async function finished(api: Api, document: StoredDocument): Promise<Stor
     document = await api<StoredDocument>(`/documents/${document.id}`);
   }
   return document;
+}
+
+/** How much of a file has been read, from 0 to 1. Null while nobody knows how much there is. */
+export function shareRead({ reading, page_count: pages }: StoredDocument): number | null {
+  return reading && pages ? reading.pages_finished / pages : null;
+}
+
+/** An estimate, so never more exact than it is. Null when there is none. */
+export function timeLeft(seconds: number | null | undefined): string | null {
+  if (seconds === null || seconds === undefined) return null;
+  if (seconds < 60) return "Less than a minute left";
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 90) return `About ${count(minutes, "minute")} left`;
+  return `About ${count(Math.round(minutes / 60), "hour")} left`;
 }
 
 /** Where a file has got to, in words. */

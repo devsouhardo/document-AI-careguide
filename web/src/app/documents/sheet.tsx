@@ -1,80 +1,112 @@
 "use client";
 
 import { cn } from "cn";
-import { Check, CircleAlert, Pause } from "lucide-react";
+import { Check, ChevronRight, CircleAlert, Pause } from "lucide-react";
 import { motion, useInView } from "motion/react";
 import Link from "next/link";
 import { type Ref, useRef } from "react";
 
 import { Morph } from "@/components/morph";
-import { count, day, describe, type StoredDocument } from "@/lib/documents";
+import { count, day, describe, shareRead, type StoredDocument, timeLeft } from "@/lib/documents";
 import { usePicture } from "@/lib/use-picture";
 
 import { Dot } from "../result/dot";
 import { groupOf } from "./groups";
 
-/** What every sheet of paper on the desk looks like. */
+/** What a sheet of paper looks like. */
 export const PAPER = "relative aspect-[210/297] w-full overflow-hidden rounded-md bg-card shadow-sheet";
 
-/** How a sheet arrives, leaves, and makes room for another. */
+/** What a file looks like in the list, also while it is on its way. */
+export const CARD =
+  "relative flex min-w-0 list-none gap-4 rounded-2xl bg-card p-3.5 shadow-sheet";
+
+/** How a file arrives, leaves, and makes room for another. */
 export const MOVES = {
   layout: "position",
-  initial: { opacity: 0, y: -24, rotate: -2 },
-  animate: { opacity: 1, y: 0, rotate: 0 },
-  exit: { opacity: 0, scale: 0.95, transition: { duration: 0.12 } },
+  initial: { opacity: 0, y: -12 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, scale: 0.97, transition: { duration: 0.12 } },
 } as const;
 
-/** One file, as the paper it is. A flag sticks out where something waits for an answer. */
+/** One file: its first page, where it has got to, and what waits for an answer. */
 export function Sheet({ document, ref }: { document: StoredDocument; ref?: Ref<HTMLLIElement> }) {
   const { id, filename, status, error, paused_until: paused, page_count: pages } = document;
-  const { to_review: left } = document;
+  const { to_review: left, reading } = document;
   const isShort = !error && !paused;
+  const isReading = status === "processing" && !paused;
+  const share = shareRead(document);
+  const time = timeLeft(reading?.seconds_left);
   return (
     <motion.li
       ref={ref}
       {...MOVES}
-      className="group relative min-w-0 list-none rounded-md transition-[scale] duration-150 ease-out active:scale-[0.98]"
+      className={cn(
+        CARD,
+        "group transition-[scale,background-color] duration-150 ease-out hover:bg-muted active:scale-[0.99]",
+      )}
     >
-      <div
-        aria-hidden="true"
-        className="relative transition-transform duration-250 ease-out group-hover:-translate-y-1"
-      >
+      <div aria-hidden="true" className="relative w-18 flex-none self-start">
         {/* The pages under the first one spread a little when the file is pointed at. */}
         {pages !== null && pages > 1 && (
-          <>
-            <span className="absolute inset-0 origin-bottom-left rotate-2 rounded-md bg-card shadow-sheet transition-transform duration-250 ease-out group-hover:rotate-5" />
-            <span className="absolute inset-0 origin-bottom-left rotate-1 rounded-md bg-card shadow-sheet transition-transform duration-250 ease-out group-hover:rotate-2" />
-          </>
+          <span className="absolute inset-0 origin-bottom-left rotate-2 rounded-md bg-card shadow-sheet transition-transform duration-250 ease-out group-hover:rotate-5" />
         )}
         <Front document={document} />
       </div>
-      <div className="mt-3 grid gap-px text-[0.8125rem] leading-snug text-muted-foreground tabular-nums">
-        {/* The whole sheet can be pressed. */}
+      <div className="flex min-w-0 flex-1 flex-col text-[0.8125rem] leading-snug text-muted-foreground tabular-nums">
+        {/* The whole card can be pressed. */}
         <Link
-          className="truncate text-sm font-medium text-foreground no-underline outline-none after:absolute after:inset-0 after:z-10 after:rounded-md focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-ring"
+          className="line-clamp-2 text-[0.9375rem] font-medium wrap-anywhere text-foreground no-underline outline-none after:absolute after:inset-0 after:z-10 after:rounded-2xl focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
           href={`/documents?id=${id}`}
           title={filename}
         >
           {filename}
         </Link>
-        <span className={cn("wrap-anywhere", groupOf(document) === "problem" && "text-destructive")}>
+        <span
+          className={cn("mt-0.5 wrap-anywhere", groupOf(document) === "problem" && "text-destructive")}
+        >
           {isShort ? <Morph>{describe(document)}</Morph> : describe(document)}
+          {share !== null &&
+            !paused &&
+            `, ${reading?.pages_finished} of ${count(pages ?? 0, "page")}`}
         </span>
-        {left > 0 && (
-          <span className="absolute top-5 -right-1.5 flex items-center gap-1.5 rounded-md bg-card py-1 pr-2.5 pl-2 text-xs font-semibold text-foreground shadow-sheet transition-transform duration-250 ease-out group-hover:-translate-y-1">
-            <Dot />
-            {count(left, "question")}
-          </span>
-        )}
-        {left === 0 && status === "done" && (
-          <span className="flex items-center gap-1">
-            <Check aria-hidden="true" className="size-3.5 flex-none text-success" />
-            Nothing to check
-          </span>
-        )}
-        <span>Kept until {day(document.kept_until)}</span>
+        {isReading && <Bar share={share} />}
+        {time && <span>{time}</span>}
+        <span className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-2">
+          {left > 0 && (
+            <span className="flex items-center gap-1.5 font-semibold text-foreground">
+              <Dot />
+              {count(left, "question")}
+            </span>
+          )}
+          {left === 0 && status === "done" && (
+            <span className="flex items-center gap-1">
+              <Check aria-hidden="true" className="size-3.5 flex-none text-success" />
+              Nothing to check
+            </span>
+          )}
+          <span className="text-xs">Kept until {day(document.kept_until)}</span>
+        </span>
       </div>
+      <ChevronRight
+        aria-hidden="true"
+        className="size-4 flex-none self-center text-muted-foreground transition-transform duration-150 ease-out group-hover:translate-x-0.5"
+      />
     </motion.li>
+  );
+}
+
+/** How much of a file is done. A part of it moves along while nobody can say. */
+export function Bar({ share }: { share: number | null }) {
+  return (
+    <span aria-hidden="true" className="my-1.5 block h-1.5 overflow-hidden rounded-full bg-foreground/12">
+      <span
+        className={cn(
+          "block h-full origin-left rounded-full bg-foreground transition-transform duration-500 ease-out",
+          share === null && "w-1/3 animate-pass",
+        )}
+        style={share === null ? undefined : { transform: `scaleX(${share})` }}
+      />
+    </span>
   );
 }
 
@@ -109,11 +141,11 @@ function Front({ document }: { document: StoredDocument }) {
         <span className="absolute inset-0 grid place-items-center">
           <span
             className={cn(
-              "grid size-10 place-items-center rounded-full bg-muted",
+              "grid size-9 place-items-center rounded-full bg-muted",
               status === "failed" && "text-destructive",
             )}
           >
-            {paused ? <Pause /> : <CircleAlert />}
+            {paused ? <Pause className="size-4" /> : <CircleAlert className="size-4" />}
           </span>
         </span>
       )}
@@ -123,9 +155,9 @@ function Front({ document }: { document: StoredDocument }) {
 
 function Lines() {
   return (
-    <span className="absolute inset-0 grid content-start gap-2.5 p-[12%]">
+    <span className="absolute inset-0 grid content-start gap-1.5 p-[12%]">
       {[45, 0, 90, 80, 85, 0, 60].map((width, index) => (
-        <span key={index} className="h-1.5 rounded-full bg-muted" style={{ width: `${width}%` }} />
+        <span key={index} className="h-1 rounded-full bg-muted" style={{ width: `${width}%` }} />
       ))}
     </span>
   );

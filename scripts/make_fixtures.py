@@ -85,6 +85,8 @@ class Layout:
     total: str = "Total due"
     day_format: str = "%d %B %Y"
     font: str = "Helvetica"
+    # Printed above the supplier's name. Most invoices leave it out.
+    supplier: str | None = None
     # What each page after the first repeats, so that a reader knows where it belongs.
     numbered: bool = True
     named: bool = True
@@ -266,6 +268,8 @@ def invoice(
         return 110
 
     top(1)
+    if look.supplier:
+        write(look.left, 46, look.supplier)
     supplier = write(look.left, 64, bill.supplier, size=16, font=bold)
     write(right, 64, look.title, size=14, align="right")
     y = 100.0
@@ -332,7 +336,7 @@ def invoice(
     return Invoice.model_construct(
         invoice_number=details.get("invoice_number", empty()),
         invoice_date=details.get("invoice_date", empty()),
-        supplier=printed(bill.supplier, bill.supplier, None, supplier),
+        supplier=printed(bill.supplier, bill.supplier, look.supplier, supplier),
         customer=details.get("customer", empty()),
         currency=details["currency"],
         subtotal=sums["subtotal"],
@@ -569,6 +573,48 @@ def sideways(paper: Paper) -> tuple[Invoice, ...]:
     return (invoice(paper, CLEAN),)
 
 
+LABELLED = replace(PLAIN, supplier="Supplier")
+OFFICE = Bill(
+    "HO-3317",
+    date(2026, 5, 6),
+    "Harbour Office Supplies",
+    "Example Clinic",
+    (("Printer paper, box", "6", "28.50"), ("Ink cartridge, black", "4", "31.25")),
+    tax="23.68",
+)
+CLEANING = Bill(
+    "JC-0482",
+    date(2026, 5, 12),
+    "Juniper Cleaning Services",
+    "Example Clinic",
+    (
+        ("Weekly office clean", "4", "85.00"),
+        ("Window cleaning", "1", "60.00"),
+        ("Hand soap, 5 litres", "2", "14.75"),
+    ),
+    tax="34.36",
+)
+COURIER = Bill(
+    "KC-9051",
+    date(2026, 5, 20),
+    "Kestrel Couriers",
+    "Example Clinic",
+    (("Parcel, next day", "7", "11.80"), ("Letter, tracked", "12", "4.20")),
+    tax="10.64",
+)
+
+
+def correct(paper: Paper) -> tuple[Invoice, ...]:
+    return tuple(invoice(paper, bill, LABELLED) for bill in (OFFICE, CLEANING, COURIER))
+
+
+def with_mistakes(paper: Paper) -> tuple[Invoice, ...]:
+    """The same three, but the first total has two digits swapped and the second has no date."""
+    # The right total is 319.68.
+    first, second = replace(OFFICE, wrong_total="391.68"), replace(CLEANING, day=None)
+    return tuple(invoice(paper, bill, LABELLED) for bill in (first, second, COURIER))
+
+
 def long(paper: Paper) -> tuple[Invoice, ...]:
     return mixed(paper, 1000, "o" * 1000)
 
@@ -577,6 +623,8 @@ PDFS = {
     "sample.pdf": sample,
     "mixed-10.pdf": lambda paper: mixed(paper, 10, "o2sxrtoo"),
     "mixed-15.pdf": lambda paper: mixed(paper, 15, "to3xrs2ooxo"),
+    "correct-invoices.pdf": correct,
+    "invoices-with-mistakes.pdf": with_mistakes,
     "trap-two-dates.pdf": two_dates,
     "trap-previous-balance.pdf": previous_balance,
     "trap-missing-tax.pdf": missing_tax,

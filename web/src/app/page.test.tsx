@@ -16,6 +16,11 @@ const signIn = vi.hoisted(() => ({
   finalize: vi.fn(),
 }));
 
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("@clerk/react", () => ({
   ClerkFailed: () => null,
   ClerkLoading: () => null,
@@ -88,6 +93,8 @@ test("only the demo says that others see it, and offers no way to change the acc
 });
 
 test.each([
+  ["correct-invoices.pdf", "correct-invoices.pdf"],
+  ["invoices-with-mistakes.pdf", "invoices-with-mistakes.pdf"],
   ["mixed-10-pages.pdf", "mixed-10.pdf"],
   ["orders-for-the-ai.pdf", "trap-text-for-the-ai.pdf"],
 ])("the sample %s is one of the drawn files", (sample, drawn) => {

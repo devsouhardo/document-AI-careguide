@@ -1,6 +1,6 @@
 # Search
 
-`POST /search` finds invoices by words, by meaning and with filters. The website's page is `/search`. Both use [`find(owner, search)`](../api/app/search/find.py), which [agents](mcp.md) use too.
+`POST /search` finds invoices by words, by meaning and with filters. On the website the search is part of the [files](documents.md#on-the-website). Both use [`find(owner, search)`](../api/app/search/find.py), which [agents](mcp.md) use too.
 
 | Part | Finds |
 | --- | --- |

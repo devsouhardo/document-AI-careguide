@@ -2,6 +2,7 @@
 
 import logging
 import re
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -12,7 +13,7 @@ from pydantic import AfterValidator, BaseModel, Field
 from app import results
 from app.auth import Owner, load
 from app.corrections.router import InvoiceFound, LostCorrection, found, lost
-from app.db import connect
+from app.db import Connection, connect
 from app.documents import again, deletion, progress, uploads
 from app.extraction.tables import SheetReport
 from app.files.steps import image_key
@@ -65,6 +66,14 @@ class Begun(BaseModel):
     duplicate_of: UUID | None = None
 
 
+class Reading(BaseModel):
+    pages_finished: int = Field(description="Pages that were read, or given up on")
+    seconds_left: int | None = Field(
+        description="About how long the other pages need, at the pace of this file so far. Null "
+        "while nothing tells: before the first page is finished, after the last, and in a pause"
+    )
+
+
 class Document(BaseModel):
     id: UUID
     filename: str
@@ -79,6 +88,10 @@ class Document(BaseModel):
         description="Set while the file waits for a daily limit to reset"
     )
     paused_why: str | None
+    reading: Reading | None = Field(
+        description="How far a file with pages has got. Null unless it is being read, and until "
+        "it has been opened"
+    )
     to_review: int = Field(
         description="How many questions a person should still answer. While a file is read, "
         "only corrections that no longer fit: values are asked about when it is finished"
@@ -102,8 +115,7 @@ def list_documents(
         if before:
             load(db, "documents", before, owner)
         rows = progress.newest(db, owner, limit + 1, before)
-        counts = progress.to_review(db, [row["id"] for row in rows[:limit]])
-    shown = [_shown(row, counts[row["id"]]) for row in rows[:limit]]
+        shown = _shown(db, rows[:limit])
     return Documents(
         documents=shown,
         next=shown[-1].id if len(rows) > limit else None,
@@ -111,12 +123,22 @@ def list_documents(
     )
 
 
-def _shown(row: dict[str, Any], questions: int) -> Document:
-    if row["paused_until"] and row["paused_until"] <= datetime.now(UTC):
-        # It goes on as soon as a worker takes it.
-        row = row | {"paused_until": None, "paused_why": None}
-    kept_until = row["created_at"] + timedelta(days=get_settings().files_kept_days)
-    return Document.model_validate(row | {"to_review": questions, "kept_until": kept_until})
+def _shown(db: Connection, rows: Sequence[dict[str, Any]]) -> list[Document]:
+    ids = [row["id"] for row in rows]
+    counts, reading = progress.to_review(db, ids), progress.under_way(db, ids)
+    now, kept = datetime.now(UTC), timedelta(days=get_settings().files_kept_days)
+    shown = []
+    for row in rows:
+        more = {
+            "to_review": counts[row["id"]],
+            "reading": reading.get(row["id"]),
+            "kept_until": row["created_at"] + kept,
+        }
+        if row["paused_until"] and row["paused_until"] <= now:
+            # It goes on as soon as a worker takes it.
+            more |= {"paused_until": None, "paused_why": None}
+        shown.append(Document.model_validate(row | more))
+    return shown
 
 
 @router.post("", status_code=201)
@@ -142,8 +164,8 @@ def complete_upload(document_id: UUID, owner: Owner) -> Document:
 @router.get("/{document_id}")
 def get_document(document_id: UUID, owner: Owner) -> Document:
     with connect() as db:
-        document = load(db, "documents", document_id, owner)
-        return _shown(document, progress.to_review(db, [document_id])[document_id])
+        [document] = _shown(db, [load(db, "documents", document_id, owner)])
+    return document
 
 
 @router.delete("/{document_id}", status_code=204)

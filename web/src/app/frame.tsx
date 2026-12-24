@@ -2,7 +2,7 @@
 
 import { ClerkFailed, ClerkLoading, Show, SignInButton, UserButton } from "@clerk/react";
 import { cn } from "cn";
-import { Bot, Columns2, Files, Highlighter, Search } from "lucide-react";
+import { Bot, Columns2, Files, Highlighter } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,7 +12,6 @@ import { DemoNote, LeaveDemo, OpenDemo, useIsDemo } from "./demo";
 
 const PAGES = [
   ["/", "Files", Files],
-  ["/search", "Search", Search],
   ["/compare", "Compare", Columns2],
   ["/connect", "Agents", Bot],
 ] as const;
