@@ -16,7 +16,8 @@ from tests.crash.stage import vector_of
 
 # These differ between any two runs. Only whether they are set is compared.
 IDS = {"id", "document_id", "invoice_id", "line_item_id", "evidence_id", "correction_id"} | {
-    "claim_id"
+    "claim_id",
+    "because_of",
 }
 TIMES = {"created_at", "finished_at", "run_after", "claimed_until", "paused_until", "at"} | {
     "fresh_since",

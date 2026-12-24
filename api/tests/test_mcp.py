@@ -27,13 +27,14 @@ from app.db import Connection
 from app.db.migrate import FOLDER
 from app.main import app
 from app.mcp import answers, guesses, hidden, keys, tools
-from app.schema.result import DocumentResult
+from app.schema.result import Check, DocumentResult
 from app.settings import ROOT, get_settings
 from tests.auth import headers, token
 from tests.test_comparisons import bill, item, sure
 from tests.test_corrections import RECEIPT, invoices, known, unheaded
 from tests.test_database import add_document, count
 from tests.test_documents import get
+from tests.test_suppliers import EXACT, NO_LABEL, accept, named
 
 client = TestClient(app)
 NAMES = [
@@ -520,6 +521,131 @@ def test_the_review_items_are_the_questions_of_the_website(db: Connection, agent
     assert (only["items_left"], only["files_being_read"]) == (0, 1)
 
 
+def shared() -> DocumentResult:
+    """Four invoices with the same supplier, one with another, one that has it with a fault, and
+    lines without headings."""
+    result = named("Acme Ltd", "Bee Ltd", "Acme Ltd", "Acme Ltd", "Acme Ltd")
+    fault = Check(name="format", result="fail", confirms=False, detail="This isn't a name")
+    whole = list(result.invoices)
+    supplier = whole[3].supplier.model_copy(update={"checks": (EXACT, fault)})
+    whole[3] = whole[3].model_copy(update={"supplier": supplier})
+    return result.model_copy(update={"invoices": (*whole, *unheaded().invoices)})
+
+
+def test_a_shared_supplier_is_one_item_with_every_invoice(db: Connection, agent: Agent) -> None:
+    document = file(db, shared())
+    other = file(db, named("Acme Ltd", "Acme Ltd"))
+    waiting = {one: get(f"/documents/{one}")["to_review"] for one in (document, other)}
+
+    items, _ = all_of(agent, "list_review_items", lambda one: one["items"])
+
+    assert agent.ask("list_review_items")["items_left"] == len(items)
+    assert {one: sum(item["document_id"] == str(one) for item in items) for one in waiting} == (
+        waiting
+    )
+    assert "lines_without_headings" in {item["about"] for item in items}
+    mine = [item for item in items if item["document_id"] == str(document)]
+    now = invoices(document)
+    asked = [item for item in mine if item["field"] == "supplier"]
+    joint, *alone = asked
+    assert (joint["about"], joint["invoice_id"]) == ("same_supplier", now[0]["id"])
+    assert joint["same_on"] == [
+        {"position": at + 1, "invoice_id": now[at]["id"], "pages": now[at]["pages"]}
+        for at in (0, 2, 4)
+    ]
+    assert (joint["same_on_not_shown"], joint["values_not_shown"]) == (0, 0)
+    assert [value["unconfirmed_value"] for value in joint["values"]] == ["Acme Ltd"]
+    assert "one answer settles all 3" in joint["why"][0]
+    # The link opens this question, and not the supplier of the first invoice alone.
+    assert joint["open"].endswith(f"&invoice={now[0]['id']}&field=same_supplier")
+    # Another name, and the same one with a fault, are items of their own.
+    assert {item["about"] for item in alone} == {"value"}
+    assert {now[1]["id"], now[3]["id"]} <= {item["invoice_id"] for item in alone}
+    assert all(item["same_on"] == [] for item in items if item["about"] != "same_supplier")
+
+    accept(document, *(now[at] for at in (0, 2, 4)))
+    which = {"document_id": str(document)}
+    after, _ = all_of(agent, "list_review_items", lambda one: one["items"], **which)
+    left = agent.ask("list_review_items", **which)["items_left"]
+    assert left == len(after) == waiting[document] - 1
+
+
+def test_a_supplier_on_very_many_invoices_still_fits(db: Connection, agent: Agent) -> None:
+    many = tools.MOST_COVERED + 5
+    document = file(db, named(*["Acme Ltd"] * many))
+
+    found = agent.ask("list_review_items")
+
+    assert found["items_left"] == get(f"/documents/{document}")["to_review"]
+    items = found["from_documents"]["items"]
+    (joint,) = [item for item in items if item["about"] == "same_supplier"]
+    assert (len(joint["same_on"]), joint["same_on_not_shown"]) == (tools.MOST_COVERED, 5)
+
+
+def test_a_covered_value_names_the_invoice_that_was_answered(db: Connection, agent: Agent) -> None:
+    document = file(db, named("Acme Ltd", "Acme Ltd", "Bee Ltd"))
+    other = file(db, named("Acme Ltd"), name="other.pdf")
+    before = invoices(document)
+    # The person looked at the second one.
+    accept(document, before[1], before[0])
+    root = before[1]["id"]
+
+    def answered() -> list[dict[int, str | None]]:
+        """What each tool that shows suppliers says about the first three invoices."""
+        whole = [agent.ask("get_invoice", invoice_id=one["id"])["from_documents"] for one in before]
+        listed = agent.ask("get_document", document_id=str(document))["from_documents"]["invoices"]
+        hits = {
+            hit["invoice_id"]: hit
+            for hit in agent.ask("search_invoices")["from_documents"]["invoices"]
+        }
+        two = {"left_document_id": str(document), "right_document_id": str(other)}
+        pairs = agent.ask("compare_documents", **two)["from_documents"]["invoices"]
+        sides = {one["left"]["position"]: one["left"] for one in pairs if one["left"]}
+        assert sorted(sides) == [1, 2, 3]
+        return [
+            {at: one["supplier"].get("settled_by_answer_on") for at, one in enumerate(found)}
+            for found in (
+                whole,
+                listed,
+                [hits[one["id"]] for one in before],
+                [sides[at] for at in (1, 2, 3)],
+            )
+        ]
+
+    assert answered() == [{0: root, 1: None, 2: None}] * 4
+    website = client.post("/search", json={"q": ""}, headers=headers()).json()["results"]
+    assert [one["supplier"]["settled_by_answer_on"] for one in website].count(root) == 1
+
+    # Once a person decides about it by itself, it rests on no other answer.
+    body = {"field": "supplier", "action": "accept", "revision": invoices(document)[0]["revision"]}
+    answer = client.patch(f"/invoices/{before[0]['id']}", json=body, headers=headers())
+    assert answer.status_code == 200
+    assert answered() == [{0: None, 1: None, 2: None}] * 4
+
+
+@pytest.mark.parametrize("label", [True, False])
+def test_an_inexact_name_is_not_why_a_supplier_is_open(
+    db: Connection, agent: Agent, label: bool
+) -> None:
+    """The check never confirms a supplier, so an agent is told what does."""
+    inexact = Check(
+        name=EXACT.name, result="not_checked", confirms=False, detail='The page shows "ACME LTD"'
+    )
+    checks = (inexact, NO_LABEL) if label else (inexact,)
+    document = file(db, named("Acme Ltd", checks=checks))
+
+    whole = agent.ask("get_invoice", invoice_id=first(document))["from_documents"]
+    (hit,) = agent.ask("search_invoices")["from_documents"]["invoices"]
+    items = agent.ask("list_review_items")["from_documents"]["items"]
+    (item,) = [one for one in items if one["field"] == "supplier"]
+
+    why = NO_LABEL.detail if label else "No check has confirmed it"
+    assert [one["why"] for one in (whole["supplier"], hit["supplier"], *item["values"])] == (
+        [why] * 3
+    )
+    assert item["about"] == "value"
+
+
 def test_a_lost_correction_that_emptied_a_value_says_why(db: Connection, agent: Agent) -> None:
     document = file(db, known())
     db.execute(
@@ -652,6 +778,7 @@ KEPT = (
 def test_no_tool_approves_or_changes_a_value(db: Connection, agent: Agent) -> None:
     """The database itself refuses every write to these tables while the tools are tried."""
     one, other = file(db, known()), file(db, unheaded())
+    alike = file(db, named("Acme Ltd", "Acme Ltd"))
     invoice = first(one, RECEIPT)
     db.execute(
         "CREATE OR REPLACE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS "
@@ -667,6 +794,7 @@ def test_no_tool_approves_or_changes_a_value(db: Connection, agent: Agent) -> No
             ("search_invoices", {"q": "corner cafe"}),
             ("list_review_items", {}),
             *asked_with(other, invoice, one),
+            *asked_with(alike, first(alike), one),
         ]
         assert {tool for tool, _ in tried} == set(tools.TOOLS)
         for tool, asked in tried:
@@ -678,6 +806,16 @@ def test_no_tool_approves_or_changes_a_value(db: Connection, agent: Agent) -> No
         for name in ("approve", "accept_value", "decide_value", "suggest_correction"):
             with pytest.raises(MCPError, match="no such tool"):
                 ask(agent.url, agent.key, name, invoice_id=invoice)
+        # Nor to one answer for several invoices, by any name, or at the website's address.
+        same = [{"id": str(row["id"]), "revision": row["revision"]} for row in invoices(alike)]
+        for name in ("accept_supplier", "accept-supplier", "accept_same_supplier"):
+            with pytest.raises(MCPError, match="no such tool"):
+                ask(agent.url, agent.key, name, document_id=str(alike), invoices=same)
+        for tool, asked in tried:
+            assert "`invoices`" in agent.refused(tool, **asked, invoices=same)
+        path = f"/documents/{alike}/accept-supplier"
+        key = {"Authorization": f"Bearer {agent.key}"}
+        assert client.post(path, json={"invoices": same}, headers=key).status_code == 401
     finally:
         for table in KEPT:
             db.execute(f"DROP TRIGGER IF EXISTS refuse ON {table}")

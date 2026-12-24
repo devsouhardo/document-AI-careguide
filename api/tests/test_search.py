@@ -130,9 +130,11 @@ def test_every_value_has_its_status_and_nothing_is_made_up(db: Connection) -> No
     assert (place["kind"], place["page"], place["box"] is None) == ("page", 5, False)
     assert cafe["total"] == {
         "value": "24.00",
+        "printed": "24.00",
         "status": "confirmed",
         "reason": None,
         "why": None,
+        "settled_by_answer_on": None,
     }
     assert cafe["supplier"]["status"] == "needs_review"
     assert cafe["currency"]["value"] is None

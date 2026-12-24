@@ -7,6 +7,7 @@ from decimal import Decimal
 from itertools import combinations
 from typing import Any
 
+from app.checks import suppliers
 from app.comparisons import words
 from app.comparisons.model import (
     Compared,
@@ -517,7 +518,13 @@ def why_open(value: Any) -> str:
     details = [check.detail for check in value.checks if check.result == "fail"]
     if not details and value.kind == "empty":
         return MISSING[value.reason]
-    details = details or [check.detail for check in value.checks if check.result != "pass"]
+    # Whether a name is printed exactly like this only decides whom one answer covers. A pass
+    # wouldn't confirm it either.
+    details = details or [
+        check.detail
+        for check in value.checks
+        if check.result != "pass" and check.name != suppliers.NAME
+    ]
     return str(details[0]) if details else "No check has confirmed it"
 
 

@@ -88,10 +88,15 @@ class ShownValue(BaseModel):
     value: str | None = Field(
         description="An exact decimal, a date as YYYY-MM-DD, or text. Null when there is none"
     )
+    printed: str | None = Field(description="The text as printed, such as 327.60 for 327.6")
     status: Status = Field(description="Only a `confirmed` value may be taken as fact")
     reason: EmptyReason | None = Field(description="Why there is no printed value")
     place: Place | None = Field(description="The page and box, or the sheet and cell")
     why: str | None = Field(description="Why it isn't confirmed. Null when it is")
+    settled_by_answer_on: UUID | None = Field(
+        description="The other invoice with the same supplier, when a person's answer about that "
+        "one settled this value as well"
+    )
 
 
 class Match(BaseModel):
@@ -346,16 +351,18 @@ def _results(
     evidence = {
         (row["invoice_id"], row["line"], row["field"]): row
         for row in db.execute(
-            "SELECT evidence.*, line_items.position AS line FROM evidence "
-            "LEFT JOIN line_items ON line_items.id = line_item_id "
+            "SELECT evidence.*, line_items.position AS line, answer.invoice_id AS answered_on "
+            "FROM evidence LEFT JOIN line_items ON line_items.id = line_item_id "
+            "LEFT JOIN corrections ON corrections.id = evidence.correction_id "
+            "LEFT JOIN corrections AS answer ON answer.id = corrections.because_of "
             "WHERE evidence.invoice_id = ANY(%(ids)s) AND evidence.owner_id = %(owner)s "
-            "AND (line_item_id IS NULL OR field = 'description')",
+            "AND (line_item_id IS NULL OR evidence.field = 'description')",
             given,
         )
     }
     checks: dict[UUID, list[SimpleNamespace]] = {}
     for row in db.execute(
-        "SELECT evidence_id, result, detail FROM check_results WHERE evidence_id = ANY(%s) "
+        "SELECT evidence_id, name, result, detail FROM check_results WHERE evidence_id = ANY(%s) "
         "ORDER BY position",
         [[row["id"] for row in evidence.values() if row["status"] != "confirmed"]],
     ):
@@ -405,7 +412,9 @@ def _results(
             **{
                 name: ShownValue(
                     value=_written(invoice[name]),
+                    printed=evidence[id, None, name]["printed"],
                     reason=evidence[id, None, name]["reason"],
+                    settled_by_answer_on=evidence[id, None, name]["answered_on"],
                     **told(evidence[id, None, name]),
                 )
                 for name in SHOWN

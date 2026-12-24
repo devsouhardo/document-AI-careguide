@@ -6,7 +6,7 @@ import { useState } from "react";
 import { sayWhy, useApi } from "@/lib/api";
 import { count } from "@/lib/documents";
 import { COLUMNS, empty, FIELDS } from "@/lib/results";
-import { addressOf, bodyOf, type Found, type Hit } from "@/lib/search";
+import { addressOf, amountOf, bodyOf, type Found, type Hit } from "@/lib/search";
 import { useLoaded } from "@/lib/use-loaded";
 
 const NAMES = { ...FIELDS, ...COLUMNS, filename: "File name" };
@@ -109,13 +109,7 @@ function One({ hit }: { hit: Hit }) {
           <div key={field}>
             <dt>{NAMES[field]}</dt>
             <dd>
-              <Shown value={hit[field]} />
-              {field === "total" && hit.total.value !== null && (
-                <>
-                  {" "}
-                  <Shown value={hit.currency} what="currency " />
-                </>
-              )}
+              {field === "total" ? <Total hit={hit} /> : <Shown value={hit[field]} />}
             </dd>
           </div>
         ))}
@@ -143,19 +137,33 @@ function One({ hit }: { hit: Hit }) {
   );
 }
 
-/** The value or why there is none, marked when nobody and nothing has confirmed it. */
-function Shown({ value, what = "" }: { value: Hit["total"]; what?: string }) {
-  const { value: text, reason, status } = value;
+/** The amount and its currency belong together, so one mark after both speaks for either. */
+function Total({ hit: { total, currency } }: { hit: Hit }) {
+  if (total.value === null) return <Shown value={total} />;
   return (
     <>
-      {text ?? (
-        <span className="quiet">
-          {what}
-          {empty({ reason }).toLowerCase()}
-        </span>
-      )}
-      {status === "needs_review" && <ToCheck />}
+      {amountOf(total)} {currency.value ?? <Missing value={currency} what="currency " />}
+      {[total, currency].some(({ status }) => status === "needs_review") && <ToCheck />}
     </>
+  );
+}
+
+/** The value or why there is none, marked when nobody and nothing has confirmed it. */
+function Shown({ value }: { value: Hit["total"] }) {
+  return (
+    <>
+      {value.value ?? <Missing value={value} />}
+      {value.status === "needs_review" && <ToCheck />}
+    </>
+  );
+}
+
+function Missing({ value: { reason }, what = "" }: { value: Hit["total"]; what?: string }) {
+  return (
+    <span className="quiet">
+      {what}
+      {empty({ reason }).toLowerCase()}
+    </span>
   );
 }
 

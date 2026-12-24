@@ -19,6 +19,7 @@ An empty value passes no filter on it, because empty isn't zero. So an invoice w
 
 - **Why it is one**, in `matches`: the field with the words and its text, or `meaning`. `words_missing` names the words it doesn't have.
 - **The status and place of every value**, and why it isn't confirmed. The website marks each one that isn't confirmed with "To check".
+- **What is printed**, in `printed`. The website shows an amount with as many zeros at its end as the document does, so 327.6 is shown as 327.60.
 - **Where to open it**, in `spot`: the page or cell of the value that matched. The website opens the [review page](review.md) there, with the value marked.
 
 ## By words
@@ -45,7 +46,7 @@ The search by words reads the tables themselves, so a corrected value is found b
 
 The vectors are made by the background task `embed_invoices`, see [`index.py`](../api/app/search/index.py):
 
-- It is added whenever a result is saved, and when a person changes a supplier, customer or description. The old vector is removed in the same transaction as the change, so the old meaning stops matching at once too.
+- It is added whenever a result is saved, and when a person changes a supplier, customer or description. Accepting one changes no text, so nothing is made again. The old vector is removed in the same transaction as the change, so the old meaning stops matching at once too.
 - **It isn't part of reading a file.** The file is `done` without it. When it waits or fails, the file isn't paused, failed or partly done.
 - It waits until no other task can be claimed, so older files without vectors never hold up a new upload.
 - A task that is running while a text changes is done again.

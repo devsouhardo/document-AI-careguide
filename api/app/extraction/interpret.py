@@ -8,7 +8,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
-from app.checks import coverage, layout, readings
+from app.checks import coverage, layout, readings, suppliers
 from app.checks.evidence import Evidence, Found
 from app.checks.sums import Sum
 from app.extraction import values
@@ -44,6 +44,8 @@ class OnPage:
     extras: tuple[Sum, ...]
     # Whether every row with an amount is accounted for.
     rows: Check
+    # Whether the page shows the supplier's name exactly as it was read.
+    repeats_supplier: bool = False
 
 
 def read_page(reply: PageReply, words: Sequence[Word], page: int) -> tuple[OnPage, ...]:
@@ -55,8 +57,8 @@ def read_page(reply: PageReply, words: Sequence[Word], page: int) -> tuple[OnPag
     invoices = layout.check(places, invoices, extras)
     checks = coverage.rows(places, invoices, page)
     return tuple(
-        OnPage(invoice, more, check)
-        for invoice, more, check in zip(invoices, extras, checks, strict=True)
+        OnPage(invoice, more, check, reader.repeats_supplier)
+        for invoice, more, check, reader in zip(invoices, extras, checks, readers, strict=True)
     )
 
 
@@ -73,6 +75,7 @@ class _Reader:
         )
         self.area = self._area() if shared else None
         self.evidence = Evidence(places, self.area)
+        self.repeats_supplier = False
 
     def _area(self) -> Box | None:
         """The part of the page this invoice takes up, from the texts that appear only once."""
@@ -125,6 +128,10 @@ class _Reader:
         found = self.evidence.header(name, cell.printed, options, usual, cell.label, convert)
         if self.is_scan and name in readings.UNPROVEN:
             found = replace(found, checks=readings.unproven(found.checks))
+        if name == "supplier" and (box := found.box):
+            exact = suppliers.check(self.evidence, cell.printed, box)
+            found = replace(found, checks=(*found.checks, exact))
+            self.repeats_supplier = suppliers.repeats(self.evidence, cell.printed, box)
         return self._field(cell.printed, found, convert, bool(options), labels)
 
     def _lines(self) -> tuple[LineItem, ...]:

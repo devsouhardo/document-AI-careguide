@@ -115,12 +115,17 @@ export function Question({
           {item.shown}
         </p>
       )}
-      {item.together && <Lines item={item} choose={choose} />}
+      {item.together &&
+        (item.together[0]?.field === "supplier" ? (
+          <Invoices items={item.together} choose={choose} />
+        ) : (
+          <Lines item={item} choose={choose} />
+        ))}
       <div id={`${id}why`} className="why">
         {item.open ? (
           item.why.map((one) => <p key={one}>{one}</p>)
         ) : item.settled ? (
-          <p>{value?.decision ? "You already decided this" : "Confirmed. Nothing to check here"}</p>
+          <p>{settled(item)}</p>
         ) : (
           <p>Not confirmed yet. {QUESTIONS_WAIT}</p>
         )}
@@ -160,6 +165,29 @@ export function Question({
         </div>
       )}
     </div>
+  );
+}
+
+function settled({ value, note }: Item): string {
+  // Settled together with another invoice, which isn't the same as looked at.
+  if (value?.decision?.because_of) return note ?? "";
+  if (value?.decision) return ["You already decided this", note].filter(Boolean).join(". ");
+  return "Confirmed. Nothing to check here";
+}
+
+/** The invoices that the answer covers. Each is a button, to look at it or fix it alone. */
+function Invoices({ items, choose }: { items: Item[]; choose: (item: Item) => void }) {
+  return (
+    <ul className="covers" aria-label="Your answer covers">
+      {items.map((item) => (
+        <li key={item.key}>
+          <button type="button" className="plain" onClick={() => choose(item)}>
+            {item.where}
+            {item.place?.kind === "page" && `, page ${item.place.page}`}
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 

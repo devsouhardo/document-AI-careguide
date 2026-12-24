@@ -2,6 +2,7 @@ import type { Value } from "./results";
 
 interface Shown {
   value: string | null;
+  printed: string | null;
   status: Value["status"];
   reason: Value["reason"] | null;
 }
@@ -70,6 +71,17 @@ export function queryOf(get: (part: string) => string | null): string {
     if (value) query.set(part, value);
   }
   return query.toString();
+}
+
+/** The amount with as many zeros at its end as are printed: 327.6 is shown as 327.60. */
+export function amountOf({ value, printed }: Pick<Shown, "value" | "printed">): string | null {
+  if (value === null || !printed) return value;
+  const digits = (text: string) => text.replace(/\D/g, "");
+  const missing = digits(printed).length - digits(value).length;
+  if (missing <= 0) return value;
+  const padded = (value.includes(".") ? value : `${value}.`) + "0".repeat(missing);
+  // Only when that is what the digits say. Anything else, such as "0050", stays as it is.
+  return digits(padded) === digits(printed) ? padded : value;
 }
 
 /** The same parts for the API. They are sent, not put in its address, which every log keeps. */

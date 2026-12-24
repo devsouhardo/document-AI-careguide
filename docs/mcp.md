@@ -12,7 +12,7 @@ An AI agent such as Claude Code or Cursor can search and compare a person's file
 | `list_review_items` | What a person should still check, in one file or all | the review page |
 | `compare_documents` | The differences between two files | `POST /comparisons` |
 
-Each one in [`tools.py`](../api/app/mcp/tools.py) calls the functions behind the website's own endpoints, so the answers and a person's limits are the same. **No tool can approve or change a value.** A test tries every tool while the database refuses each write to a value.
+Each one in [`tools.py`](../api/app/mcp/tools.py) calls the functions behind the website's own endpoints, so the answers and a person's limits are the same. **No tool can approve or change a value**, also not [one supplier for several invoices](corrections.md#the-same-supplier-on-several-invoices). A test tries every tool while the database refuses each write to a value.
 
 `compare_documents` saves its comparison, as the website does, so it is the only tool that isn't marked as read-only (`readOnlyHint`). It overwrites nothing. Asking again for the same unchanged files gives the saved one. A read-only key can use it, because it changes nothing that was read.
 
@@ -21,6 +21,8 @@ Each one in [`tools.py`](../api/app/mcp/tools.py) calls the functions behind the
 [`answers.py`](../api/app/mcp/answers.py) keeps these rules for every tool:
 
 - **An unconfirmed value can't be mistaken for a fact.** It is called `unconfirmed_value`, never `value`, and says `why`: for example, that the lines don't add up to the total. Each answer counts them in `unconfirmed_values`. The text and the structured content are the same JSON, because some agents read only one of them.
+- **A value that nobody looked at says so.** When a person's answer about [another invoice with the same supplier](corrections.md#the-same-supplier-on-several-invoices) settled it, it is confirmed and `settled_by_answer_on` has the ID of that invoice. The results of `POST /search` have it too.
+- **One question is one item.** `list_review_items` has as many items as `to_review` [counts](documents.md#the-list). A supplier that several invoices share is one, `same_supplier`, and `same_on` lists every invoice that the answer settles. Over 300, `same_on_not_shown` says how many more there are. Its link opens that one question on the website.
 - **An empty value has its reason**, in `empty_because`.
 - **Every value has its place**, in `found_at`: page and box, or sheet and cell. `open` is a link that shows it on the website. Discounts and charges have only their amount, as `unconfirmed_value`: the [result format](result-format.md) keeps no place for them, and no check is about one alone.
 - **What a file says is data.** All of it is inside `from_documents`, as JSON strings, so it can't change the shape of an answer. Each answer begins with a `notice` that says so. Errors are only in our own words.

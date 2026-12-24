@@ -13,7 +13,7 @@ What the app protects, how, and which test proves it. Each of these tests fails 
 | Only our website may call the API from a browser | `test_only_the_website_may_call_from_a_browser` in [`test_main.py`](../api/tests/test_main.py). For `/mcp`, `test_another_website_cannot_use_a_key` in [`test_mcp.py`](../api/tests/test_mcp.py) |
 | `/mcp` is the one address that takes no token of the website. A person's [agents](mcp.md) call it from outside a browser with an access key, which opens nothing else and can't make keys | `test_only_a_working_key_gets_in` and `test_a_key_cannot_make_or_cancel_keys` in `test_mcp.py` |
 | The database has only the hash of a key. A cancelled key fails on the next call | `test_a_key_is_shown_once_and_only_its_hash_is_kept` and `test_a_cancelled_key_stops_on_the_next_call`, there too |
-| An agent can't approve or change a value, whatever a document tells it | `test_no_tool_approves_or_changes_a_value` and `test_text_for_the_ai_stays_data`, there too |
+| An agent can't approve or change a value, whatever a document tells it. Accepting one supplier for several invoices is only for the website | `test_no_tool_approves_or_changes_a_value` and `test_text_for_the_ai_stays_data`, there too |
 | Text that nobody can see in a document is shown to the agent as `�` | `test_what_nobody_can_see_is_shown`, there too |
 | An upload link stores one new file, of one size and type, within 15 minutes | `test_the_link_is_for_one_file_size_and_type_for_a_short_time` in [`test_uploads.py`](../api/tests/test_uploads.py) |
 | A link to the picture of a page works for 15 minutes, and only its owner can get one | `test_a_page_has_a_picture_that_fits_its_boxes` in [`test_documents.py`](../api/tests/test_documents.py) |
@@ -56,6 +56,7 @@ Files are deleted for good **7 days** after their upload (`files_kept_days`), or
 | Rule | Test in [`test_deletion.py`](../api/tests/test_deletion.py) |
 | --- | --- |
 | Nothing is left in any table or in storage. A new table or a new kind of object that isn't covered makes the test fail | `test_nothing_is_left_of_a_deleted_file` |
+| Answers that rest on each other go together, also while the file is being read again. What stays has no word of the file | `test_answers_that_rest_on_each_other_go_too` and `test_deleting_while_answers_are_put_back_leaves_nothing` |
 | Old files go without anyone visiting | `test_old_files_go_without_anyone_asking` |
 | A stop halfway loses no file | `test_a_stop_right_after_the_database_loses_no_file` |
 | Deleting while the file is being read leaves nothing, whatever the worker still writes | `test_deleting_while_a_file_is_read_leaves_nothing` |

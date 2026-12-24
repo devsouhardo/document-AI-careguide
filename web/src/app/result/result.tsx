@@ -1,7 +1,16 @@
 "use client";
 
 import type { PageProgress } from "@/lib/documents";
-import { COLUMNS, empty, entries, FIELDS, type Invoice, type Line, type Value } from "@/lib/results";
+import {
+  COLUMNS,
+  empty,
+  entries,
+  FIELDS,
+  type Invoice,
+  type Line,
+  settledBy,
+  type Value,
+} from "@/lib/results";
 import { RECONNECTING } from "@/lib/use-polled";
 
 import { PageNotes } from "./page-notes";
@@ -56,7 +65,7 @@ export function Result({
               <div key={field}>
                 <dt>{name}</dt>
                 <dd>
-                  <Shown value={invoice[field]} />
+                  <Shown value={invoice[field]} note={settledBy(invoices, invoice[field])} />
                 </dd>
               </div>
             ))}
@@ -138,13 +147,14 @@ function Lines({ lines, name }: { lines: Line[]; name: string }) {
 }
 
 /** The value, or why there is none. An empty value never looks like a zero. */
-function Shown({ value }: { value: Value }) {
+function Shown({ value, note = null }: { value: Value; note?: string | null }) {
   const failed = value.checks?.find((check) => check.result === "fail");
   return (
     <>
       {value.kind === "empty" ? <span className="quiet">{empty(value)}</span> : value.value}
       {value.kind === "calculated" && <small>Worked out, not printed</small>}
       {failed?.detail && <small className="bad">{failed.detail}</small>}
+      {note && <small>{note}</small>}
     </>
   );
 }

@@ -60,6 +60,7 @@ const file: StoredDocument = {
   filename: "a.pdf",
   status: "done",
   page_count: 2,
+  created_at: "2026-03-14T09:30:05Z",
   error: null,
   to_review: 0,
   kept_until: "2026-07-08T12:00:00Z",

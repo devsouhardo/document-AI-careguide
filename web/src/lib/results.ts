@@ -28,7 +28,13 @@ export interface Value {
   status: "confirmed" | "needs_review";
   checks?: Check[];
   /** Set once a person accepted or changed it. */
-  decision?: { id: string };
+  decision?: Decision;
+}
+
+export interface Decision {
+  id: string;
+  /** The answer about another invoice that settled this one too. */
+  because_of?: string;
 }
 
 export type Line = Record<keyof typeof COLUMNS, Value>;
@@ -39,7 +45,7 @@ export type Invoice = Record<keyof typeof FIELDS, Value> & {
   line_items: Line[] | Value;
   pages: number[];
   checks: Check[];
-  decision?: { id: string };
+  decision?: Decision;
 };
 
 /** A correction whose value was gone when the file was read again. */
@@ -90,6 +96,21 @@ const REASONS = {
 export function empty(value: Pick<Value, "reason" | "printed">): string {
   const reason = REASONS[value.reason ?? "not_read"];
   return value.printed ? `${reason}: ${value.printed}` : reason;
+}
+
+/** "1, 2 and 7" */
+export function listed(names: (string | number)[]): string {
+  if (names.length < 2) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+/** For a supplier that an answer about another invoice settled: that answer, in words. */
+export function settledBy(invoices: Invoice[], { decision }: Value): string | null {
+  const answer = decision?.because_of;
+  if (!answer) return null;
+  // It is no longer there when the file was read again and that value is gone.
+  const at = invoices.findIndex((one) => one.supplier.decision?.id === answer);
+  return `Settled by your answer about ${at < 0 ? "another invoice" : `invoice ${at + 1}`}`;
 }
 
 export function entries<K extends string>(names: Record<K, string>): [K, string][] {

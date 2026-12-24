@@ -51,6 +51,7 @@ The [result format](result-format.md) explains `kind`, `reason`, `status` and th
 erDiagram
     access_keys ||--o{ agent_calls : key_id
     comparisons ||--o{ match_decisions : comparison_id
+    corrections |o--o{ corrections : because_of
     corrections |o--o{ evidence : correction_id
     corrections |o--o{ invoices : correction_id
     documents ||--o{ ai_calls : document_id
@@ -153,6 +154,7 @@ erDiagram
         text place_field
         boolean placed
         timestamp_with_time_zone dismissed_at
+        uuid because_of
     }
     deletions {
         uuid document_id

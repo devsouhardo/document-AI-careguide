@@ -30,11 +30,12 @@ from app.settings import ROOT, Settings, get_settings
 from tests.auth import headers
 from tests.crash.look import SHARED, look, tables
 from tests.crash.stage import SHEET, Point, Stage, Stop, add_file
-from tests.test_corrections import decide, invoices
+from tests.test_corrections import decide, invoices, read
 from tests.test_database import add_document, count
 from tests.test_documents import done, known
 from tests.test_pdf import upload
 from tests.test_reprocess import again
+from tests.test_suppliers import accept, named
 from tests.test_uploads import PDF, begin, send
 
 client = TestClient(app)
@@ -170,6 +171,34 @@ def test_nothing_is_left_of_a_deleted_file(db: Connection, monkeypatch: pytest.M
         "access_keys",
         "agent_calls",
     } == SHARED
+
+
+@pytest.mark.parametrize("how", ["asked", "old"])
+def test_answers_that_rest_on_each_other_go_too(db: Connection, how: str) -> None:
+    """Some decisions rest on an answer that was taken back, and others on one that still counts."""
+    private = "Verysecret Name Ltd"
+    gone, stays = add_stored(db), add_stored(db)
+    for one in (gone, stays):
+        read(db, one, named(*[private] * 4))
+        accept(one, *invoices(one))
+    decide(invoices(gone)[0], "supplier", value="Somebody Else Ltd")
+    accept(gone, *invoices(gone)[1:])
+    assert count(db, "corrections") == 4 + 4 + 1 + 3
+    before = db.execute("SELECT * FROM corrections WHERE document_id = %s", [stays]).fetchall()
+
+    if how == "asked":
+        assert delete(gone) == 204
+    else:
+        age(db, gone, days=7, minutes=1)
+        worker.run({})
+
+    assert db.execute("SELECT * FROM corrections").fetchall() == before
+    assert not any(name.startswith(storage.folder(gone)) for name in stored())
+    assert delete(stays) == 204
+    # Nothing that survives holds a word of the files.
+    left = {name: found for name, found in tables(db).items() if found}
+    assert private not in str(left) and "Somebody Else" not in str(left)
+    assert count(db, "corrections") == 0
 
 
 def test_the_other_files_stay_as_they_are(db: Connection, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -337,6 +366,7 @@ WRITES = [
     "decide",
     "correct",
     "accept",
+    "accept_supplier",
     "join",
     "read_again",
     "complete",
@@ -346,6 +376,8 @@ WRITES = [
 @pytest.mark.parametrize("write", WRITES)
 def test_a_change_to_a_file_that_is_being_deleted_finds_nothing(db: Connection, write: str) -> None:
     left, right = (done(db, result=known()) for _ in range(2))
+    if write == "accept_supplier":
+        read(db, left, named("Acme Ltd", "Acme Ltd"))
     db.execute("UPDATE documents SET page_count = 5")
     two = {"left_document_id": str(left), "right_document_id": str(right)}
     first = invoices(left)[0]
@@ -378,6 +410,11 @@ def test_a_change_to_a_file_that_is_being_deleted_finds_nothing(db: Connection, 
             "POST",
             f"/invoices/{first['id']}/accept",
             {"revision": 1, "values": [{"line": 1, "field": "quantity"}]},
+        ),
+        "accept_supplier": (
+            "POST",
+            f"/documents/{left}/accept-supplier",
+            {"invoices": [{"id": one["id"], "revision": 1} for one in invoices(left)]},
         ),
         "join": ("PUT", f"/documents/{left}/pages/2/start", {"choice": "join"}),
         "read_again": ("POST", f"/documents/{left}/reprocess", {"what": "all"}),
@@ -573,6 +610,29 @@ def test_deleting_while_a_file_is_read_leaves_nothing(
         assert {table: found for table, found in rows(db).items() if found} == {}
         assert stored() == set()
     assert len(done) >= (2 if name == "sheet" else 4)
+
+
+@pytest.mark.parametrize("point", [Point.CLAIMED, Point.WORKED, Point.SAVED])
+def test_deleting_while_answers_are_put_back_leaves_nothing(
+    db: Connection, monkeypatch: pytest.MonkeyPatch, point: Point
+) -> None:
+    """The same while a file with answers that rest on each other is read for a second time."""
+    monkeypatch.setattr("app.documents.start_worker", lambda: None)
+    stage = Stage(monkeypatch)
+    document = add_file(db, "pages")
+    stage.run()
+    one, other = invoices(document)[:2]
+    answer = decide(one, "supplier", action="accept")["supplier"]["decision"]["id"]
+    covered = decide(other, "supplier", action="accept")["supplier"]["decision"]["id"]
+    db.execute("UPDATE corrections SET because_of = %s WHERE id = %s", [answer, covered])
+    again(document, what="all")
+    # Every step but the one that puts the file together had its turn in the test above.
+    deleted = _delete_at(stage, document, point, set(worker.STEPS) - {files.BUILD})
+
+    stage.run()
+
+    assert deleted == [files.BUILD]
+    assert {table: found for table, found in rows(db).items() if found} == {}
 
 
 def _delete_at(stage: Stage, document: UUID, point: Point, done: set[str]) -> list[str]:

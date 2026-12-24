@@ -175,7 +175,8 @@ def load(db: Connection, document: UUID, only: UUID | None = None) -> DocumentRe
     decisions = {
         row.pop("id"): row
         for row in db.execute(
-            "SELECT id, old_value AS before, created_by AS by, created_at AS at "
+            "SELECT id, old_value AS before, created_by AS by, created_at AS at, "
+            "because_of "
             "FROM corrections WHERE document_id = %s",
             [document],
         ).fetchall()

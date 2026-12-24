@@ -59,6 +59,12 @@ class Confirmed(Part):
         description="The page and box (fractions of the page), or the sheet and cell. Null when "
         "nothing is printed or a person added the value"
     )
+    settled_by_answer_on: UUID | None = Field(
+        default=None,
+        exclude_if=_is_none,
+        description="Set when nobody looked at this value itself: a person accepted exactly the "
+        "same supplier on this other invoice of the file, and that answer settled this one too",
+    )
     open: str = Field(description="Shows the value in its document on the website")
 
 
@@ -103,6 +109,8 @@ class Spot(Part):
     document: UUID
     invoice: UUID | None = None
     line: int | None = None
+    # `answered_on` of the file.
+    answers: dict[UUID, UUID] = Field(default_factory=dict)
 
     def value(
         self,
@@ -112,6 +120,7 @@ class Spot(Part):
         reason: EmptyReason | None,
         place: Place | None,
         why: str | None = None,
+        settled_by: UUID | None = None,
     ) -> Value:
         shown: Fields = {
             "empty_because": reason if text is None else None,
@@ -120,7 +129,7 @@ class Spot(Part):
         }
         text = None if text is None else cut(text)
         if status == "confirmed":
-            return Confirmed(value=text, **shown)
+            return Confirmed(value=text, settled_by_answer_on=settled_by, **shown)
         if why is None:
             raise ValueError("A value that isn't confirmed needs a reason")
         return Unconfirmed(unconfirmed_value=text, why=cut(why), **shown)
@@ -135,7 +144,13 @@ class Spot(Part):
             getattr(value, "reason", None),
             getattr(value, "place", None),
             why_open(value) if value.status != "confirmed" else None,
+            self.settled_by(value),
         )
+
+    def settled_by(self, value: Any) -> UUID | None:
+        """The other invoice whose answer settled this value as well."""
+        decision = getattr(value, "decision", None)
+        return self.answers.get(decision.because_of) if decision else None
 
     def link(self, field: str | None = None) -> str:
         """The page of the website that shows this value, or the whole file."""

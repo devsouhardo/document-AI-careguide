@@ -6,6 +6,8 @@ export interface StoredDocument {
   filename: string;
   status: "uploading" | "processing" | "done" | "failed";
   page_count: number | null;
+  /** When it was uploaded. */
+  created_at: string;
   error: string | null;
   /** Set while the file waits for a daily limit to reset. */
   paused_until?: string | null;

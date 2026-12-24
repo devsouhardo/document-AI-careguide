@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from app import results
 from app.auth import Owner, load
-from app.checks import duplicates, layout
+from app.checks import duplicates, layout, suppliers
 from app.corrections import decide, store
 from app.corrections.spots import value_at
 from app.db import Connection, connect
@@ -66,9 +66,31 @@ class Accepted(BaseModel):
     values: Annotated[list[LineValue], Field(min_length=1)]
 
 
+class SeenInvoice(BaseModel):
+    id: UUID
+    revision: int
+
+
+class SameSupplier(BaseModel):
+    """The invoices of a file on which a person saw the same supplier and found it right."""
+
+    invoices: Annotated[list[SeenInvoice], Field(min_length=1)] = Field(
+        description="The one that the person looked at comes first. The others are settled "
+        "because of that answer"
+    )
+
+    @model_validator(mode="after")
+    def _names_each_once(self) -> SameSupplier:
+        if len({one.id for one in self.invoices}) < len(self.invoices):
+            raise ValueError("an invoice is named twice")
+        return self
+
+
 @router.patch("/invoices/{invoice_id}")
 def decide_value(invoice_id: UUID, change: Change, owner: Owner) -> InvoiceFound:
-    """Accept or change one value. Every check runs again, and the answer is the new invoice."""
+    """Accept or change one value. Every check runs again, and the answer is the new invoice.
+
+    Changing a supplier whose acceptance also settled other invoices opens those again."""
     with connect() as db:
         row, invoice = _locked(db, invoice_id, change.revision, owner)
         document = row["document_id"]
@@ -79,8 +101,14 @@ def decide_value(invoice_id: UUID, change: Change, owner: Owner) -> InvoiceFound
         text = decide.shown(old)
         if change.action == "change":
             text = _understood(change)
+        known = getattr(old, "decision", None)
+        if known and known.because_of is None and text == decide.shown(old):
+            # They said so before, and what rests on that answer still does.
+            return found(db, document, invoice_id)[0]
         new = store.add(db, row, invoice, line, change.field, text, owner)
         results.replace(db, owner, invoice_id, new)
+        if known and change.field == "supplier":
+            store.take_back(db, owner, document, known.id)
         reworded = change.action == "change" and change.field in index.MEANING
         work = reworded and index.renew(db, owner, document, invoice_id)
         answer = found(db, document, invoice_id)[0]
@@ -103,6 +131,36 @@ def accept_lines(invoice_id: UUID, accepted: Accepted, owner: Owner) -> InvoiceF
             invoice = store.add(db, row, invoice, one.line - 1, one.field, text, owner)
         results.replace(db, owner, invoice_id, invoice)
         return found(db, row["document_id"], invoice_id)[0]
+
+
+@router.post("/documents/{document_id}/accept-supplier")
+def accept_supplier(document_id: UUID, same: SameSupplier, owner: Owner) -> list[InvoiceFound]:
+    """Accept one supplier on every invoice named, when each page shows exactly the same name and
+    nothing is wrong with it. Each gets a decision of its own, which says whose answer it rests on.
+    Nothing is saved unless all of them are still as the person saw them."""
+    with connect() as db:
+        load(db, "documents", document_id, owner)
+        db.execute("SELECT 1 FROM documents WHERE id = %s FOR NO KEY UPDATE", [document_id])
+        # It may have been deleted while this waited.
+        load(db, "documents", document_id, owner)
+        now = dict(results.revisions(db, document_id))
+        if any(now.get(one.id) != one.revision for one in same.invoices):
+            raise HTTPException(409, "One of these invoices was changed. Look at them again")
+        whole = dict(zip(now, results.load(db, document_id).invoices, strict=True))
+        named = [whole[one.id].supplier for one in same.invoices]
+        names = {decide.shown(one) for one in named}
+        if len(names) > 1 or not all(suppliers.asked_once(one) for one in named):
+            raise HTTPException(422, "One of these suppliers needs an answer of its own")
+        (name,) = names
+        answer: UUID | None = None
+        for one in same.invoices:
+            row = {"id": one.id, "owner_id": owner, "document_id": document_id}
+            invoice = store.add(db, row, whole[one.id], None, "supplier", name, owner, answer)
+            results.replace(db, owner, one.id, invoice)
+            if answer is None and invoice.supplier.decision:
+                answer = invoice.supplier.decision.id
+        after = {one.id: one for one in found(db, document_id)}
+        return [after[one.id] for one in same.invoices]
 
 
 def _locked(

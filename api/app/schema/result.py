@@ -130,6 +130,12 @@ class Decision(Model):
     before: str | None = Field(description="What had been read. Null when nothing was")
     by: str
     at: AwareDatetime
+    because_of: UUID | None = Field(
+        default=None,
+        exclude_if=lambda answer: answer is None,
+        description="The decision about another invoice that settled this one as well. Left out "
+        "when a person decided about this value itself",
+    )
 
 
 # Left out of the saved result when there is none.

@@ -22,6 +22,7 @@ from app.comparisons.store import unread
 from app.corrections.decide import NO_LINES, doubts
 from app.corrections.router import InvoiceFound, LostCorrection, found, lost
 from app.corrections.spots import value_at
+from app.corrections.store import answered_on
 from app.db import Connection, connect
 from app.documents import progress
 from app.mcp.answers import (
@@ -125,7 +126,15 @@ def _hit(one: Result) -> InvoiceHit:
         file_is_read=one.complete,
         everything_confirmed=one.status == "confirmed",
         **{
-            name: spot.value(name, seen.value, seen.status, seen.reason, seen.place, seen.why)
+            name: spot.value(
+                name,
+                seen.value,
+                seen.status,
+                seen.reason,
+                seen.place,
+                seen.why,
+                seen.settled_by_answer_on,
+            )
             for name, seen in shown.items()
         },
         found_by=[_found_by(spot, match) for match in one.matches],
@@ -190,8 +199,9 @@ def get_document(owner: str, asked: WhichDocument) -> DocumentAnswer:
     results = documents.get_results(asked.document_id, owner, 100, asked.skip)
     with connect() as db:
         missing = unread(db, document.id)
+        answers = answered_on(db, document.id)
     every = (
-        _in_file(document.id, position, invoice)
+        _in_file(Spot(document=document.id, answers=answers), position, invoice)
         for position, invoice in enumerate(results.invoices, start=asked.skip + 1)
     )
     shown = fitting(every, MOST - 12_000)
@@ -216,8 +226,8 @@ def get_document(owner: str, asked: WhichDocument) -> DocumentAnswer:
     )
 
 
-def _in_file(document: UUID, position: int, invoice: InvoiceFound) -> InvoiceInFile:
-    spot = Spot(document=document, invoice=invoice.id)
+def _in_file(file: Spot, position: int, invoice: InvoiceFound) -> InvoiceInFile:
+    spot = file.model_copy(update={"invoice": invoice.id})
     names = ("invoice_number", "invoice_date", "supplier", "currency", "total")
     return InvoiceInFile(
         position=position,
@@ -289,7 +299,8 @@ def get_invoice(owner: str, asked: WhichInvoice) -> InvoiceAnswer:
             db, "documents", load(db, "invoices", asked.invoice_id, owner)["document_id"], owner
         )
         (invoice,) = found(db, document["id"], asked.invoice_id)
-    spot = Spot(document=document["id"], invoice=invoice.id)
+        answers = answered_on(db, document["id"])
+    spot = Spot(document=document["id"], invoice=invoice.id, answers=answers)
     lines = invoice.line_items if isinstance(invoice.line_items, tuple) else ()
     head: dict[str, Any] = {
         "invoice_id": invoice.id,
@@ -336,20 +347,36 @@ class WhichItems(Ask):
     skip: int = SKIP
 
 
+class Covered(Part):
+    position: int = Field(description="Which invoice of the file, counted from 1")
+    invoice_id: UUID
+    pages: list[int]
+
+
 class Item(Part):
     """One question for a person."""
 
-    about: Literal["value", "lines_without_headings", "whole_invoice", "lost_correction"] = Field(
-        description="`lines_without_headings`: values whose column has no heading. "
+    about: Literal[
+        "value", "same_supplier", "lines_without_headings", "whole_invoice", "lost_correction"
+    ] = Field(
+        description="`same_supplier`: several invoices show exactly the same supplier, and one "
+        "answer settles all of `same_on`. "
+        "`lines_without_headings`: values whose column has no heading. "
         "`whole_invoice`: doubts about the invoice itself. `lost_correction`: a person corrected "
         "a value, and the file was read again and no longer has it"
     )
     document_id: UUID
     filename: str
-    invoice_id: UUID | None
+    invoice_id: UUID | None = Field(description="For `same_supplier`, the first of `same_on`")
     field: str
     line: int | None
-    values: list[Value] = Field(description="Empty for a whole invoice")
+    same_on: list[Covered] = Field(
+        description="For `same_supplier`, every invoice that the answer settles. Otherwise empty"
+    )
+    same_on_not_shown: int = Field(description="How many more invoices it settles")
+    values: list[Value] = Field(
+        description="Empty for a whole invoice. For `same_supplier`, the one of the first invoice"
+    )
     values_not_shown: int = Field(description="How many more there are. `get_invoice` has them")
     why: list[str]
     open: str = Field(description="Where a person can answer it")
@@ -370,6 +397,8 @@ class ReviewAnswer(Answer):
 
 # Values of one joint question that are shown. A receipt can have hundreds.
 TOGETHER = 8
+# Invoices of one shared supplier that are listed. More would not fit into one answer.
+MOST_COVERED = 300
 LOST = "A person corrected this, and the file was read again. The value is no longer there"
 AT_ONCE = 50
 
@@ -400,22 +429,24 @@ def list_review_items(owner: str, asked: WhichItems) -> ReviewAnswer:
 def _items(db: Connection, rows: list[dict[str, Any]], names: dict[UUID, str]) -> Any:
     """Loads each file only when its first question is needed."""
     here: UUID | None = None
-    invoices: dict[UUID, InvoiceFound] = {}
+    invoices: dict[str, tuple[int, InvoiceFound]] = {}
     gone: dict[UUID, LostCorrection] = {}
     for row in rows:
         document = row["document_id"]
         if document != here:
             here = document
-            invoices = {one.id: one for one in found(db, document)}
+            invoices = {str(one.id): (at, one) for at, one in enumerate(found(db, document), 1)}
             gone = {one.id: one for one in lost(db, document)}
         if row["kind"] == "correction":
             yield _lost_item(document, names[document], gone[row["correction_id"]])
         else:
-            yield _item(row, names[document], invoices[row["invoice_id"]])
+            its = [invoices[one["invoice"]] for one in row["values"]]
+            yield _item(row, names[document], its)
 
 
-def _item(row: dict[str, Any], filename: str, invoice: InvoiceFound) -> Item:
-    first = row["values"][0]
+def _item(row: dict[str, Any], filename: str, its: list[tuple[int, InvoiceFound]]) -> Item:
+    """`its` has the invoice of each value, with its position."""
+    first, (_, invoice) = row["values"][0], its[0]
     field, line = first["field"], first["line"]
     spot = Spot(document=row["document_id"], invoice=invoice.id, line=line)
     shown: dict[str, Any] = {
@@ -424,11 +455,28 @@ def _item(row: dict[str, Any], filename: str, invoice: InvoiceFound) -> Item:
         "invoice_id": invoice.id,
         "field": field,
         "line": line,
+        "same_on": [],
+        "same_on_not_shown": 0,
         "values_not_shown": 0,
         "open": spot.link(field),
     }
     if row["kind"] == "whole":
         return Item(about="whole_invoice", values=[], why=some(doubts(invoice)), **shown)
+    if row["kind"] == "supplier" and len(its) > 1:
+        shown |= {
+            "same_on": [
+                Covered(position=at, invoice_id=one.id, pages=list(one.pages))
+                for at, one in its[:MOST_COVERED]
+            ],
+            "same_on_not_shown": len(its[MOST_COVERED:]),
+            "open": spot.link("same_supplier"),
+        }
+        why = [
+            "Nothing else in the file confirms this supplier. Each of these invoices shows exactly "
+            f"this name, so one answer settles all {len(its)}"
+        ]
+        values = [spot.read(field, invoice.supplier)]
+        return Item(about="same_supplier", values=values, why=why, **shown)
     values = [
         spot.model_copy(update={"line": one["line"]}).read(
             one["field"],
@@ -436,7 +484,7 @@ def _item(row: dict[str, Any], filename: str, invoice: InvoiceFound) -> Item:
         )
         for one in row["values"][:TOGETHER]
     ]
-    if row["kind"] == "value":
+    if row["kind"] in ("value", "supplier"):
         return Item(about="value", values=values, why=[], **shown)
     shown["values_not_shown"] = len(row["values"]) - len(values)
     why = ["The lines have no column headings that say what these values are"]
@@ -457,6 +505,8 @@ def _lost_item(document: UUID, filename: str, one: LostCorrection) -> Item:
         invoice_id=None,
         field=one.field,
         line=None,
+        same_on=[],
+        same_on_not_shown=0,
         # Without a value, the person had found that nothing is printed there.
         values=[spot.value(one.field, one.value, "needs_review", "not_printed", place, LOST)],
         values_not_shown=0,
@@ -619,15 +669,24 @@ class Its:
         if now is None or now.status != seen.status:
             raise Refused("One of these files was changed just now. Ask again")
         why = None if seen.status == "confirmed" else why_open(now)
-        return self.spot.value(field, seen.value, seen.status, seen.reason, seen.place, why)
+        return self.spot.value(
+            field,
+            seen.value,
+            seen.status,
+            seen.reason,
+            seen.place,
+            why,
+            self.spot.settled_by(now),
+        )
 
 
 def _in_order(db: Connection, document: UUID) -> list[Its]:
     """The invoices of a file. The comparison calls each by its position."""
     invoices = results.load(db, document).invoices
     ids = results.revisions(db, document)
+    answers = answered_on(db, document)
     return [
-        Its(invoice, Spot(document=document, invoice=id))
+        Its(invoice, Spot(document=document, invoice=id, answers=answers))
         for invoice, (id, _) in zip(invoices, ids, strict=True)
     ]
 

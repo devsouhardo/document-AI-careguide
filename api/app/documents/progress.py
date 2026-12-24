@@ -26,7 +26,7 @@ def newest(db: Connection, owner: str, limit: int, before: UUID | None) -> list[
 # correction that no longer fits. Rows with the same `question` are asked about together.
 _OPEN: LiteralString = """
     WITH found AS (
-        SELECT invoices.id, document_id, correction_id
+        SELECT invoices.id, document_id, correction_id, supplier
         FROM invoices JOIN documents ON documents.id = document_id
         WHERE document_id = ANY(%(documents)s) AND status <> 'processing'
     ), questions AS (
@@ -38,7 +38,13 @@ _OPEN: LiteralString = """
                     AND name = 'layout' AND result = 'not_checked')
                 AND NOT EXISTS (SELECT 1 FROM check_results WHERE evidence_id = evidence.id
                     AND result = 'fail')
-            THEN 'lines ' || found.id ELSE 'value ' || evidence.id END AS question
+            THEN 'lines ' || found.id
+            WHEN field = 'supplier' AND kind = 'printed' AND box_left IS NOT NULL
+                AND EXISTS (SELECT 1 FROM check_results WHERE evidence_id = evidence.id
+                    AND name = 'as_printed' AND result = 'pass')
+                AND NOT EXISTS (SELECT 1 FROM check_results WHERE evidence_id = evidence.id
+                    AND result = 'fail')
+            THEN 'supplier ' || supplier ELSE 'value ' || evidence.id END AS question
         FROM found JOIN evidence ON evidence.invoice_id = found.id
         LEFT JOIN line_items ON line_items.id = line_item_id
         WHERE status = 'needs_review'
@@ -56,7 +62,9 @@ _OPEN: LiteralString = """
 def to_review(db: Connection, documents: Collection[UUID]) -> dict[UUID, int]:
     """How many questions wait for a person in each file: one for each value and for each invoice
     as a whole. Line values that are only open because the lines have no column headings are asked
-    about together, once for each invoice. `layout.asked_together` is the same rule.
+    about together, once for each invoice. `layout.asked_together` is the same rule. A supplier
+    that is only open because nothing confirms it is asked about once for each name, as
+    `suppliers.asked_once` says.
 
     No value is asked about while its file is being read. Any page can still be joined with others,
     which settles some values and opens others, and the pages with doubts are read a second time
@@ -75,20 +83,21 @@ def questions(
     db: Connection, documents: Collection[UUID], limit: int, skip: int
 ) -> list[dict[str, Any]]:
     """The same questions that `to_review` counts, in the order in which the website asks them,
-    the newest file first. `values` has the line and field of each value that one is about."""
+    the newest file first. `values` has the invoice, line and field of each value that one is
+    about. Only a supplier can be about several invoices."""
     return db.execute(
         f"""
         {_OPEN}
-        SELECT split_part(question, ' ', 1) AS kind, questions.document_id, invoice_id,
+        SELECT split_part(question, ' ', 1) AS kind, questions.document_id,
             questions.correction_id,
-            json_agg(json_build_object('line', line, 'field', field)
-                ORDER BY line, array_position(%(fields)s, field)) AS values
+            json_agg(json_build_object('invoice', invoice_id, 'line', line, 'field', field)
+                ORDER BY position, line, array_position(%(fields)s, field)) AS values
         FROM questions JOIN documents ON documents.id = questions.document_id
         LEFT JOIN invoices ON invoices.id = invoice_id
-        GROUP BY question, questions.document_id, invoice_id, questions.correction_id,
-            documents.created_at, position
-        ORDER BY documents.created_at DESC, questions.document_id DESC, position NULLS FIRST,
-            min(line) NULLS FIRST, min(array_position(%(fields)s, field)), question
+        GROUP BY question, questions.document_id, questions.correction_id, documents.created_at
+        ORDER BY documents.created_at DESC, questions.document_id DESC,
+            min(position) NULLS FIRST, min(line) NULLS FIRST,
+            min(array_position(%(fields)s, field)), question
         LIMIT %(limit)s OFFSET %(skip)s
         """,  # noqa: S608 - only fixed texts are put in
         {
