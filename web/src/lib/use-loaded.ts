@@ -15,8 +15,8 @@ interface Loaded<T> {
   replace: (data: T) => void;
 }
 
-/** What the API answers at this path, fetched when it is first needed. */
-export function useLoaded<T>(path: string): Loaded<T> {
+/** What the API answers at this path, fetched when it is first needed. With a `body` it is sent. */
+export function useLoaded<T>(path: string, body?: string): Loaded<T> {
   const api = useApi();
   const [data, setData] = useState<T | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -27,7 +27,7 @@ export function useLoaded<T>(path: string): Loaded<T> {
 
   useEffect(() => {
     const control = new AbortController();
-    api<T>(path, { signal: control.signal })
+    api<T>(path, { signal: control.signal, ...(body && { method: "POST", body }) })
       .then(setData)
       .catch((error: unknown) => {
         if (control.signal.aborted) return;
@@ -35,7 +35,7 @@ export function useLoaded<T>(path: string): Loaded<T> {
         setProblem(error instanceof ApiError ? error.message : "Something went wrong. Try again");
       });
     return () => control.abort();
-  }, [api, path, times]);
+  }, [api, path, body, times]);
 
   return { data, problem, status, reload, replace: setData };
 }

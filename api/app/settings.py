@@ -35,10 +35,18 @@ class Settings(BaseSettings):
         # One for each invoice, and one for each new search by meaning.
         "gemini-embedding-2": (100, 1000),
     }
+    # A file is deleted for good, with everything read from it, this many days after its upload.
+    # infra/file-cleanup.json deletes whatever is left in storage a few days later, so raise it too.
+    files_kept_days: int = Field(default=7, ge=1)
+    # How many files one person can upload in a day, and requests they can send in a minute.
+    files_a_day_each: int = 100
+    requests_a_minute_each: int = 300
     # How many pages one person can have read in a day, so that others get a turn.
     pages_a_day_each: int = 200
     # How many searches by meaning one person can make in a day. Searching by words has no limit.
     searches_a_day_each: int = 200
+    # How many times a day one person's agents can call a tool, with all their keys together.
+    agent_calls_a_day_each: int = 2000
     # The Document AI processor that reads scans, as projects/.../locations/.../processors/...
     # Without it only pages with their own text can be read.
     ocr_processor: str = ""

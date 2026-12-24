@@ -162,6 +162,17 @@ def add(
     return decide.with_value(invoice, line, field, text, decision)
 
 
+def answered_on(db: Connection, document: UUID) -> dict[UUID, UUID]:
+    """For each answer that settled other invoices as well, the invoice that it was about."""
+    rows = db.execute(
+        "SELECT DISTINCT answer.id, answer.invoice_id FROM corrections AS covered "
+        "JOIN corrections AS answer ON answer.id = covered.because_of "
+        "WHERE covered.document_id = %s AND answer.invoice_id IS NOT NULL",
+        [document],
+    ).fetchall()
+    return {row["id"]: row["invoice_id"] for row in rows}
+
+
 def take_back(db: Connection, owner: str, document: UUID, answer: UUID) -> None:
     """Ask again about every supplier that this answer settled as well, because the person has now
     said something else. The decisions stay as history. One that a person has changed since is

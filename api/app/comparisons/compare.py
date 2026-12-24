@@ -7,6 +7,7 @@ from decimal import Decimal
 from itertools import combinations
 from typing import Any
 
+from app.checks import suppliers
 from app.comparisons import words
 from app.comparisons.model import (
     Compared,
@@ -500,7 +501,7 @@ def _finding(name: str, side: Side, one: Any, other: Any) -> Finding:
     """`one` is on this side, and `other` across from it. None when there is nothing."""
     away: Side = "right" if side == "left" else "left"
     whys = [
-        f"Not confirmed on the {where}: {_why(value)}"
+        f"Not confirmed on the {where}: {why_open(value)}"
         for where, value in ((side, one), (away, other))
         if value is not None and value.status != "confirmed"
     ]
@@ -508,7 +509,8 @@ def _finding(name: str, side: Side, one: Any, other: Any) -> Finding:
     return Finding(field=name, left=seen["left"], right=seen["right"], why=". ".join(whys) or None)
 
 
-def _why(value: Any) -> str:
+def why_open(value: Any) -> str:
+    """Why this value isn't confirmed, in words."""
     if value.kind == "calculated":
         return "It isn't printed, so we worked it out"
     if value.kind == "printed" and getattr(value.place, "box", True) is None:
@@ -516,7 +518,13 @@ def _why(value: Any) -> str:
     details = [check.detail for check in value.checks if check.result == "fail"]
     if not details and value.kind == "empty":
         return MISSING[value.reason]
-    details = details or [check.detail for check in value.checks if check.result != "pass"]
+    # Whether a name is printed exactly like this only decides whom one answer covers. A pass
+    # wouldn't confirm it either.
+    details = details or [
+        check.detail
+        for check in value.checks
+        if check.result != "pass" and check.name != suppliers.NAME
+    ]
     return str(details[0]) if details else "No check has confirmed it"
 
 

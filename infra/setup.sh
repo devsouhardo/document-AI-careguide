@@ -36,7 +36,7 @@ cors=$(mktemp)
 trap 'rm -f "$cors"' EXIT
 sed "s|SITE_ORIGIN|$SITE_ORIGIN|" "$FOLDER/cors.json" >"$cors"
 g storage buckets update "gs://$BUCKET" --cors-file="$cors" --public-access-prevention \
-	--uniform-bucket-level-access --clear-soft-delete
+	--uniform-bucket-level-access --clear-soft-delete --lifecycle-file="$FOLDER/file-cleanup.json"
 retry g storage buckets add-iam-policy-binding "gs://$BUCKET" \
 	--member="serviceAccount:$APP" --role=roles/storage.objectUser
 # Lets the API see that the bucket exists.
@@ -93,7 +93,8 @@ g run services add-iam-policy-binding careguide-api --region="$REGION" \
 retry g run jobs add-iam-policy-binding careguide-worker --region="$REGION" \
 	--member="serviceAccount:$APP" --role=roles/run.invoker
 
-# Goes on with files that waited for Google's daily limits, which reset at midnight Pacific time.
+# Goes on with files that waited for Google's daily limits, which reset at midnight Pacific time,
+# and deletes files that are too old.
 daily=(careguide-daily --location="$REGION" --schedule='5 0 * * *' --time-zone=America/Los_Angeles
 	--uri="https://run.googleapis.com/v2/projects/$PROJECT/locations/$REGION/jobs/careguide-worker:run"
 	--http-method=POST --oauth-service-account-email="$APP")

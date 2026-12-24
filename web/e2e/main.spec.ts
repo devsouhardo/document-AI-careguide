@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, Person, test } from "./person";
+import { expect, isUsable, Person, test } from "./person";
 
 /** The main paths, as a person would take them. Each step leaves a screenshot in the report. */
 
@@ -161,4 +161,40 @@ test("a second person can't open the first person's file", async ({ person, page
     });
   }
   await context.close();
+});
+
+test("delete a file by keyboard while it is being read", async ({ person, page }) => {
+  await person.orders({ hold: [4, 5] });
+  await page.goto("/");
+  await expect(page.getByText(/deleted for good 7 days after you upload them/)).toBeVisible();
+  await person.upload("sample.pdf");
+  await expect(row(page, "sample.pdf")).toContainText("Kept until");
+  await page.getByRole("link", { name: "sample.pdf" }).click();
+  await expect(page.getByText("Reading, 3 of 5 pages finished")).toBeVisible();
+  const address = page.url();
+
+  const start = page.getByRole("button", { name: "Delete this file" });
+  for (const colorScheme of ["light", "dark"] as const) {
+    await person.step(`asks once more, ${colorScheme}`, async () => {
+      await page.emulateMedia({ colorScheme });
+      await start.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("button", { name: "Keep it" })).toBeFocused();
+      await isUsable(page);
+    });
+    await page.keyboard.press("Escape");
+    await expect(start).toBeFocused();
+  }
+
+  await person.step("it is gone from the list", async () => {
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Nothing here yet.")).toBeVisible();
+  });
+
+  await person.step("and so is its page", async () => {
+    await page.goto(address);
+    await expect(page.getByRole("alert").getByText("There is no such file.")).toBeVisible();
+  });
 });

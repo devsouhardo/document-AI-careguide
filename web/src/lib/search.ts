@@ -84,6 +84,11 @@ export function amountOf({ value, printed }: Pick<Shown, "value" | "printed">): 
   return digits(padded) === digits(printed) ? padded : value;
 }
 
+/** The same parts for the API. They are sent, not put in its address, which every log keeps. */
+export function bodyOf(query: string, skip = 0): string {
+  return JSON.stringify({ ...Object.fromEntries(new URLSearchParams(query)), skip });
+}
+
 /** The page that shows the spot, with this value chosen. */
 export function addressOf({ document_id: id, invoice_id: invoice, spot }: Hit): string {
   const query = new URLSearchParams({ id, invoice, field: spot.field });

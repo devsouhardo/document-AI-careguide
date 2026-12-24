@@ -6,7 +6,7 @@ import { useState } from "react";
 import { sayWhy, useApi } from "@/lib/api";
 import { count } from "@/lib/documents";
 import { COLUMNS, empty, FIELDS } from "@/lib/results";
-import { addressOf, amountOf, type Found, type Hit } from "@/lib/search";
+import { addressOf, amountOf, bodyOf, type Found, type Hit } from "@/lib/search";
 import { useLoaded } from "@/lib/use-loaded";
 
 const NAMES = { ...FIELDS, ...COLUMNS, filename: "File name" };
@@ -14,7 +14,7 @@ const NAMES = { ...FIELDS, ...COLUMNS, filename: "File name" };
 /** What one search finds. A new search is a new one of these. */
 export function Hits({ query }: { query: string }) {
   const api = useApi();
-  const first = useLoaded<Found>(`/search?${query}`);
+  const first = useLoaded<Found>("/search", bodyOf(query));
   const [more, setMore] = useState<Found[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -31,7 +31,7 @@ export function Hits({ query }: { query: string }) {
     setBusy(true);
     setProblem(null);
     try {
-      const found = await api<Found>(`/search?${query}&skip=${next}`);
+      const found = await api<Found>("/search", { method: "POST", body: bodyOf(query, next ?? 0) });
       setMore((before) => [...before, found]);
     } catch (error) {
       setProblem(sayWhy(error));

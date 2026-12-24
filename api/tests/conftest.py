@@ -10,6 +10,7 @@ import pytest
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
+from app.auth.token import Pace
 from app.db import Connection, connect
 from app.db.migrate import migrate
 from app.extraction import gemini
@@ -55,6 +56,8 @@ def database() -> str:
 def clerk(monkeypatch: pytest.MonkeyPatch) -> None:
     """Accept tokens from tests/auth.py, so no test needs the network."""
     monkeypatch.setattr("app.auth.token.signing_keys", Keys)
+    # Every test is a minute of its own.
+    monkeypatch.setattr("app.auth.token.pace", Pace())
 
 
 @pytest.fixture(autouse=True)
@@ -95,7 +98,9 @@ def no_ocr(monkeypatch: pytest.MonkeyPatch) -> None:
 def db() -> Iterator[Connection]:
     """A connection to an empty set of tables."""
     with connect(autocommit=True) as connection:
-        connection.execute("TRUNCATE documents, usage_counts, ai_limits CASCADE")
+        connection.execute(
+            "TRUNCATE documents, deletions, usage_counts, ai_limits, access_keys CASCADE"
+        )
         yield connection
 
 

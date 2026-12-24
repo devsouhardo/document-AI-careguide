@@ -250,16 +250,20 @@ def _value(row: dict[str, Any], value: Any, checks: dict[UUID, Any]) -> dict[str
     found = {"kind": row["kind"], "status": row["status"]}
     if row["kind"] == "calculated":
         return found | {"value": value, "reason": row["reason"]}
-    place: dict[str, Any] | None = None
-    if row["cell"]:
-        place = {"kind": "cell", "sheet": row["sheet"], "cell": row["cell"]}
-    elif row["page_number"]:
-        box = {side: row[f"box_{side}"] for side in BOX}
-        placed = box["left"] is not None
-        place = {"kind": "page", "page": row["page_number"], "box": box if placed else None}
-    found |= {"printed": row["printed"], "label": row["label"], "place": place}
+    found |= {"printed": row["printed"], "label": row["label"], "place": place_of(row)}
     found |= {"checks": checks.get(row["id"], [])}
     return found | ({"value": value} if row["kind"] == "printed" else {"reason": row["reason"]})
+
+
+def place_of(row: dict[str, Any]) -> dict[str, Any] | None:
+    """Where a value was found, from its row in `evidence`."""
+    if row["cell"]:
+        return {"kind": "cell", "sheet": row["sheet"], "cell": row["cell"]}
+    if not row["page_number"]:
+        return None
+    box = {side: row[f"box_{side}"] for side in BOX}
+    placed = box["left"] is not None
+    return {"kind": "page", "page": row["page_number"], "box": box if placed else None}
 
 
 def _insert(db: Connection, table: str, rows: list[dict[str, Any]]) -> None:

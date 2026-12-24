@@ -4,3 +4,9 @@ useDefault = true
 [[allowlists]]
 description = "Clerk publishable keys. Every browser that opens the site receives one."
 regexes = ['''\bpk_(test|live)_[A-Za-z0-9+/=]+''']
+
+[[rules]]
+id = "careguide-access-key"
+description = "An access key that a person gives to their agents, see docs/mcp.md"
+regex = '''\bcgk_[0-9a-f]{48}\b'''
+keywords = ["cgk_"]

@@ -13,7 +13,7 @@ from app.files import apart, inspect, ocr, route
 from app.files.page import WORDS, PageContent, UnreadableFile
 from app.files.route import Route
 from app.jobs import LAST, Job, JobError, Save, add, limits, redo
-from app.storage import bucket
+from app.storage import bucket, folder
 
 OPEN, READ, SCAN = "open_file", "read_page", "scan_page"
 # What follows, in app/extraction/steps.py.
@@ -141,11 +141,16 @@ def kind_of(document_id: UUID) -> str:
 
 
 def image_key(document_id: UUID, page: int) -> str:
-    return f"documents/{document_id}/pages/{page}.webp"
+    return f"{folder(document_id)}pages/{page}.webp"
 
 
 def words_key(document_id: UUID, page: int) -> str:
-    return f"documents/{document_id}/pages/{page}.words.json"
+    return f"{folder(document_id)}pages/{page}.words.json"
+
+
+def forget_copies() -> None:
+    """Leave no file behind on this machine."""
+    shutil.rmtree(_folder, ignore_errors=True)
 
 
 def download(document_id: UUID) -> Path:

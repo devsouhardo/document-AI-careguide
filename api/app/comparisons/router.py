@@ -5,6 +5,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Response
+from psycopg.errors import ForeignKeyViolation, SerializationFailure
 from pydantic import BaseModel, Field
 
 from app.auth import Owner, load
@@ -70,7 +71,13 @@ def compare_files(two: Two, owner: Owner, response: Response) -> Comparison:
     200, until one of them changes."""
     with connect() as turn, connect() as db:
         store.wait_for_turn(turn, owner, two.left_document_id, two.right_document_id)
-        return _compared(db, two, owner, response)
+        try:
+            return _compared(db, two, owner, response)
+        except ForeignKeyViolation, SerializationFailure:
+            # One of them was deleted in the meantime. Then this is the usual 404.
+            for one in (two.left_document_id, two.right_document_id):
+                load(db, "documents", one, owner)
+            raise
 
 
 def _compared(db: Connection, two: Two, owner: str, response: Response) -> Comparison:

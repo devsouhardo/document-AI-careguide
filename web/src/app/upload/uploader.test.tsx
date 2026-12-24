@@ -45,6 +45,10 @@ class FakeStorage {
 type Reply = [status: number, body: unknown];
 let begin: (name: string) => unknown;
 let complete: (name: string) => Reply;
+/** The API may refuse a request before it looks at it. */
+let refuse: () => Response | null;
+/** What the API took, in order. */
+const asked: string[] = [];
 const onUploaded = vi.fn();
 
 beforeEach(() => {
@@ -56,12 +60,17 @@ beforeEach(() => {
     upload: { url: `https://storage/${name}`, headers: { "X-A": "1" } },
   });
   complete = (name) => [200, { id: name, status: "processing", error: null }];
+  refuse = () => null;
+  asked.length = 0;
   vi.stubGlobal("XMLHttpRequest", FakeStorage);
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
       expect(new Headers(init.headers).get("Authorization")).toBe("Bearer their-token");
+      const refused = refuse();
+      if (refused) return refused;
       const id = url.split("/")[4];
+      asked.push(id ? `complete ${id}` : `begin ${JSON.parse(String(init.body)).files[0].filename}`);
       const [status, body] = id
         ? complete(id)
         : [
@@ -179,4 +188,45 @@ test.each<[string, Reply, string]>([
   choose("a.pdf");
 
   await waitFor(() => expect(state("a.pdf")).toBe(words));
+});
+
+test("many files at once wait for a limit on requests, and none is lost or sent twice", async () => {
+  let left = 7;
+  let resets: ReturnType<typeof setTimeout> | undefined;
+  const refused = vi.fn();
+  refuse = () => {
+    // A new minute starts a moment after this one is used up.
+    resets ??= setTimeout(() => ((left = 7), (resets = undefined)), 20);
+    if (left-- > 0) return null;
+    refused();
+    const headers = { "Retry-After": "0.02" };
+    return Response.json({ detail: "Too many requests" }, { status: 429, headers });
+  };
+  const names = Array.from({ length: 40 }, (_, number) => `${number}.pdf`);
+  render(<Uploader onUploaded={onUploaded} />);
+  choose(...names);
+
+  await waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(40), { timeout: 4000 });
+  expect(refused).toHaveBeenCalled();
+  expect(asked.sort()).toEqual(names.flatMap((name) => [`begin ${name}`, `complete ${name}`]).sort());
+  expect(FakeStorage.requests).toHaveLength(40);
+  expect(screen.queryByRole("list", { name: "Uploads" })).toBeNull();
+});
+
+test("a file that waits for the limit can be canceled", async () => {
+  refuse = () => new Response(null, { status: 429, headers: { "Retry-After": "60" } });
+  render(<Uploader onUploaded={onUploaded} />);
+  choose("a.pdf");
+  await waitFor(() => expect(state("a.pdf")).toBe("Checking"));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel a.pdf" }));
+  await waitFor(() => expect(state("a.pdf")).toBe("Canceled"));
+});
+
+test("a file that has arrived already isn't sent again", async () => {
+  begin = (name) => ({ filename: name, id: name, upload: null, error: null });
+  render(<Uploader onUploaded={onUploaded} />);
+  choose("a.pdf");
+  await waitFor(() => expect(onUploaded).toHaveBeenCalledOnce());
+  expect(FakeStorage.requests).toHaveLength(0);
+  expect(asked).toEqual(["begin a.pdf", "complete a.pdf"]);
 });

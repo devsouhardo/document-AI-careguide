@@ -16,7 +16,7 @@ from app.files import inspect, pdf, steps
 from app.files.page import WORDS, PageContent, UnreadableFile
 from app.jobs import Step, add
 from app.settings import ROOT
-from app.storage import bucket
+from app.storage import bucket, folder
 from tests.test_database import add_document
 
 WIDTH, HEIGHT = 600, 800
@@ -165,8 +165,9 @@ def test_a_thousand_pages_need_no_more_memory_than_a_hundred(tmp_path: Path) -> 
 
 
 def upload(db: Connection, document: UUID, data: bytes, owner: str = "ana") -> None:
-    db.execute("UPDATE documents SET storage_key = %s WHERE id = %s", [str(document), document])
-    bucket().blob(str(document)).upload_from_string(data)
+    key = f"{folder(document)}original"
+    db.execute("UPDATE documents SET storage_key = %s WHERE id = %s", [key, document])
+    bucket().blob(key).upload_from_string(data)
     add(db, owner, document, steps.OPEN)
 
 

@@ -18,9 +18,10 @@ Everything is the real thing (website, API, database, storage, queue and worker)
 
 | File | Tests |
 | --- | --- |
-| [`main.spec.ts`](../web/e2e/main.spec.ts) | The main paths: upload and progress, fixing a value, a corrupted file, retrying a page, a second person |
+| [`main.spec.ts`](../web/e2e/main.spec.ts) | The main paths: upload and progress, fixing a value, a corrupted file, retrying a page, a second person, deleting a file |
 | [`review.spec.ts`](../web/e2e/review.spec.ts) | Clearing a file by keyboard, one answer for the same supplier, where the mark lands, and that every page works for everyone in light and dark |
 | [`compare.spec.ts`](../web/e2e/compare.spec.ts) | Comparing a PDF with a spreadsheet: finding the planted difference, both sources, by keyboard, and in light and dark |
 | [`search.spec.ts`](../web/e2e/search.spec.ts) | Finding an invoice, opening it at its page, and that a corrected text is no longer found |
+| [`connect.spec.ts`](../web/e2e/connect.spec.ts) | Making a key by keyboard, using the copied setup, seeing the call, cancelling the key, and in light and dark |
 
 The saved replies prove that the parts fit together, not that Google still answers the same. The [live check](deploy.md) after each deployment covers that.

@@ -1,6 +1,6 @@
 # Search
 
-`GET /search` finds invoices by words, by meaning and with filters. The website's page is `/search`. Both use [`find(owner, search)`](../api/app/search/find.py), which other callers can use too.
+`POST /search` finds invoices by words, by meaning and with filters. The website's page is `/search`. Both use [`find(owner, search)`](../api/app/search/find.py), which [agents](mcp.md) use too.
 
 | Part | Finds |
 | --- | --- |
@@ -18,7 +18,7 @@ An empty value passes no filter on it, because empty isn't zero. So an invoice w
 ## What a result says
 
 - **Why it is one**, in `matches`: the field with the words and its text, or `meaning`. `words_missing` names the words it doesn't have.
-- **The status of every value.** The website marks each one that isn't confirmed with "To check".
+- **The status and place of every value**, and why it isn't confirmed. The website marks each one that isn't confirmed with "To check".
 - **What is printed**, in `printed`. The website shows an amount with as many zeros at its end as the document does, so 327.6 is shown as 327.60.
 - **Where to open it**, in `spot`: the page or cell of the value that matched. The website opens the [review page](review.md) there, with the value marked.
 
@@ -60,4 +60,4 @@ Google doesn't publish the free limits of this model, only in the account itself
 
 ## What the logs keep
 
-The search is a `GET`, so what someone searches for, words and filters, is part of the address. It appears in the API's request logs, both the API's own and those of Cloud Run.
+The search is a `POST`, so what someone searches for isn't part of the address and no request log has it. [security.md](security.md#logs) has the rest.

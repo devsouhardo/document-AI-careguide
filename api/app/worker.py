@@ -1,19 +1,20 @@
 """Background worker: does the waiting work, then exits. See docs/jobs.md."""
 
 import logging
+import sys
 import threading
 import time
-import traceback
 from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import timedelta
 
-from app.documents.uploads import remove_unfinished
+from app.documents import deletion
 from app.extraction import steps as extraction
 from app.files import steps as files
 from app.jobs import Job, JobError, Step, start_worker
 from app.jobs.limits import Paused
 from app.jobs.queue import EMBED, TRIES, claim, fail, finish, next_due, pause
+from app.logs import where
 from app.search import index
 from app.settings import get_settings
 
@@ -55,25 +56,34 @@ def run(
     known: Mapping[str, Step] = STEPS, shift: timedelta = SHIFT, threads: int | None = None
 ) -> int:
     """Return how many tasks were done."""
-    if removed := remove_unfinished():
-        log.info("Removed unfinished uploads: %d", removed)
     if missing := index.queue_missing():
         log.info("Files that the search by meaning lacks: %d", missing)
     crew = Crew(time.monotonic() + shift.total_seconds())
     count = threads or get_settings().tasks_at_once
-    with ThreadPoolExecutor(count, thread_name_prefix="worker") as pool:
+    with ThreadPoolExecutor(count + 1, thread_name_prefix="worker") as pool:
+        # Beside the tasks, so that many old files don't hold up a new one.
+        pool.submit(_clean_up)
         shifts = [pool.submit(_work, crew, known) for _ in range(count)]
         try:
             wait(shifts)
         finally:
             # Only Ctrl+C gets here early. The tasks in progress are still finished.
             crew.send_home("Stopped")
+    files.forget_copies()
     if crew.hands_over:
         start_worker()
     # Raises what ended a thread early, such as a lost database, so that Cloud Run sees a failure.
     done = sum(shift.result() for shift in shifts)
     log.info("%s. Tasks done: %d", crew.why, done)
     return done
+
+
+def _clean_up() -> None:
+    try:
+        deletion.clean_up()
+    except Exception as error:
+        # Reading files goes on without it, and the next worker tries again.
+        log.error("Deleting old files stopped: %s", where(error))
 
 
 def _work(crew: Crew, known: Mapping[str, Step]) -> int:
@@ -87,7 +97,7 @@ def _work(crew: Crew, known: Mapping[str, Step]) -> int:
                 crew.put_down(job)
     except Exception as error:
         # The others may go on for minutes, so say it now. `run` raises it at the end.
-        log.error("A thread stopped: %s\n%s", type(error).__name__, _where(error))
+        log.error("A thread stopped: %s", where(error))
         raise
     return done
 
@@ -155,37 +165,43 @@ def _nap(wait: timedelta | None) -> float:
 
 
 def _do(job: Job, known: Mapping[str, Step]) -> bool:
+    """Whether the task was done."""
+    ours, done = _try(job, known)
+    if not ours:
+        deletion.came_late(job.document_id)
+    return done
+
+
+def _try(job: Job, known: Mapping[str, Step]) -> tuple[bool, bool]:
+    """Whether the task was still ours at the end, and whether it was done."""
     name = f"{job.kind} {job.document_id} page {job.page_number} try {job.attempts}"
     if job.attempts > TRIES:
         # Each try ended without a word, so the worker itself died: most likely out of memory.
-        fail(job, "Processing stopped unexpectedly every time it was tried", retry=False)
+        why = "Processing stopped unexpectedly every time it was tried"
         log.error("%s: gave up, its workers died", name)
-        return False
+        return fail(job, why, retry=False), False
     try:
         if job.kind not in known:
             raise JobError("This version can't do this step", retry=False)
         saved = finish(job, known[job.kind](job))
     except Paused as reason:
         log.info("%s: paused until %s, %s", name, reason.until, reason)
-        pause(job, reason)
-        return False
+        return pause(job, reason), False
     except JobError as error:
         log.warning("%s: %s", name, error)
-        fail(job, str(error), retry=error.retry)
-        return False
+        return fail(job, str(error), retry=error.retry), False
     except Exception as error:
-        log.error("%s: %s\n%s", name, type(error).__name__, _where(error))
-        fail(job, "Something went wrong while processing this", retry=True)
-        return False
-    log.info("%s: %s", name, "done" if saved else "dropped, another worker took over")
-    return saved
-
-
-def _where(error: Exception) -> str:
-    """An error's message may quote the file, so log only its type and where it happened."""
-    return "".join(traceback.format_tb(error.__traceback__))
+        log.error("%s: %s", name, where(error))
+        return fail(job, "Something went wrong while processing this", retry=True), False
+    log.info("%s: %s", name, "done" if saved else "dropped, it isn't ours any more")
+    return saved, saved
 
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    run()
+    try:
+        run()
+    except Exception as error:
+        # Python itself would print the message too.
+        log.error("The worker stopped: %s", where(error))
+        sys.exit(1)

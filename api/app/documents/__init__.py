@@ -1,5 +1,6 @@
 """Uploaded files. See docs/uploads.md."""
 
+import logging
 import re
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
@@ -11,11 +12,15 @@ from pydantic import AfterValidator, BaseModel, Field
 from app.auth import Owner, load
 from app.corrections.router import InvoiceFound, LostCorrection, found, lost
 from app.db import connect
-from app.documents import again, progress, uploads
+from app.documents import again, deletion, progress, uploads
 from app.extraction.tables import SheetReport
 from app.files.steps import image_key
 from app.jobs import LAST, redo, start_worker
+from app.logs import where
+from app.settings import get_settings
 from app.storage import view_link
+
+log = logging.getLogger("documents")
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -49,7 +54,8 @@ class UploadLink(BaseModel):
 
 
 class Begun(BaseModel):
-    """Either an ID with a link, or the reason this one file can't be uploaded."""
+    """Either an ID with a link, or the reason this one file can't be uploaded. An ID without a
+    link means that the file has arrived already, so go on with `complete`."""
 
     filename: str
     id: UUID | None = None
@@ -65,6 +71,9 @@ class Document(BaseModel):
     page_count: int | None
     error: str | None
     created_at: datetime
+    kept_until: datetime = Field(
+        description="Within a day after this, the file and everything read from it are deleted"
+    )
     paused_until: datetime | None = Field(
         description="Set while the file waits for a daily limit to reset"
     )
@@ -78,6 +87,7 @@ class Document(BaseModel):
 class Documents(BaseModel):
     documents: list[Document]
     next: UUID | None = Field(description="Send it as `before` for older files. Null at the end")
+    kept_days: int = Field(description="How many days after its upload a file is deleted")
 
 
 @router.get("")
@@ -93,14 +103,19 @@ def list_documents(
         rows = progress.newest(db, owner, limit + 1, before)
         counts = progress.to_review(db, [row["id"] for row in rows[:limit]])
     shown = [_shown(row, counts[row["id"]]) for row in rows[:limit]]
-    return Documents(documents=shown, next=shown[-1].id if len(rows) > limit else None)
+    return Documents(
+        documents=shown,
+        next=shown[-1].id if len(rows) > limit else None,
+        kept_days=get_settings().files_kept_days,
+    )
 
 
 def _shown(row: dict[str, Any], questions: int) -> Document:
     if row["paused_until"] and row["paused_until"] <= datetime.now(UTC):
         # It goes on as soon as a worker takes it.
         row = row | {"paused_until": None, "paused_why": None}
-    return Document.model_validate(row | {"to_review": questions})
+    kept_until = row["created_at"] + timedelta(days=get_settings().files_kept_days)
+    return Document.model_validate(row | {"to_review": questions, "kept_until": kept_until})
 
 
 @router.post("", status_code=201)
@@ -128,6 +143,20 @@ def get_document(document_id: UUID, owner: Owner) -> Document:
     with connect() as db:
         document = load(db, "documents", document_id, owner)
         return _shown(document, progress.to_review(db, [document_id])[document_id])
+
+
+@router.delete("/{document_id}", status_code=204)
+def delete_document(document_id: UUID, owner: Owner) -> None:
+    """Delete a file for good, also while it is being read, with everything read from it, every
+    correction, and every comparison with it."""
+    with connect() as db:
+        load(db, "documents", document_id, owner)
+        deletion.forget(db, document_id)
+    try:
+        start_worker()
+    except Exception as error:
+        # It is gone for everyone already. The next worker empties its folder in storage.
+        log.error("The worker could not be started: %s", where(error))
 
 
 @router.get("/{document_id}/sheets")
@@ -243,6 +272,8 @@ def choose_start(
             [document_id],
         ).fetchone()
         if not rebuilt:
+            # It may have been deleted since.
+            load(db, "documents", document_id, owner)
             raise HTTPException(409, "This file is still being read")
         db.execute(
             "INSERT INTO page_choices (owner_id, document_id, page_number, choice) "

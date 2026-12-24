@@ -19,8 +19,9 @@ from app.db import Connection
 from app.files.steps import OPEN
 from app.jobs import add
 from app.main import app
+from app.mcp import keys
 from app.schema.result import DocumentResult
-from app.settings import ROOT
+from app.settings import ROOT, get_settings
 from tests.auth import headers, token
 from tests.test_database import add_document
 
@@ -109,6 +110,10 @@ def add_comparison(db: Connection, owner: str) -> UUID:
     return store.make(db, owner, *two)[0]
 
 
+def add_key(db: Connection, owner: str) -> UUID:
+    return keys.make_key(keys.NewKey(name="Claude Code"), owner).id
+
+
 # Open to anyone, on purpose.
 PUBLIC = {
     ("GET", "/health"),
@@ -118,14 +123,18 @@ PUBLIC = {
     ("GET", "/redoc"),
 }
 
+# For agents, which bring a key instead of a session. test_mcp.py tries it.
+BY_KEY = {("ANY", "/mcp")}
+
 # Every other endpoint, and how to make the record it loads. None when it loads no record.
 PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
     ("GET", "/ready"): None,
     ("GET", "/documents"): None,
     # Its own tests are in test_search.py.
-    ("GET", "/search"): None,
+    ("POST", "/search"): None,
     ("POST", "/documents"): None,
     ("GET", "/documents/{document_id}"): add_document,
+    ("DELETE", "/documents/{document_id}"): add_document,
     ("POST", "/documents/{document_id}/complete"): add_finished_document,
     ("GET", "/documents/{document_id}/status"): add_document,
     ("GET", "/documents/{document_id}/results"): add_document,
@@ -141,6 +150,11 @@ PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
     ("POST", "/comparisons"): None,
     ("GET", "/comparisons/{comparison_id}"): add_comparison,
     ("PUT", "/comparisons/{comparison_id}/decisions"): add_comparison,
+    ("GET", "/agent-keys"): None,
+    ("POST", "/agent-keys"): None,
+    ("DELETE", "/agent-keys/{key_id}"): add_key,
+    # Its own tests are in test_mcp.py.
+    ("GET", "/agent-calls"): None,
 }
 
 
@@ -201,7 +215,7 @@ def endpoints() -> set[tuple[str, str]]:
 
 
 def test_every_endpoint_is_listed_here() -> None:
-    listed = PUBLIC | PRIVATE.keys()
+    listed = PUBLIC | BY_KEY | PRIVATE.keys()
 
     assert endpoints() == listed, "Add new endpoints to PRIVATE, with the record they load"
     unproved = [key for key in PRIVATE if "{" in key[1] and PRIVATE[key] is None]
@@ -244,6 +258,28 @@ def test_a_second_person_finds_nothing(db: Connection, endpoint: tuple[str, str]
     assert client.request(method, mine, headers=headers("ana"), json=body).status_code < 300
 
 
+def test_one_person_can_only_send_so_many_requests_a_minute(
+    db: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "requests_a_minute_each", 2)
+    clock = [600.0]
+    monkeypatch.setattr("app.auth.token.monotonic", lambda: clock[0])
+
+    def ask(person: str) -> int:
+        return client.get("/documents", headers=headers(person)).status_code
+
+    site = {"Origin": get_settings().site_origin}
+    assert [ask("ana") for _ in range(3)] == [200, 200, 429]
+    assert ask("ben") == 200
+    clock[0] += 45.5
+    refused = client.get("/documents", headers=headers() | site)
+    assert (refused.status_code, refused.headers["Retry-After"]) == (429, "15")
+    # A browser only shows it to the website when it is named here.
+    assert "Retry-After" in refused.headers["access-control-expose-headers"]
+    clock[0] += 15
+    assert ask("ana") == 200
+
+
 def test_an_owner_in_the_request_changes_nothing(db: Connection) -> None:
     document = add_document(db, "ana")
     response = client.get(
@@ -258,7 +294,7 @@ def test_an_owner_in_the_request_changes_nothing(db: Connection) -> None:
 def test_a_document_never_shows_its_owner_or_where_it_is_stored(db: Connection) -> None:
     body = client.get(f"/documents/{add_document(db)}", headers=headers()).json()
 
-    shown = {"id", "filename", "status", "page_count", "error", "created_at"}
+    shown = {"id", "filename", "status", "page_count", "error", "created_at", "kept_until"}
     assert body.keys() == shown | {"paused_until", "paused_why", "to_review"}
 
 

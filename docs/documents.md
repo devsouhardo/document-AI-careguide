@@ -12,7 +12,7 @@ All need a [token](auth.md), and someone else's file is `404`.
 
 ## The list
 
-`limit` is at most 100. When `next` isn't null, send it as `before` for older files. A file whose upload never finished isn't listed.
+`limit` is at most 100. When `next` isn't null, send it as `before` for older files. A file whose upload never finished isn't listed. `kept_until` says how long each file is kept, and `kept_days` how many days that is.
 
 `to_review` counts the questions a person should still answer: every value that is `needs_review`, every invoice with a failed check about the invoice as a whole, and every correction that no longer fits. A possible duplicate is shown with the result, but isn't counted. **While a file is being read, only those corrections count**: [no value is asked about](#results) until then. Values in the lines of one invoice that lack nothing but a [column heading](extraction.md#lines-without-column-headings) count as one question together. So do suppliers of one file that lack nothing but a confirmation and have [exactly the same name](corrections.md#the-same-supplier-on-several-invoices).
 
@@ -55,6 +55,10 @@ An invoice's `id` changes whenever its file is read or put together again. Its `
 - **[Corrections](corrections.md) are put back** into the new result.
 
 A file that was refused when it arrived wasn't kept, so the answer is `409` and `can_read_again` is false.
+
+## Deleting a file
+
+`DELETE /documents/{id}` deletes a file for good, also while it is being read, with every comparison it is in. Without it, the same happens 7 days after the upload. [security.md](security.md#deleting) says what goes and when.
 
 ## On the website
 

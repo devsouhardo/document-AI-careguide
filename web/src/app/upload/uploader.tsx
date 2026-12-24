@@ -3,13 +3,22 @@
 import Link from "next/link";
 import { type DragEvent, useId, useState } from "react";
 
+import { count } from "@/lib/documents";
+
 import type { Progress } from "./upload-file";
 import { type Upload, useUploads } from "./use-uploads";
 
 const KINDS = ".pdf,.jpg,.jpeg,.png,.tif,.tiff,.xlsx,.xls,.csv";
 
 /** `onUploaded` hears about every file that has arrived and is being read. */
-export function Uploader({ onUploaded }: { onUploaded: () => void }) {
+export function Uploader({
+  onUploaded,
+  keptDays,
+}: {
+  onUploaded: () => void;
+  /** How long a file is kept, once the API has said so. */
+  keptDays?: number;
+}) {
   const { uploads, add, cancel, retry } = useUploads(onUploaded);
   const [over, setOver] = useState(false);
   const inputId = useId();
@@ -50,6 +59,12 @@ export function Uploader({ onUploaded }: { onUploaded: () => void }) {
           Don&apos;t upload private documents yet. Google&apos;s free AI reads these files, and
           people at Google may see them.
         </p>
+        {keptDays !== undefined && (
+          <p>
+            Files are deleted for good {count(keptDays, "day")} after you upload them, with everything
+            read from them.
+          </p>
+        )}
       </div>
       {uploads.length > 0 && (
         <ul className="files" aria-label="Uploads">

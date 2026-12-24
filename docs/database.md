@@ -29,16 +29,19 @@ Tests use their own databases, named `careguide_test_...`, which are rebuilt on 
 | `ai_calls` | Every AI request, and the replies that can be reused |
 | `sheets` | What became of each sheet of a spreadsheet, and the rows that weren't used |
 | `ocr_results` | Which pictures were already read, and by which document |
+| `access_keys` | The hash of each key that a person made for an [agent](mcp.md) |
+| `agent_calls` | Which tool an agent called and how that ended. It names no document |
 | `usage_counts` | How much of each free allowance is used. Shared by everyone, so it has no owner |
+| `deletions` | The IDs of deleted files whose folder in storage may not be empty yet. No owner, and nothing about the file |
 | `ai_limits` | What each AI model may still be asked, and until when it is paused. No owner either |
 
 ## Rules
 
-- **Every row has an owner**, except in `usage_counts` and `ai_limits`. Foreign keys include `owner_id`, so the database refuses a row whose parent belongs to someone else.
+- **Every row has an owner**, except in `usage_counts`, `ai_limits` and `deletions`. Foreign keys include `owner_id`, so the database refuses a row whose parent belongs to someone else.
 - **Money is `exact_decimal`**: `numeric` without `NaN` or infinity. It keeps every digit, including trailing zeros. The only floating-point columns are positions and page sizes.
 - **An empty value is `NULL`** in `invoices` or `line_items`, and its `evidence` row says why. It is never `0`.
 - **Files, page images and word positions stay in storage.** The free database holds 1 GB; page text and results are all it keeps.
-- **Deleting a document deletes everything about it.** Deleting only its invoices, as reprocessing does, keeps the corrections.
+- **Deleting a document deletes everything about it.** Only [`deletion.py`](../api/app/documents/deletion.py) does that, because its [folder in storage](security.md#deleting) has to go too. Deleting only its invoices, as reprocessing does, keeps the corrections.
 
 The [result format](result-format.md) explains `kind`, `reason`, `status` and the checks.
 
@@ -46,6 +49,7 @@ The [result format](result-format.md) explains `kind`, `reason`, `status` and th
 
 ```mermaid
 erDiagram
+    access_keys ||--o{ agent_calls : key_id
     comparisons ||--o{ match_decisions : comparison_id
     corrections |o--o{ corrections : because_of
     corrections |o--o{ evidence : correction_id
@@ -69,6 +73,24 @@ erDiagram
     invoices ||--o{ invoice_checks : invoice_id
     invoices ||--o{ line_items : invoice_id
     line_items |o--o{ evidence : line_item_id
+    access_keys {
+        uuid id
+        text owner_id
+        text name
+        text key_hash
+        text access
+        timestamp_with_time_zone created_at
+        timestamp_with_time_zone last_used_at
+        timestamp_with_time_zone cancelled_at
+    }
+    agent_calls {
+        bigint id
+        text owner_id
+        uuid key_id
+        text tool
+        text outcome
+        timestamp_with_time_zone created_at
+    }
     ai_calls {
         uuid id
         text owner_id
@@ -133,6 +155,11 @@ erDiagram
         boolean placed
         timestamp_with_time_zone dismissed_at
         uuid because_of
+    }
+    deletions {
+        uuid document_id
+        timestamp_with_time_zone deleted_at
+        timestamp_with_time_zone erased_at
     }
     documents {
         uuid id

@@ -63,7 +63,7 @@ def save(db: Connection, document: UUID, result: DocumentResult, owner: str = "a
 
 
 def search(person: str = "ana", **asked: Any) -> dict[str, Any]:
-    response = client.get("/search", params=asked, headers=headers(person))
+    response = client.post("/search", json=asked, headers=headers(person))
     assert response.status_code == 200, response.text
     found: dict[str, Any] = response.json()
     return found
@@ -96,6 +96,7 @@ def test_every_result_says_why_and_where(db: Connection) -> None:
     keep(db)
 
     (paper,) = search(q="envelopes")["results"]
+    assert paper["matches"][0].pop("place")["page"] == 1
     assert paper["matches"] == [
         {
             "by": "words",
@@ -103,6 +104,7 @@ def test_every_result_says_why_and_where(db: Connection) -> None:
             "line": 2,
             "text": "Envelopes, C5",
             "status": "needs_review",
+            "why": "No check has confirmed it",
         }
     ]
     assert paper["spot"] == {
@@ -124,11 +126,15 @@ def test_every_value_has_its_status_and_nothing_is_made_up(db: Connection) -> No
 
     (cafe,) = search(q="corner cafe")["results"]
 
+    place = cafe["total"].pop("place")
+    assert (place["kind"], place["page"], place["box"] is None) == ("page", 5, False)
     assert cafe["total"] == {
         "value": "24.00",
         "printed": "24.00",
         "status": "confirmed",
         "reason": None,
+        "why": None,
+        "settled_by_answer_on": None,
     }
     assert cafe["supplier"]["status"] == "needs_review"
     assert cafe["currency"]["value"] is None
@@ -259,7 +265,7 @@ def test_the_status_is_that_of_the_whole_invoice(db: Connection) -> None:
     ],
 )
 def test_what_is_not_clear_is_refused(db: Connection, wrong: dict[str, Any]) -> None:
-    assert client.get("/search", params=wrong, headers=headers()).status_code == 422
+    assert client.post("/search", json=wrong, headers=headers()).status_code == 422
 
 
 # --- Only their own ----------------------------------------------------------------------------

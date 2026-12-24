@@ -141,6 +141,8 @@ def accept_supplier(document_id: UUID, same: SameSupplier, owner: Owner) -> list
     with connect() as db:
         load(db, "documents", document_id, owner)
         db.execute("SELECT 1 FROM documents WHERE id = %s FOR NO KEY UPDATE", [document_id])
+        # It may have been deleted while this waited.
+        load(db, "documents", document_id, owner)
         now = dict(results.revisions(db, document_id))
         if any(now.get(one.id) != one.revision for one in same.invoices):
             raise HTTPException(409, "One of these invoices was changed. Look at them again")

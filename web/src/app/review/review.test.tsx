@@ -502,6 +502,17 @@ test("opens at the value that the address names, also a confirmed one, then goes
   expect(screen.getByRole("heading", { name: "Tax" })).toBeDefined();
 });
 
+test("a link to a shared supplier opens the one question, and one to a supplier opens it alone", async () => {
+  found = { invoices: same("Bee Ltd", "Acme Ltd", "Acme Ltd") };
+  address.query = "id=a&invoice=i2&field=same_supplier";
+  const { unmount } = render(<ReviewView />);
+  expect(await screen.findByText(/so your answer settles all 2/)).toBeDefined();
+  unmount();
+  address.query = "id=a&invoice=i2&field=supplier";
+  render(<ReviewView />);
+  expect(await screen.findByText(/Your answer here is only about this one/)).toBeDefined();
+});
+
 test("a value that is gone from the file leads to the first open one", async () => {
   address.query = "id=a&invoice=old&field=supplier";
   render(<ReviewView />);

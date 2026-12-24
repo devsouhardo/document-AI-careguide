@@ -107,6 +107,8 @@ function onceForEachName(items: Item[]): Item[] {
       place: first.place,
       pages: [...new Set(pages)],
       invoice: first.invoice,
+      // What a link to this question calls it. One to the supplier itself opens it alone.
+      field: "same_supplier",
       together,
     };
     for (const item of together) joint.set(item, question);

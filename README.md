@@ -32,6 +32,7 @@ The website is at <http://localhost:3000> and the API at <http://localhost:8000/
 | `make comparisons` | Plant differences between two files and count what is found |
 | `make searches` | Run known searches and report what they find |
 | `make secrets` | Scan the git history for secrets |
+| `make audit` | Look for known security bugs in the dependencies |
 | `make check` | Everything CI runs |
 | `make migrate` | Update the local database to the latest schema |
 | `make db-diagram` | Redraw the schema in `docs/database.md` |
@@ -85,6 +86,7 @@ Settings that aren't secret:
 | `OCR_PROCESSOR` | The Document AI processor that reads scans. Without it, only pages with their own text are read | GitHub Actions variables |
 | `CLERK_ISSUER` | The Clerk app whose tokens the API accepts | `.env.example`, GitHub Actions variables |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | The same Clerk app, for the website | `.env.example`, GitHub Actions variable `CLERK_PUBLISHABLE_KEY` |
+| `FILES_KEPT_DAYS` | After how many days a file is deleted for good, 7 without it. Raise the age in `infra/file-cleanup.json` with it | `api/app/settings.py` |
 | `STORAGE_EMULATOR_URL` | Local stand-in for the bucket | `.env.example` only |
 
 To add one: set it in Doppler, add its name to this table and to `api/app/settings.py`, and put a harmless local default in `.env.example` if one exists. Never commit a real value: only `.env.example` is tracked, and CI scans every commit.
