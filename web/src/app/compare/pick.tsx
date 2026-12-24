@@ -70,7 +70,7 @@ export function Pick({ first }: { first: string }) {
                 <option value="">Choose a file</option>
                 {files.map((file) => (
                   <option key={file.id} value={file.id} disabled={file.id === other}>
-                    {file.filename}
+                    {nameIn(files, file)}
                   </option>
                 ))}
               </select>
@@ -85,6 +85,14 @@ export function Pick({ first }: { first: string }) {
       <p className="quiet">Files that are still being read, or couldn’t be, aren’t listed.</p>
     </>
   );
+}
+
+/** With the time of the upload when another file has the same name. */
+function nameIn(files: StoredDocument[], { id, filename, created_at: at }: StoredDocument): string {
+  if (!files.some((other) => other.id !== id && other.filename === filename)) return filename;
+  // With seconds, because the same file is often uploaded again right away.
+  const when = new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" });
+  return `${filename}, uploaded ${when}`;
 }
 
 /** Every file that has been read, newest first. The API sends them in parts. */

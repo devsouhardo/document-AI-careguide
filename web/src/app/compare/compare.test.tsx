@@ -298,6 +298,28 @@ test("offers every file that has been read, and goes to the answer", async () =>
   expect(site.router.push).toHaveBeenCalledWith("/compare?id=c");
 });
 
+test("files with the same name are told apart by the time of their upload", async () => {
+  site.query = "";
+  const file = (id: string, filename: string, created_at: string) => ({
+    ...{ id, filename, created_at },
+    status: "done",
+  });
+  const documents = [
+    file("a", "bills.pdf", "2026-03-14T09:30:05Z"),
+    file("b", "bills.pdf", "2026-03-14T09:30:41Z"),
+    file("c", "list.xlsx", "2026-03-14T09:30:41Z"),
+  ];
+  vi.stubGlobal("fetch", async () => Response.json({ documents, next: null }));
+  render(<CompareView />);
+  for (const side of ["Left file", "Right file"]) {
+    const menu = await screen.findByLabelText<HTMLSelectElement>(side);
+    const [, first, second, other] = [...menu.options].map((one) => one.text);
+    expect(first).toMatch(/^bills\.pdf, uploaded .*2026.*:05/);
+    expect(second).toMatch(/^bills\.pdf, uploaded .*2026.*:41/);
+    expect(other).toBe("list.xlsx");
+  }
+});
+
 test("someone else's comparison is no comparison", async () => {
   vi.stubGlobal("fetch", async () => Response.json({ detail: "Not found" }, { status: 404 }));
   render(<CompareView />);
