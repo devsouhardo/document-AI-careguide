@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { FileText, SearchX } from "lucide-react";
+import { ChevronRight, FileText, SearchX } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 
@@ -70,7 +70,7 @@ export function Hits({ query }: { query: string }) {
       {hits.length > 0 && (
         <ul className="m-0 list-none divide-y divide-border overflow-hidden rounded-2xl bg-card p-0 shadow-sheet">
           {hits.map((hit) => (
-            <One key={hit.invoice_id} hit={hit} />
+            <One key={hit.invoice_id} hit={hit} from={query} />
           ))}
         </ul>
       )}
@@ -138,7 +138,7 @@ function About({
   );
 }
 
-function One({ hit }: { hit: Hit }) {
+function One({ hit, from }: { hit: Hit; from: string }) {
   const { spot } = hit;
   const inSight = ["supplier", "invoice_number", "invoice_date", "customer"] as const;
   const values = [...inSight, "total" as const, "currency" as const].map((field) => hit[field]);
@@ -153,7 +153,7 @@ function One({ hit }: { hit: Hit }) {
       <h3 className="m-0 text-base font-semibold">
         {/* The whole row can be pressed. */}
         <Link
-          href={addressOf(hit)}
+          href={addressOf(hit, from)}
           className="text-foreground no-underline outline-none after:absolute after:inset-0 focus-visible:after:rounded-2xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
         >
           <Marked isOpen={hit.supplier.status === "needs_review"} isFound={isFound("supplier")} isSaid>
@@ -164,8 +164,9 @@ function One({ hit }: { hit: Hit }) {
       </h3>
       <dl className="m-0 text-right">
         <dt className="sr-only">Total</dt>
-        <dd className="m-0 font-semibold tabular-nums">
+        <dd className="m-0 flex items-center gap-2 font-semibold tabular-nums">
           <Total hit={hit} />
+          <ChevronRight aria-hidden="true" className="size-4 flex-none text-muted-foreground" />
         </dd>
       </dl>
       <dl className="col-span-full m-0 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-muted-foreground tabular-nums">
@@ -236,7 +237,7 @@ function Shown({ value, isFound }: { value: Hit["total"]; isFound?: boolean }) {
   );
 }
 
-/** The same line as on the page of a file. In sight, one "To check" speaks for all of them. */
+/** In sight, one "To check" speaks for the whole invoice. A screen reader hears it at each value. */
 function Marked({
   isOpen,
   isFound = false,
@@ -257,7 +258,6 @@ function Marked({
         className={cn(
           "text-inherit",
           isFound ? "rounded-xs bg-brand/35 px-0.5" : "bg-transparent",
-          isOpen && "underline decoration-attention decoration-dotted decoration-2 underline-offset-4",
         )}
       >
         {children}

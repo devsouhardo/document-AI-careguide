@@ -347,13 +347,21 @@ function spotOf({ value, field, line, place }: Item): string | null {
   return JSON.stringify([field, line !== undefined, value.printed, ...where]);
 }
 
-/** The address of a question. In the file, the same address leads to its value. */
-export function questionAt(id: string, { invoice, field, line }: Item, page = "review"): string {
+/**
+ * The address of a question. In the file, the same address leads to its value. `look` is the one to
+ * begin with, of several invoices that are asked about together.
+ */
+export function questionAt(
+  id: string,
+  { invoice, field, line }: Item,
+  { page = "review", look }: { page?: string; look?: string } = {},
+): string {
   const query = new URLSearchParams({ id });
   if (invoice && field) {
     query.set("invoice", invoice.id);
     query.set("field", field);
     if (line !== undefined) query.set("line", String(line));
+    if (look && look !== invoice.id) query.set("look", look);
   }
   return `/${page}?${query}`;
 }

@@ -110,7 +110,7 @@ export function SearchView({
               onChange={(event) => {
                 if (!event.target.value && params.get("q")) router.push(addressFor(without("q")));
               }}
-              className="peer h-11 w-full rounded-xl border border-[var(--edge)] bg-card pr-21 pl-10 font-sans text-base text-ellipsis text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring [&::-webkit-search-cancel-button]:hidden"
+              className="peer h-11 w-full rounded-xl border border-[var(--edge)] bg-card pr-21 pl-10 pointer-coarse:pr-23 font-sans text-base text-ellipsis text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring [&::-webkit-search-cancel-button]:hidden"
             />
             <Button
               variant="ghost"
@@ -123,7 +123,7 @@ export function SearchView({
                 words.focus();
                 if (params.get("q")) router.push(addressFor(without("q")));
               }}
-              className="absolute top-1 right-11 size-9 px-0 peer-placeholder-shown:hidden pointer-coarse:size-9"
+              className="absolute top-1 right-11 size-9 px-0 peer-placeholder-shown:hidden pointer-coarse:top-0 pointer-coarse:size-11"
             >
               <X aria-hidden="true" className="size-4" />
             </Button>
@@ -134,7 +134,7 @@ export function SearchView({
               aria-expanded={isOpen}
               aria-controls="filters"
               onClick={() => setIsOpen(!isOpen)}
-              className="absolute top-1 right-1 size-9 px-0 pointer-coarse:size-9"
+              className="absolute top-1 right-1 size-9 px-0 pointer-coarse:top-0 pointer-coarse:right-0 pointer-coarse:size-11"
             >
               <SlidersHorizontal aria-hidden="true" className="size-4" />
             </Button>

@@ -37,15 +37,17 @@ export function ReviewView() {
   const line = Number(params.get("line")) || undefined;
   const isStart = (item: Item) =>
     item.invoice?.id === invoice && item.field === field && item.line === line;
-  return <Review key={`${params}`} id={id} isStart={isStart} />;
+  return <Review key={`${params}`} id={id} isStart={isStart} look={params.get("look")} />;
 }
 
 /** `isStart` finds the value that the address names, such as one that was searched for. */
 interface Start {
   isStart: (item: Item) => boolean;
+  /** The invoice to begin with, of several that are asked about together. */
+  look: string | null;
 }
 
-function Review({ id, isStart }: { id: string } & Start) {
+function Review({ id, ...start }: { id: string } & Start) {
   const file = usePolled<DocumentStatus>(`/documents/${encodeURIComponent(id)}/status`, newsIn);
   if (file.problem) return <p role="alert">{noSuchFile(file.problem)}</p>;
   if (!file.data) {
@@ -60,7 +62,7 @@ function Review({ id, isStart }: { id: string } & Start) {
       file={file.data}
       reconnecting={file.reconnecting}
       reload={file.reload}
-      isStart={isStart}
+      {...start}
     />
   );
 }
@@ -70,6 +72,7 @@ function Questions({
   reconnecting,
   reload,
   isStart,
+  look,
 }: { file: DocumentStatus; reconnecting: boolean; reload: () => void } & Start) {
   const api = useApi();
   const done = file.pages.filter((page) => page.state === "done").length;
@@ -82,6 +85,8 @@ function Questions({
   const [passed, setPassed] = useState<string[]>([]);
   // The invoice whose page is shown, of those that one answer covers.
   const [looking, setLooking] = useState<string | null>(null);
+  // The one that somebody said no to, so only the right value is missing.
+  const [refused, setRefused] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // What the last answer did, when that can't be seen: it settled several invoices, or none.
@@ -127,7 +132,10 @@ function Questions({
   if (open > most) setMost(open);
   const isShared = item?.together?.[0]?.field === "supplier";
   const looked = isShared
-    ? (item?.together?.find((one) => one.key === looking) ?? item?.together?.[0] ?? null)
+    ? (item?.together?.find((one) => one.key === looking) ??
+      item?.together?.find((one) => one.invoice?.id === look) ??
+      item?.together?.[0] ??
+      null)
     : null;
   // The one on the screen, or the joint one that it is a part of.
   const asked = item?.askedIn ?? item?.key;
@@ -160,6 +168,7 @@ function Questions({
     setPassed(passed.slice(0, passed.lastIndexOf(last)));
     setProblem(null);
     setCovered(null);
+    setRefused(null);
     setChosen(last);
   };
   const answer = async (of: Item, body: object) => {
@@ -251,7 +260,7 @@ function Questions({
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <Link
           // At the invoice that is asked about.
-          href={item ? questionAt(file.id, looked ?? item, "documents") : `/documents?id=${file.id}`}
+          href={item ? questionAt(file.id, looked ?? item, { page: "documents" }) : `/documents?id=${file.id}`}
           className={buttonVariants({ variant: "outline", className: "pl-2.5" })}
         >
           <ChevronLeft aria-hidden="true" className="size-4" />
@@ -305,8 +314,11 @@ function Questions({
               choose={(one) => {
                 setProblem(null);
                 if (item.together) pass(item.key);
+                // What an agent suggests for it may be the right value, so that is shown first.
+                setRefused(isShared && !one.suggestions?.length ? one.key : null);
                 setChosen(one.key);
               }}
+              isRefused={item.key === refused}
               isInside={item.askedIn !== undefined && last === item.askedIn}
               looked={looked}
               look={(one) => setLooking(one.key)}
@@ -333,7 +345,14 @@ function Questions({
           previous={last ? previous : null}
         />
       )}
-      <Everything items={items} current={item} onChoose={setChosen} />
+      <Everything
+        items={items}
+        current={item}
+        onChoose={(key) => {
+          setRefused(null);
+          setChosen(key);
+        }}
+      />
     </>
   );
 }

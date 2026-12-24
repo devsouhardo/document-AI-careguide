@@ -13,6 +13,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   // Up to the edges of a phone. What sits there keeps clear with `safe-area-inset`.
   viewportFit: "cover",
+  // The keyboard of a phone takes its room from the page, so what is typed into stays in sight.
+  interactiveWidget: "resizes-content",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f4f4f2" },
     { media: "(prefers-color-scheme: dark)", color: "#0f0f0f" },

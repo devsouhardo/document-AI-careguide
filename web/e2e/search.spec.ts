@@ -51,8 +51,12 @@ test("find an invoice, open it at its page, and correct it", async ({ person, pa
     await expect(page.getByTestId("mark")).toBeInViewport();
     await expect(page.getByRole("button", { name: "Cedar Ridge Plumbing", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("link", { name: "Check this invoice" })).toBeVisible();
+    const address = page.url();
+    await page.getByRole("link", { name: "Search results" }).click();
+    await expect(page.getByLabel(/^Words/)).toHaveValue("cedar");
+    await expect(results.getByRole("link")).toHaveText(["Cedar Ridge Plumbing"]);
     // The same address asks about the value.
-    await page.goto(page.url().replace("/documents", "/review"));
+    await page.goto(address.replace("/documents", "/review"));
     await expect(page.locator("[role=group]").getByRole("heading", { level: 2 })).toHaveText(/supplier/i);
   });
 

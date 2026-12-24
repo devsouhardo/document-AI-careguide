@@ -91,6 +91,13 @@ main h1 {
   color: var(--bad);
 }
 
+/* Late, so that nothing flickers while an answer is on its way. */
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+  transition: opacity 150ms 250ms var(--ease-out);
+}
+
 .plain,
 .button {
   display: inline-block;
@@ -175,8 +182,8 @@ main h1 {
 .review {
   display: flex;
   flex-direction: column;
-  /* What is above it: the way back, and the head where there is one. */
-  height: max(30rem, 100dvh - 4.5rem);
+  /* What is above it: the way back, and the head where there is one. Low enough for a keyboard. */
+  height: max(22rem, 100dvh - 4.5rem);
 }
 
 @media (min-width: 40rem) {
@@ -529,6 +536,15 @@ main h1 {
   grid-column: 1;
 }
 
+/* Without the second answer, there is no gap between saving and going back. */
+form .answers.bar:not(:has(.plain)) {
+  grid-template-rows: 3rem 2.75rem;
+}
+
+form .answers.bar:not(:has(.plain)) .aside {
+  grid-row: 2;
+}
+
 /* Beside each other, so that more of the page and the question stays in sight. */
 @media (max-width: 59.99rem) {
   .answers.bar {
@@ -630,6 +646,11 @@ kbd {
   width: calc(100% * var(--zoom, 1));
 }
 
+/* Nothing is cut off at the side. It comes after the rule for a wide screen, and is as strong. */
+.review .paper[data-fit="true"] > div {
+  width: 100%;
+}
+
 .paper img {
   display: block;
   width: 100%;
@@ -707,11 +728,11 @@ kbd {
 
   /* Leaves room for the question and its value above the answers. */
   .review .paper {
-    height: 28dvh;
+    height: 22dvh;
   }
 
   .review .paper[data-whole="true"] {
-    height: 34dvh;
+    height: 28dvh;
     overflow: auto;
     aspect-ratio: auto;
   }
@@ -735,13 +756,17 @@ kbd {
 
   .covered:not(:empty) {
     margin-top: 0.5rem;
-    padding: 0;
+    padding: 0.25rem 0.625rem;
     font-size: 0.8125rem;
-    background: none;
   }
 
+  /* One row that is pushed aside, up to the edges of the card. */
   .review .covers {
-    margin: 0.5rem 0;
+    flex-wrap: nowrap;
+    margin: 0.5rem -1.25rem;
+    padding: 0.125rem 1.25rem;
+    overflow-x: auto;
+    white-space: nowrap;
   }
 
   .lines {
@@ -759,6 +784,11 @@ kbd {
 
 .everything {
   margin-top: 0.875rem;
+}
+
+/* At the end, it belongs to what is in the middle. */
+section + .everything > summary {
+  margin-inline: auto;
 }
 
 .everything summary {

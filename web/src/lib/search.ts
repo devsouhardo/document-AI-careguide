@@ -94,9 +94,10 @@ export function bodyOf(query: string, skip = 0): string {
   return JSON.stringify({ ...Object.fromEntries(new URLSearchParams(query)), skip });
 }
 
-/** The file, opened at this invoice with the value marked. */
-export function addressOf({ document_id: id, invoice_id: invoice, spot }: Hit): string {
+/** The file, opened at this invoice with the value marked. `from` is the search to go back to. */
+export function addressOf({ document_id: id, invoice_id: invoice, spot }: Hit, from = ""): string {
   const query = new URLSearchParams({ id, invoice, field: spot.field });
   if (spot.line !== null) query.set("line", String(spot.line));
+  if (from) query.set("from", from);
   return `/documents?${query}`;
 }

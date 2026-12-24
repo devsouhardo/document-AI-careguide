@@ -39,6 +39,7 @@ export function Question({
   skip,
   previous,
   isInside,
+  isRefused,
   looked,
   look: show,
   choose,
@@ -51,6 +52,8 @@ export function Question({
   problem: string | null;
   /** Whether `previous` leads back to the joint question that this value is part of. */
   isInside: boolean;
+  /** Whether it was said that this isn't right. Then only the right value is asked for. */
+  isRefused: boolean;
   /** The invoice of a joint question whose page is shown. */
   looked: Item | null;
   look: (item: Item) => void;
@@ -58,8 +61,8 @@ export function Question({
   const id = useId();
   const group = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const [fixing, setFixing] = useState(false);
-  const [text, setText] = useState("");
+  const [fixing, setFixing] = useState(isRefused);
+  const [text, setText] = useState(isRefused ? typed(item) : "");
   const { field, value } = item;
   const wording = item.open ? wordingOf(item) : null;
   const canFix = Boolean(value) && field !== "line_items";
@@ -86,10 +89,12 @@ export function Question({
   }, [fixing]);
 
   const begin = () => {
-    setText(value?.value ?? value?.printed ?? "");
+    setText(typed(item));
     setFixing(true);
   };
   const stop = () => {
+    // Somebody who takes a no back is where they said it.
+    if (isRefused && previous) return previous();
     setFixing(false);
     group.current?.focus();
   };
@@ -215,7 +220,7 @@ export function Question({
       )}
       {wording && (
         <p id={`${id}look`} className="look">
-          {wording.look}
+          {fixing && value?.kind === "printed" ? "It should say what the page says there." : wording.look}
         </p>
       )}
       {wording?.otherwise && (
@@ -460,4 +465,9 @@ function Lines({ item, choose }: { item: Item; choose: (item: Item) => void }) {
       </table>
     </div>
   );
+}
+
+/** What is in the field when somebody begins to type. */
+function typed({ value }: Item): string {
+  return value?.value ?? value?.printed ?? "";
 }

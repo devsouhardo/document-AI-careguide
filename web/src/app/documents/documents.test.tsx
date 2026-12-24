@@ -8,9 +8,10 @@ import { DocumentView } from "./document-view";
 
 const auth = vi.hoisted(() => ({ getToken: async () => "their-token" }));
 vi.mock("@clerk/react", () => ({ useAuth: () => auth }));
+const address = vi.hoisted(() => ({ query: "id=a" }));
 const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams("id=a"),
+  useSearchParams: () => new URLSearchParams(address.query),
   useRouter: () => ({ push }),
 }));
 
@@ -205,6 +206,20 @@ test("shows each page in words, and why one failed", async () => {
   expect(screen.getByText("About 2 minutes left")).toBeDefined();
   expect(screen.getByText("Questions come when the whole file has been read.")).toBeDefined();
   expect(screen.queryByRole("link", { name: /Answer/ })).toBeNull();
+});
+
+test("leads back to the search that found it, and nowhere else", async () => {
+  const back = async (from: string) => {
+    address.query = `id=a&from=${encodeURIComponent(from)}`;
+    answers(status({}));
+    render(<DocumentView />);
+    const link = await screen.findByRole("link", { name: /^(Files|Search results)$/ });
+    cleanup();
+    return [link.textContent, link.getAttribute("href")];
+  };
+  expect(await back("q=mixer tap&currency=EUR")).toEqual(["Search results", "/?q=mixer+tap&currency=EUR"]);
+  expect(await back("https://example.com/?next=x")).toEqual(["Files", "/"]);
+  address.query = "id=a";
 });
 
 test("says so when there is no such file", async () => {

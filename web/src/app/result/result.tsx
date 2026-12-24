@@ -208,7 +208,7 @@ function addressIn(id: string, open: Item[], invoice: Invoice): string | null {
       !item.askedIn &&
       (item.invoice === invoice || item.together?.some((one) => one.invoice === invoice)),
   );
-  return first ? questionAt(id, first) : null;
+  return first ? questionAt(id, first, { look: invoice.id }) : null;
 }
 
 /** Whether a value can be marked on what is shown now. */

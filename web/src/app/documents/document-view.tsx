@@ -15,6 +15,7 @@ import {
   noSuchFile,
   tries,
 } from "@/lib/documents";
+import { addressFor, queryOf } from "@/lib/search";
 import { RECONNECTING, usePolled } from "@/lib/use-polled";
 
 import { Dot } from "../result/dot";
@@ -38,15 +39,18 @@ export function DocumentView() {
     field: params.get("field"),
     line: Number(params.get("line")) || null,
   };
-  return <OneDocument key={`${params}`} id={id} start={start} />;
+  // Only the parts of a search count, so an address can't lead anywhere else.
+  const from = new URLSearchParams(params.get("from") ?? "");
+  const search = queryOf((part) => from.get(part));
+  return <OneDocument key={`${params}`} id={id} start={start} search={search} />;
 }
 
-function OneDocument({ id, start }: { id: string; start: Start }) {
+function OneDocument({ id, ...way }: { id: string } & Way) {
   const { data, problem, reconnecting, reload } = usePolled<DocumentStatus>(
     `/documents/${encodeURIComponent(id)}/status`,
     newsIn,
   );
-  if (data) return <File file={data} start={start} reconnecting={reconnecting} onChanged={reload} />;
+  if (data) return <File file={data} {...way} reconnecting={reconnecting} onChanged={reload} />;
   if (problem) return <p role="alert">{noSuchFile(problem)}</p>;
   return (
     <p role="status" className="quiet">
@@ -55,17 +59,24 @@ function OneDocument({ id, start }: { id: string; start: Start }) {
   );
 }
 
+/** How somebody came here. */
+interface Way {
+  start: Start;
+  /** The search that found it, or nothing. */
+  search: string;
+}
+
 function File({
   file,
   start,
+  search,
   reconnecting,
   onChanged,
 }: {
   file: DocumentStatus;
-  start: Start;
   reconnecting: boolean;
   onChanged: () => void;
-}) {
+} & Way) {
   const { id, status, pages, to_review: left } = file;
   const [choice, setChoice] = useState<Choice | null>(null);
   const more = useRef<HTMLButtonElement>(null);
@@ -77,9 +88,12 @@ function File({
   return (
     <div className="grid grid-cols-1 gap-5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <Link href="/" className={buttonVariants({ variant: "outline", className: "pl-2.5" })}>
+        <Link
+          href={addressFor(search)}
+          className={buttonVariants({ variant: "outline", className: "pl-2.5" })}
+        >
           <ChevronLeft aria-hidden="true" className="size-4" />
-          Files
+          {search ? "Search results" : "Files"}
         </Link>
         <div className="min-w-0 flex-1 max-lg:order-1 max-lg:basis-full">
           <h1 className="m-0 text-xl leading-snug font-semibold tracking-tight">{file.filename}</h1>

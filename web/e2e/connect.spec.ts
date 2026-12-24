@@ -5,6 +5,8 @@ import { expect, isUsable, test } from "./person";
 test("connect an agent, see what it asked, and cut it off", async ({ person, page, context }) => {
   await person.read("sample.pdf");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  // Inside a file, a phone has only the way back.
+  await page.getByRole("link", { name: "Files", exact: true }).first().click();
   await page.getByRole("link", { name: "Agents" }).click();
   const setup = page.getByRole("region", { name: "Finish connecting “Laptop”" });
   let command = "";

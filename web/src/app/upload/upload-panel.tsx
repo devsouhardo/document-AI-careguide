@@ -13,8 +13,6 @@ const KINDS = ".pdf,.jpg,.jpeg,.png,.tif,.tiff,.xlsx,.xls,.csv";
 const SAMPLES = [
   { file: "correct-invoices.pdf", what: "Correct invoices" },
   { file: "invoices-with-mistakes.pdf", what: "Invoices with mistakes" },
-  { file: "mixed-10-pages.pdf", what: "10 mixed pages" },
-  { file: "orders-for-the-ai.pdf", what: "An invoice that tries to trick the AI" },
 ];
 
 type Add = (files: Iterable<File>) => void;

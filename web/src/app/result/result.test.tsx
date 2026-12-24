@@ -188,6 +188,9 @@ test("opens at the value in the address, marks what waits first, and leads to it
 
   await screen.findByRole("img", { name: "Page 2 of the file" });
   expect(screen.getByTestId("mark").style.top).toBe("10%");
+  // A phone shows the value from near, and all of the page when asked.
+  fireEvent.click(screen.getByRole("button", { name: "Show the whole width of the page" }));
+  expect(screen.getByRole("button", { name: "Make the page larger" })).toBeDefined();
   const link = () => screen.getByRole("link", { name: "Check this invoice" }).getAttribute("href");
   expect(link()).toBe("/review?id=a&invoice=second&field=customer");
 

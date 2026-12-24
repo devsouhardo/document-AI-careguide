@@ -675,20 +675,45 @@ test("one of several invoices can be looked at and fixed alone", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Invoice 2, page 2" }));
   expect(screen.getByText("Page 2")).toBeDefined();
   expect(await screen.findByTestId("mark")).toBeDefined();
+  // The no is said, so only the right one is asked for. Taking it back leads to all of them.
   await press("e");
-  await press("p");
+  expect(screen.getByRole("heading", { name: "What is the supplier?" })).toBeDefined();
+  await press("Escape");
   expect(group().textContent).toContain("Invoices 1, 2 and 3");
   fireEvent.click(screen.getByRole("button", { name: /^No, not for invoice 2/ }));
   expect(group().textContent).toContain("Invoices 1 and 3 have the same name");
   expect(screen.getByRole("status").textContent).toBe("1 question left");
 
-  await press("e");
+  expect(document.activeElement).toBe(screen.getByLabelText("The right supplier"));
   fireEvent.change(screen.getByLabelText(/^The right /), { target: { value: "Bee" } });
   await act(async () => void fireEvent.submit(document.querySelector("form") as HTMLFormElement));
   expect(sent.map(([method, path]) => [method, path])).toEqual([["PATCH", "/invoices/i2"]]);
   // Back to the question about the rest.
   expect(group().textContent).toContain("Invoices 1 and 3");
   expect(screen.getByRole("status").textContent).toBe("1 question left");
+});
+
+test("a joint question begins with the invoice that somebody came from", async () => {
+  found = { invoices: same("Acme Ltd", "Acme Ltd", "Acme Ltd") };
+  address.query = "id=a&invoice=i1&field=same_supplier&look=i2";
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: /^Is this the right supplier for all 3/ });
+  expect(screen.getByText("Page 2")).toBeDefined();
+  expect(screen.getByRole("button", { name: /^No, not for invoice 2/ })).toBeDefined();
+});
+
+test("the page can be made smaller until all of its width is in sight", async () => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(380);
+  render(<ReviewView />);
+  const page = await screen.findByRole("region", { name: /^The page/ });
+  const smaller = screen.getByRole("button", { name: "Make the page smaller" }) as HTMLButtonElement;
+  expect(page.dataset.fit).toBe("false");
+  fireEvent.click(smaller);
+  expect(page.dataset.fit).toBe("true");
+  expect(smaller.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Make the page larger" }));
+  expect(page.dataset.fit).toBe("false");
+  vi.restoreAllMocks();
 });
 
 test("a supplier with any other doubt is a question of its own", () => {

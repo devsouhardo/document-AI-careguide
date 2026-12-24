@@ -50,6 +50,10 @@ export function Spot({
 }
 
 const ZOOMS = [1, 1.5, 2, 3];
+/** A step before the first one, where that shows a part of the page: all of its width. */
+const FIT = -1;
+/** How wide the page is at least drawn, in pixels. The same as in pages.css. */
+const LEAST = 768;
 
 function Pages({
   item,
@@ -66,8 +70,18 @@ function Pages({
   const box = page === own ? (place?.box ?? null) : null;
   const area = page === own && item.area?.kind === "page" ? item.area.box : null;
   const [zoom, setZoom] = useState(0);
+  const figure = useRef<HTMLElement>(null);
+  const [isNarrow, setIsNarrow] = useState(false);
+  useEffect(() => {
+    const look = () => setIsNarrow((figure.current?.clientWidth ?? LEAST) < LEAST);
+    look();
+    window.addEventListener("resize", look);
+    return () => window.removeEventListener("resize", look);
+  }, []);
+  const least = canZoom && isNarrow ? FIT : 0;
+  const step = Math.max(zoom, least);
   return (
-    <figure className="spot">
+    <figure ref={figure} className="spot">
       <figcaption>
         <span className="min-w-0 max-sm:flex-1">
           Page {page}
@@ -94,8 +108,8 @@ function Pages({
               variant="outline"
               size="sm"
               aria-label="Make the page smaller"
-              disabled={zoom === 0}
-              onClick={() => setZoom(zoom - 1)}
+              disabled={step === least}
+              onClick={() => setZoom(step - 1)}
             >
               <ZoomOut aria-hidden="true" className="size-4" />
             </Button>
@@ -103,15 +117,15 @@ function Pages({
               variant="outline"
               size="sm"
               aria-label="Make the page larger"
-              disabled={zoom === ZOOMS.length - 1}
-              onClick={() => setZoom(zoom + 1)}
+              disabled={step === ZOOMS.length - 1}
+              onClick={() => setZoom(step + 1)}
             >
               <ZoomIn aria-hidden="true" className="size-4" />
             </Button>
           </span>
         )}
       </figcaption>
-      <Picture documentId={documentId} page={page} box={box} area={area} zoom={ZOOMS[zoom] ?? 1} />
+      <Picture documentId={documentId} page={page} box={box} area={area} zoom={ZOOMS[step] ?? 1} isFit={step === FIT} />
     </figure>
   );
 }
@@ -122,12 +136,14 @@ function Picture({
   box,
   area,
   zoom,
+  isFit,
 }: {
   documentId: string;
   page: number;
   box: Box | null;
   area: Box | null;
   zoom: number;
+  isFit: boolean;
 }) {
   const { picture, problem, broken } = usePicture(documentId, page);
   const frame = useRef<HTMLDivElement>(null);
@@ -141,7 +157,7 @@ function Picture({
       // An invoice is read from its top.
       top: box ? offsetTop + offsetHeight / 2 - frame.current.clientHeight / 2 : offsetTop - 24,
     });
-  }, [box, area, zoom, picture]);
+  }, [box, area, zoom, isFit, picture]);
 
   if (problem) return <p role="alert">{problem}</p>;
   if (!picture) {
@@ -157,6 +173,7 @@ function Picture({
       ref={frame}
       className="paper"
       data-whole={!box}
+      data-fit={isFit}
       tabIndex={0}
       role="region"
       aria-label="The page. Scroll to see more"
