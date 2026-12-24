@@ -13,6 +13,7 @@ from app.db import Connection, connect
 from app.extraction import gemini
 from app.jobs import Job, JobError, Save, add, limits, start_worker
 from app.jobs.queue import EMBED
+from app.logs import where
 from app.search import embeddings
 from app.settings import get_settings
 
@@ -53,8 +54,8 @@ def wake() -> None:
     """Start a worker for the new vectors. Without one, they wait for the next worker."""
     try:
         start_worker()
-    except Exception:
-        log.exception("The worker could not be started")
+    except Exception as error:
+        log.error("The worker could not be started: %s", where(error))
 
 
 def queue_missing() -> int:

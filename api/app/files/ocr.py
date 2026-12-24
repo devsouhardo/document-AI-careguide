@@ -20,7 +20,7 @@ from app.jobs.limits import month, reserve
 from app.jobs.queue import FRESH_SINCE
 from app.schema.result import Box
 from app.settings import get_settings
-from app.storage import bucket
+from app.storage import bucket, folder
 
 NAME = "document_ai"
 # Kept with every result. A new version means that saved results aren't used again.
@@ -183,4 +183,4 @@ def _saved(job: Job, fingerprint: str) -> PageContent | None:
 
 
 def _key(document: object, fingerprint: str) -> str:
-    return f"documents/{document}/ocr/{fingerprint}.json"
+    return f"{folder(document)}ocr/{fingerprint}.json"

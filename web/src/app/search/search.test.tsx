@@ -38,10 +38,12 @@ const asked: string[] = [];
 beforeEach(() => {
   asked.length = 0;
   address.push.mockClear();
-  vi.stubGlobal("fetch", async (url: string) => {
-    const { pathname, search, searchParams } = new URL(url);
-    asked.push(pathname + search);
-    return reply(searchParams);
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    // The words are sent, and never in the address.
+    expect([new URL(url).pathname, new URL(url).search, init.method]).toEqual(["/search", "", "POST"]);
+    const body = JSON.parse(String(init.body)) as Record<string, string>;
+    asked.push(String(new URLSearchParams(body)));
+    return reply(new URLSearchParams(body));
   });
 });
 
@@ -116,7 +118,7 @@ test("the fields show what the address says", async () => {
   await look("supplier=cedar&currency=USD");
   expect((screen.getByLabelText("Supplier") as HTMLInputElement).value).toBe("cedar");
   expect((screen.getByLabelText("Currency") as HTMLInputElement).value).toBe("USD");
-  expect(asked).toEqual(["/search?supplier=cedar&currency=USD"]);
+  expect(asked).toEqual(["supplier=cedar&currency=USD&skip=0"]);
   expect(screen.getByRole("status").textContent).toBe("0 invoices");
 });
 
@@ -163,7 +165,7 @@ test("the same search can be tried again after an error or without the meaning",
   await again();
   await screen.findByText("1 invoice");
   expect(screen.queryByText(/match the words only/)).toBeNull();
-  expect(asked).toEqual(["/search?q=tap", "/search?q=tap", "/search?q=tap"]);
+  expect(asked).toEqual(["q=tap&skip=0", "q=tap&skip=0", "q=tap&skip=0"]);
   expect(address.push).not.toHaveBeenCalled();
 });
 

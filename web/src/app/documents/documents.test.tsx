@@ -8,9 +8,14 @@ import { DocumentView } from "./document-view";
 
 const auth = vi.hoisted(() => ({ getToken: async () => "their-token" }));
 vi.mock("@clerk/react", () => ({ useAuth: () => auth }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("id=a") }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams("id=a"),
+  useRouter: () => ({ push }),
+}));
 
 let replies: (() => Response)[];
+let deleted: () => Response;
 const asked = vi.fn();
 const sent: [string, unknown][] = [];
 const LOST = () => {
@@ -25,12 +30,15 @@ function answers(...all: (() => Response)[]) {
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   asked.mockClear();
+  push.mockClear();
+  deleted = () => new Response(null, { status: 204 });
   sent.length = 0;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     if (init?.method === "POST") {
       sent.push([new URL(url).pathname, JSON.parse(String(init.body))]);
       return Response.json(file, { status: 202 });
     }
+    if (init?.method === "DELETE") return deleted();
     if (url.includes("/results")) {
       return Response.json({ complete: true, invoices: [], next: null });
     }
@@ -54,9 +62,11 @@ const file: StoredDocument = {
   page_count: 2,
   error: null,
   to_review: 0,
+  kept_until: "2026-07-08T12:00:00Z",
 };
+const KEPT = `Kept until ${new Date(file.kept_until).toLocaleDateString(undefined, { day: "numeric", month: "long" })}`;
 const list = (documents: Partial<StoredDocument>[], next: string | null = null) => () =>
-  Response.json({ documents: documents.map((one) => ({ ...file, ...one })), next });
+  Response.json({ documents: documents.map((one) => ({ ...file, ...one })), next, kept_days: 7 });
 const status = (one: Partial<DocumentStatus>) => () =>
   Response.json({ ...file, pages: [], attempts: 0, can_read_again: false, ...one });
 
@@ -86,14 +96,15 @@ test("says in words where every file is, and how much is left to check", async (
     hour: "numeric",
     minute: "2-digit",
   });
-  expect(rows.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
-    "1.pdfDone, 2 pages12 questions",
-    "2.pdfDone, 2 pagesNothing to check",
-    "3.pdfReading",
-    `4.pdfPaused. Today's free AI readings are used up. It goes on by itself after ${when}`,
-    "5.pdfPartly done. Page 4 could not be read1 question",
-    "6.pdfThis file is locked",
+  expect(rows.getAllByRole("listitem").map((row) => row.textContent?.replace(KEPT, "|"))).toEqual([
+    "1.pdfDone, 2 pages12 questions|",
+    "2.pdfDone, 2 pagesNothing to check|",
+    "3.pdfReading|",
+    `4.pdfPaused. Today's free AI readings are used up. It goes on by itself after ${when}|`,
+    "5.pdfPartly done. Page 4 could not be read1 question|",
+    "6.pdfThis file is locked|",
   ]);
+  expect(screen.getByText(/deleted for good 7 days after you upload them/)).toBeDefined();
   expect(rows.getByRole("link", { name: "1.pdf" }).getAttribute("href")).toBe("/documents?id=1");
 });
 
@@ -193,7 +204,7 @@ test.each([
   fireEvent.click(await screen.findByRole("button", { name }));
   // It looks again at once, and there is nothing to press while the file is being read.
   expect(await screen.findByText("Reading")).toBeDefined();
-  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.queryByRole("button", { name })).toBeNull();
   expect(sent).toEqual([["/documents/a/reprocess", { what: "failed", fresh: false }]]);
 });
 
@@ -210,4 +221,42 @@ test("reads everything again, with fresh readings only when asked", async () => 
     { what: "all", fresh: false },
     { what: "all", fresh: true },
   ]);
+});
+
+const press = (name: string) => act(async () => screen.getByRole("button", { name }).click());
+
+test("deletes only after asking once more, and goes back to the list", async () => {
+  const calls = vi.fn();
+  deleted = () => (calls(), new Response(null, { status: 204 }));
+  answers(status({}));
+  render(<DocumentView />);
+  await screen.findByText(new RegExp(`${KEPT}. Then the file is deleted for good`));
+
+  await press("Delete this file");
+  const keep = screen.getByRole("button", { name: "Keep it" });
+  expect(document.activeElement).toBe(keep);
+  expect(screen.getByRole("group", { name: /^Delete a.pdf for good\?/ })).toBeDefined();
+  fireEvent.keyDown(keep, { key: "Escape" });
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Delete this file" }));
+  expect(calls).not.toHaveBeenCalled();
+
+  await press("Delete this file");
+  await press("Delete for good");
+  expect(calls).toHaveBeenCalledOnce();
+  expect(push).toHaveBeenCalledWith("/");
+});
+
+test("says why a file wasn't deleted, and takes one that is gone as deleted", async () => {
+  answers(status({}));
+  render(<DocumentView />);
+  await screen.findByRole("button", { name: "Delete this file" });
+  await press("Delete this file");
+  deleted = () => Response.json({ detail: "Not now" }, { status: 503 });
+  await press("Delete for good");
+  expect(screen.getByRole("alert").textContent).toBe("Not now");
+  expect(push).not.toHaveBeenCalled();
+
+  deleted = () => Response.json({ detail: "Not found" }, { status: 404 });
+  await press("Delete for good");
+  expect(push).toHaveBeenCalledWith("/");
 });

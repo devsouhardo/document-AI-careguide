@@ -1,10 +1,12 @@
 """The private bucket that holds uploaded files. Locally, a stand-in runs in Docker."""
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from functools import cache
 from typing import Any
 
 import google.auth
+from google.api_core.exceptions import NotFound
 from google.auth.credentials import AnonymousCredentials
 from google.auth.transport.requests import Request
 from google.cloud import storage
@@ -25,6 +27,29 @@ def bucket() -> storage.Bucket:
     else:
         client = storage.Client()
     return client.bucket(settings.bucket)
+
+
+def folder(document: object) -> str:
+    """Where everything about one file is stored. Nothing about it may be stored anywhere else, or
+    it would stay when the file is deleted."""
+    return f"documents/{document}/"
+
+
+def empty(place: str) -> None:
+    """Delete every object in this folder. Raises if one of them may still be there."""
+
+    def delete(blob: storage.Blob) -> None:
+        try:
+            blob.delete(timeout=10)
+        except NotFound:
+            pass
+
+    # A file of 1,000 pages has over 2,000 objects.
+    with ThreadPoolExecutor(8) as pool:
+        # No retries here. Whoever calls this tries again later.
+        found = bucket().list_blobs(prefix=place, timeout=10, retry=None)
+        for _ in pool.map(delete, found):
+            pass
 
 
 def upload_link(key: str, content_type: str, size: int, lasts: timedelta) -> dict[str, Any]:

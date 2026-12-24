@@ -1,6 +1,6 @@
 # Search
 
-`GET /search` finds invoices by words, by meaning and with filters. The website's page is `/search`. Both use [`find(owner, search)`](../api/app/search/find.py), which other callers can use too.
+`POST /search` finds invoices by words, by meaning and with filters. The website's page is `/search`. Both use [`find(owner, search)`](../api/app/search/find.py), which other callers can use too.
 
 | Part | Finds |
 | --- | --- |
@@ -59,4 +59,4 @@ Google doesn't publish the free limits of this model, only in the account itself
 
 ## What the logs keep
 
-The search is a `GET`, so what someone searches for, words and filters, is part of the address. It appears in the API's request logs, both the API's own and those of Cloud Run.
+The search is a `POST`, so what someone searches for isn't part of the address and no request log has it. [security.md](security.md#logs) has the rest.

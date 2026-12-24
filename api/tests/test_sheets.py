@@ -382,6 +382,18 @@ def test_separators_and_encodings(tmp_path: Path, separator: str, encoding: str)
     assert invoice.supplier.place == CellPlace(sheet=None, cell="B2")
 
 
+def test_a_cell_that_starts_a_formula_stays_text(tmp_path: Path) -> None:
+    """In a CSV file it is only text. Nothing works it out, and it never becomes a number."""
+    link = '=HYPERLINK("https://evil.example","Acme")'
+    rows = [("Invoice no.", "Supplier", "Total"), ("+A-1", link, "=2+3")]
+    text = "\n".join("\t".join(row) for row in rows)
+    [invoice] = read_csv(tmp_path, text)
+
+    assert (value(invoice.invoice_number), value(invoice.supplier)) == ("+A-1", link)
+    assert isinstance(invoice.total, EmptyValue)
+    assert (invoice.total.reason, invoice.total.printed) == ("unclear", "=2+3")
+
+
 def test_the_other_rows_settle_dates_and_decimal_marks(tmp_path: Path) -> None:
     text = "Invoice no.;Date;Total\nA-1;03/04/2026;1.234\nA-2;25/04/2026;99,50\n"
     first, second = read_csv(tmp_path, text)

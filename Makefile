@@ -3,7 +3,7 @@
 .PHONY: help install dev dev-api dev-web worker db migrate db-diagram db-stop fixtures \
 	lint lint-api lint-web typecheck typecheck-api typecheck-web \
 	eval eval-compare evals-lock planted grouping comparisons readings searches live-report \
-	test test-api test-web e2e build secrets check
+	test test-api test-web e2e build secrets audit check
 
 GITLEAKS := ghcr.io/gitleaks/gitleaks:v8.30.1
 
@@ -119,8 +119,15 @@ secrets: ## Scan the whole git history for secrets
 		-v "$(CURDIR):$(CURDIR):ro" -v "$$common:$$common:ro" -w "$(CURDIR)" \
 		$(GITLEAKS) git --redact --no-banner .
 
+# The bug in Pillow is in ImageMath, which nothing here uses. The scan fails again once there is a
+# version without it.
+audit: ## Look for known security bugs in the dependencies
+	cd api && uv audit --locked --preview-features audit-command \
+		--ignore-until-fixed GHSA-rr9w-vmjp-9cg9
+	cd web && pnpm audit
+
 # The build comes last because it and the type check both write to web/.next.
 check: ## Everything CI runs
-	$(MAKE) -j4 --output-sync=target lint typecheck test secrets
+	$(MAKE) -j4 --output-sync=target lint typecheck test secrets audit
 	$(MAKE) build
 	$(MAKE) e2e

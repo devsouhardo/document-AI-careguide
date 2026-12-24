@@ -90,6 +90,14 @@ def take_page(owner_id: str) -> None:
         raise Paused(why, tomorrow(at), owner_only=True)
 
 
+def take_file(db: Connection, owner_id: str) -> str | None:
+    """Count one upload for this person, or say why there can't be another one today."""
+    most = get_settings().files_a_day_each
+    if _reserve(db, f"files:{owner_id}", day(), most):
+        return None
+    return f"You've reached today's limit of {most} files. Upload it tomorrow"
+
+
 def take_call(model: str) -> datetime:
     """Count one request to this model before it is sent, or raise `Paused`. Returns the time
     it is counted at."""

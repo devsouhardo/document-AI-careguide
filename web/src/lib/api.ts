@@ -21,7 +21,7 @@ export class ApiError extends Error {
 
   /** Whether the same request may well work in a moment. */
   get isTemporary(): boolean {
-    return this.status === null || this.status >= 500;
+    return this.status === null || this.status === 429 || this.status >= 500;
   }
 }
 

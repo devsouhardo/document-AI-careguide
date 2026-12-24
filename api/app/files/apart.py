@@ -11,7 +11,6 @@ import resource
 import signal
 import sys
 import threading
-import traceback
 from collections.abc import Callable
 from multiprocessing.connection import Connection
 from multiprocessing.context import SpawnProcess
@@ -19,6 +18,7 @@ from typing import Any
 
 from app.files.page import UnreadableFile
 from app.jobs import JobError
+from app.logs import where
 
 log = logging.getLogger("files")
 
@@ -118,5 +118,4 @@ def _outcome(work: Callable[..., Any], args: tuple[object, ...]) -> tuple[str, A
         return "memory", None
     except Exception as error:
         # An error's message may quote the file, so keep only its type and where it happened.
-        where = "".join(traceback.format_tb(error.__traceback__))
-        return "error", f"{type(error).__name__}\n{where}"
+        return "error", where(error)
