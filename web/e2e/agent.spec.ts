@@ -28,8 +28,8 @@ interface Answer {
 async function connect(page: Page, access: "Full" | "Read only") {
   await page.goto("/connect");
   await page.getByLabel("Name of the key").fill("Laptop");
-  await page.getByLabel(access).check();
-  await page.getByRole("button", { name: "Make a key" }).click();
+  await page.getByRole("radio", { name: access }).check({ force: true });
+  await page.getByRole("button", { name: "Connect Claude Code" }).click();
   const key = await page.getByText(/^cgk_/).textContent();
   return async (name: string, asked: object) => {
     const response = await page.request.post("http://localhost:8100/mcp", {

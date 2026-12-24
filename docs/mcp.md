@@ -1,6 +1,21 @@
 # Agents
 
-An AI agent such as Claude Code or Cursor can search and compare a person's files at `/mcp`, upload new ones and suggest corrections, with the [Model Context Protocol](https://modelcontextprotocol.io). The person makes a key on the website's page `/connect`, which also has the setup for both agents.
+An AI agent such as Claude Code or Cursor can search and compare a person's files at `/mcp`, upload new ones and suggest corrections, with the [Model Context Protocol](https://modelcontextprotocol.io). The person makes a key on the website's page `/connect`, which also [connects the agent](#connecting).
+
+## Connecting
+
+The person presses the icon of their agent on `/connect`. The website makes a key and shows one thing to do:
+
+| Agent | What the person does | How it was tried |
+| --- | --- | --- |
+| Claude Code, Codex, Gemini CLI | Pastes one command into a terminal | With the programs themselves |
+| VS Code | Presses a link that opens it | Its settings with `code --add-mcp`. The link is as its documentation says |
+| Cursor | Presses a link that opens it | Not tried. The link is as its documentation says |
+| Another agent | Copies the address and key into its settings | |
+
+The same setup by hand is below each one. A website can't write to a program's settings, so one press or paste is always left. The page then waits for the first call with the key, and says "Connected" by itself when it comes. The commands for Claude Code and Codex first remove an earlier `careguide`, because neither works with two. [`agents.ts`](../web/src/lib/agents.ts) has every command and link.
+
+The key is part of the command or link, so a terminal's history may keep it. Cancelling the key on the page ends that.
 
 ## Tools
 
