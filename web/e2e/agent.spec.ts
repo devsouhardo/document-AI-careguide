@@ -140,6 +140,14 @@ test("a suggestion for one of many values, dismissed by keyboard", async ({ pers
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Use this instead: 8" })).toBeVisible();
   await person.step("alone, with a long word", () => isUsable(page));
+  // Below each other, a second tap on “Dismiss” could take the next suggestion.
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 800 });
+  const buttons = page.getByRole("region", { name: /^Suggested by/ }).getByRole("button");
+  const tops = await buttons.evaluateAll((all) => all.map((one) => one.getBoundingClientRect().top));
+  expect(tops).toEqual([tops[0], tops[0]]);
+  await isUsable(page);
+  if (size) await page.setViewportSize(size);
   await page.getByRole("button", { name: "Dismiss the suggestion" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByText(/^The suggestion is dismissed/)).toBeVisible();

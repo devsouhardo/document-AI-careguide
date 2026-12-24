@@ -32,7 +32,7 @@ None is destructive.
 
 A file never goes through `/mcp`. The agent calls `start_upload` twice with the same name, size and SHA-256:
 
-1. The first answer has a link, with a finished `curl` command. The agent puts the file's path in place of `'FILE'`, quoted for the shell, and runs it. The answer says how, because a file's name can hold commands.
+1. The first answer has a link, with a finished `curl` command. The agent runs it as it is, in the file's folder. The name is in it already, quoted for the shell, because a file's name can hold commands and whoever sent the file chose it.
 2. The second call checks what arrived, exactly as the [website's `complete`](uploads.md), and starts the reading. If the file hasn't arrived, the answer is a link again. So an agent can't take a file for uploaded that isn't, and gets a new link when 15 minutes are over.
 
 There is no second tool for this and no ID to remember. After that, `get_document` says how far the file is.

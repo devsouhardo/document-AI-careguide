@@ -93,9 +93,10 @@ def shell(command: str, folder: Path) -> str:
 def test_an_agent_uploads_a_file_with_curl(
     db: Connection, agent: Agent, workers: list[bool], tmp_path: Path
 ) -> None:
-    name = "March 'final' [1] {a,b} $(date).pdf"
+    # Whoever sent the file chose its name. Each part would run something, or be a pattern.
+    name = "-March'; touch ran; ' [1] {a,b} $(touch ran) `touch ran`.pdf"
     (tmp_path / name).write_bytes(PDF)
-    path = shlex.quote(name)
+    path = shlex.quote(f"./{name}")
     asked = {
         "filename": name,
         "size_bytes": int(shell(f"wc -c < {path}", tmp_path)),
@@ -119,8 +120,8 @@ def test_an_agent_uploads_a_file_with_curl(
     command = early["send"]["command"]
     assert f"x-goog-content-length-range: {len(PDF)},{len(PDF)}" in command
     assert "x-goog-if-generation-match: 0" in command
-    assert " -T 'FILE' " in command
-    shell(command.replace("'FILE'", path), tmp_path)
+    shell(command, tmp_path)
+    assert [one.name for one in tmp_path.iterdir()] == [name]
     done = agent.ask("start_upload", **asked)
 
     assert (done["state"], done["send"]) == ("reading", None)

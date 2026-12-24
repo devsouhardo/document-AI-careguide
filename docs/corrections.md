@@ -73,7 +73,7 @@ An [agent](mcp.md#suggesting-a-correction) can suggest another value for one tha
 
   If the suggestion isn't there any more or says something else, the answer is `409` and nothing is saved. The decision then has the person in `by`, as always, and the name of the key in `suggested_by`.
 - **It is about one value of one invoice.** Accepting one for a supplier that is on several invoices changes only that one.
-- **It is gone when its value is settled** in any way, or is no longer what the agent saw.
+- **It isn't shown while its value is settled** in any way, or isn't what the agent saw. If the value is open again and the same, so is the suggestion.
 - **It is gone when the file is read again** or its pages are joined in another way, also if the value looks the same. The invoices are new ones then, so a suggestion could end up on another value. The agent can look again.
 - `DELETE /suggestions/{id}` dismisses one. The value stays open.
 

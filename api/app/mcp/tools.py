@@ -792,8 +792,8 @@ class Sending(Part):
     method: Literal["PUT"] = "PUT"
     headers: dict[str, str]
     command: str = Field(
-        description="The same for a shell. Put the path of the file in place of FILE, inside its "
-        "single quotes, with each ' in the path written as '\\''"
+        description="The same for a shell. Run it as it is, in the folder that the file is in. Its "
+        "name is quoted already"
     )
 
 
@@ -818,15 +818,15 @@ def start_upload(who: Caller, asked: NewUpload) -> UploadAnswer:
     elif begun.upload:
         state, document = "send_the_file", begun.id
         send = Sending(
-            url=begun.upload.url, headers=begun.upload.headers, command=_curl(begun.upload)
+            url=begun.upload.url,
+            headers=begun.upload.headers,
+            command=_curl(asked.filename, begun.upload),
         )
         what_next = (
-            f"Send the file as `send` says, within {minutes} minutes. In `send.command`, put the "
-            "path of the file in place of FILE and keep the single quotes around it, with each "
-            "' in the path written as '\\''. A file's name can hold commands. Then call "
-            "`start_upload` again with the same arguments. Only that starts the reading. If you "
-            "get a link again, "
-            "the file hasn't arrived"
+            f"Send the file as `send` says, within {minutes} minutes. Run `send.command` without "
+            "changing it, in the folder that the file is in. A file's name can hold commands, and "
+            "there it is quoted. Then call `start_upload` again with the same arguments. Only that "
+            "starts the reading. If you get a link again, the file hasn't arrived"
         )
     else:
         # It has arrived, so this is the second call.
@@ -852,12 +852,15 @@ def start_upload(who: Caller, asked: NewUpload) -> UploadAnswer:
     )
 
 
-def _curl(link: documents.UploadLink) -> str:
+def _curl(filename: str, link: documents.UploadLink) -> str:
+    """The whole command, so that no agent has to quote a name that somebody else chose."""
     headers = [part for name, one in link.headers.items() for part in ("-H", f"{name}: {one}")]
     # `--globoff`, or curl reads [1] and {a,b} in the name of a file as a pattern.
-    start = ["curl", "--fail-with-body", "-sS", "--globoff", *headers, "-T"]
-    # Quoted already, so that a path that is put there as it is runs nothing that it holds.
-    return f"{shlex.join(start)} 'FILE' {shlex.quote(link.url)}"
+    # `./`, or a name that starts with a dash would be an option.
+    file = f"./{filename}"
+    return shlex.join(
+        ["curl", "--fail-with-body", "-sS", "--globoff", *headers, "-T", file, link.url]
+    )
 
 
 # --- suggest_correction ----------------------------------------------------------------------

@@ -697,6 +697,16 @@ main h1 {
   font-weight: 600;
 }
 
+/* Always side by side. Below each other, a second tap on “Dismiss” could take the next one. */
+.suggested .answers {
+  flex-wrap: nowrap;
+}
+
+.suggested .answers button {
+  min-width: 0;
+  padding-inline: 0.5rem;
+}
+
 .suggested:last-child {
   margin-bottom: 0;
 }
