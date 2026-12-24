@@ -6,6 +6,7 @@ import type { Invoice, Line, LostCorrection, Results, Suggestion, Value } from "
 
 import { itemsOf, sameValue } from "./questions";
 import { ReviewView } from "./review-view";
+import { whichOne, wordingOf } from "./wording";
 
 const auth = vi.hoisted(() => ({ getToken: async () => "their-token" }));
 vi.mock("@clerk/react", () => ({ useAuth: () => auth }));
@@ -104,13 +105,13 @@ const press = (key: string, more = {}) => act(async () => void fireEvent.keyDown
 
 test("asks one question at a time, with the reason and the spot, and goes on by itself", async () => {
   render(<ReviewView />);
-  await screen.findByRole("heading", { name: "Tax" });
+  await screen.findByRole("heading", { name: "Is this the right tax amount?" });
   await waitFor(() => expect(document.activeElement).toBe(group()));
-  expect(screen.getByText("Nothing else in the file confirms this")).toBeDefined();
+  expect(screen.getByText("There was nothing else in the file to check it against")).toBeDefined();
   expect((await screen.findByTestId("mark")).style.top).toBe("20%");
 
   await press("a");
-  expect(screen.getByRole("heading", { name: "Total" })).toBeDefined();
+  expect(screen.getByRole("heading", { name: "Is this the right total?" })).toBeDefined();
   expect(document.activeElement).toBe(group());
   expect(screen.getByText("The lines add up to 940.00, not 950.00")).toBeDefined();
   expect(screen.getByRole("status").textContent).toBe("1 question left");
@@ -126,7 +127,7 @@ test("asks one question at a time, with the reason and the spot, and goes on by 
 
 test("a key that is held down, or used with Ctrl, answers nothing", async () => {
   render(<ReviewView />);
-  await screen.findByRole("heading", { name: "Tax" });
+  await screen.findByRole("heading", { name: "Is this the right tax amount?" });
   await press("a", { repeat: true });
   await press("a", { ctrlKey: true });
   expect(sent).toEqual([]);
@@ -136,7 +137,7 @@ test("fixes a value, and says why one can't be understood", async () => {
   reply = () =>
     Response.json({ detail: "Write the amount with a point for the cents" }, { status: 422 });
   render(<ReviewView />);
-  await screen.findByRole("heading", { name: "Tax" });
+  await screen.findByRole("heading", { name: "Is this the right tax amount?" });
   await press("f");
   const input = screen.getByLabelText<HTMLInputElement>("The right value");
   expect(input.value).toBe("9.00");
@@ -161,7 +162,7 @@ test("shows the invoice as it is now when someone else changed it", async () => 
     return Response.json({ detail: "changed" }, { status: 409 });
   };
   render(<ReviewView />);
-  await screen.findByRole("heading", { name: "Tax" });
+  await screen.findByRole("heading", { name: "Is this the right tax amount?" });
   await press("a");
   expect((await screen.findByRole("alert")).textContent).toMatch(/changed in the meantime/);
   expect(await screen.findByText("8.00", { selector: ".value" })).toBeDefined();
@@ -179,9 +180,9 @@ test("a correction that no longer fits is explained and can be removed", async (
   };
   found = { invoices: [], lost_corrections: [lost] };
   render(<ReviewView />);
-  await screen.findByRole("heading", { name: "Your correction of “Total”" });
+  await screen.findByRole("heading", { name: "Do you still need this correction?" });
   expect(screen.getByText(/You changed 950.00 to 940.00/)).toBeDefined();
-  expect(screen.queryByRole("button", { name: /Fix/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /change it/ })).toBeNull();
   found = { invoices: [], lost_corrections: [] };
   await press("a");
   expect(sent).toEqual([["DELETE", "/corrections/c", null]]);
@@ -249,7 +250,7 @@ test("asks once about lines without headings, and shows every value it covers", 
     return Response.json(found.invoices?.[0]);
   };
   render(<ReviewView />);
-  await screen.findByRole("heading", { name: "A line without column headings" });
+  await screen.findByRole("heading", { name: "Is this line right?" });
   expect(screen.getByRole("status").textContent).toBe("1 question left");
   const covered = inLines().getAllByRole("button");
   expect(covered.map((one) => one.getAttribute("aria-label"))).toEqual([
@@ -275,7 +276,7 @@ test("one value of a joint question can be fixed alone, and the rest is asked ag
   render(<ReviewView />);
   const wrong = await screen.findByRole("button", { name: "Line 1, Quantity: 7" });
   await act(async () => wrong.click());
-  expect(screen.getByRole("heading", { name: "Quantity" })).toBeDefined();
+  expect(screen.getByRole("heading", { name: "Is this the right quantity?" })).toBeDefined();
   expect(document.activeElement).toBe(group());
 
   await press("f");
@@ -285,7 +286,7 @@ test("one value of a joint question can be fixed alone, and the rest is asked ag
   expect(sent).toEqual([
     ["PATCH", "/invoices/i", { revision: 4, field: "quantity", line: 1, action: "change", value: "1" }],
   ]);
-  expect(screen.getByRole("heading", { name: "A line without column headings" })).toBeDefined();
+  expect(screen.getByRole("heading", { name: "Is this line right?" })).toBeDefined();
   expect(inLines().getAllByRole("button")).toHaveLength(2);
 });
 
@@ -321,14 +322,14 @@ test("asks nothing while the file is being read, then begins by itself", async (
   expect(total.textContent).toContain("Not confirmed yet");
   fireEvent.click(total);
   expect(screen.getByText(/^Not confirmed yet\. Questions come/)).toBeDefined();
-  expect(screen.queryByRole("button", { name: /Accept/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Yes/ })).toBeNull();
   await press("s");
   expect(group()).toBeNull();
 
   found = { invoices: [invoice] };
   state = {};
   await lookAgain();
-  expect(await screen.findByRole("heading", { name: "Tax" })).toBeDefined();
+  expect(await screen.findByRole("heading", { name: "Is this the right tax amount?" })).toBeDefined();
   expect(screen.getByRole("status").textContent).toBe("2 questions left");
 });
 
@@ -337,7 +338,7 @@ test("a paused file says when it goes on, and still asks about a lost correction
   found = { invoices: [invoice], status: "processing", complete: false, lost_corrections: [lost] };
   state = { status: "processing", paused_until: "2026-07-02T07:00:00Z", paused_why: "Used up" };
   render(<ReviewView />);
-  await screen.findByRole("heading", { name: "Your correction of “Total”" });
+  await screen.findByRole("heading", { name: "Do you still need this correction?" });
   expect(screen.getByRole("status").textContent).toMatch(
     /^1 question left\. Paused\. Used up\. It goes on by itself after /,
   );
@@ -349,7 +350,7 @@ test("a paused file says when it goes on, and still asks about a lost correction
 test("stops asking when someone reads the file again, and goes on afterwards", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   render(<ReviewView />);
-  await screen.findByRole("heading", { name: "Tax" });
+  await screen.findByRole("heading", { name: "Is this the right tax amount?" });
   reply = () => {
     found = { invoices: [invoice], status: "processing", complete: false };
     state = { status: "processing" };
@@ -361,7 +362,7 @@ test("stops asking when someone reads the file again, and goes on afterwards", a
   found = { invoices: [invoice] };
   state = {};
   await lookAgain();
-  expect(await screen.findByRole("heading", { name: "Tax" })).toBeDefined();
+  expect(await screen.findByRole("heading", { name: "Is this the right tax amount?" })).toBeDefined();
 });
 
 test("begins by itself without taking the focus from All values", async () => {
@@ -379,7 +380,7 @@ test("begins by itself without taking the focus from All values", async () => {
   found = { invoices: [invoice] };
   state = {};
   await lookAgain();
-  await screen.findByRole("heading", { name: "Tax" });
+  await screen.findByRole("heading", { name: "Is this the right tax amount?" });
   expect(document.activeElement).toBe(other);
   // Choosing a value there still moves to its question.
   total.focus();
@@ -389,7 +390,7 @@ test("begins by itself without taking the focus from All values", async () => {
 
 test("stops asking when the file is read again, also when the answer still works", async () => {
   render(<ReviewView />);
-  await screen.findByRole("heading", { name: "Tax" });
+  await screen.findByRole("heading", { name: "Is this the right tax amount?" });
   const accept = reply;
   reply = (body) => {
     const response = accept(body);
@@ -417,7 +418,7 @@ test("begins by itself also when the connection drops at that moment", async () 
   expect(screen.getByRole("status").textContent).toMatch(/Reconnecting…$/);
   expect(screen.queryByRole("alert")).toBeNull();
   await act(() => vi.advanceTimersByTimeAsync(3100));
-  expect(await screen.findByRole("heading", { name: "Tax" })).toBeDefined();
+  expect(await screen.findByRole("heading", { name: "Is this the right tax amount?" })).toBeDefined();
   expect(screen.getByRole("status").textContent).toBe("2 questions left");
 });
 
@@ -501,14 +502,14 @@ test("opens at the value that the address names, also a confirmed one, then goes
   render(<ReviewView />);
   expect(await screen.findByRole("heading", { name: "Description" })).toBeDefined();
   await press("s");
-  expect(screen.getByRole("heading", { name: "Tax" })).toBeDefined();
+  expect(screen.getByRole("heading", { name: "Is this the right tax amount?" })).toBeDefined();
 });
 
 test("a link to a shared supplier opens the one question, and one to a supplier opens it alone", async () => {
   found = { invoices: same("Bee Ltd", "Acme Ltd", "Acme Ltd") };
   address.query = "id=a&invoice=i2&field=same_supplier";
   const { unmount } = render(<ReviewView />);
-  expect(await screen.findByText(/so your answer settles all 2/)).toBeDefined();
+  expect(await screen.findByRole("heading", { name: "Is this the right supplier for both invoices?" })).toBeDefined();
   unmount();
   address.query = "id=a&invoice=i2&field=supplier";
   render(<ReviewView />);
@@ -518,7 +519,7 @@ test("a link to a shared supplier opens the one question, and one to a supplier 
 test("a value that is gone from the file leads to the first open one", async () => {
   address.query = "id=a&invoice=old&field=supplier";
   render(<ReviewView />);
-  expect(await screen.findByRole("heading", { name: "Tax" })).toBeDefined();
+  expect(await screen.findByRole("heading", { name: "Is this the right tax amount?" })).toBeDefined();
 });
 
 test("while the file is read, a chosen value comes before the one that the address names", async () => {
@@ -577,7 +578,7 @@ test("asks once about a supplier that several invoices show, and says what the a
     return Response.json(settled.filter(({ id }) => id !== "i2"));
   };
   render(<ReviewView />);
-  await screen.findByRole("heading", { name: "Supplier" });
+  await screen.findByRole("heading", { name: /^Is this the right supplier for / });
   expect(screen.getByRole("status").textContent).toBe("2 questions left");
   expect(group().textContent).toContain("Invoices 1 and 3");
   const covers = within(screen.getByRole("list", { name: "Your answer covers" }));
@@ -616,8 +617,8 @@ test("one of several invoices can be looked at and fixed alone", async () => {
     return Response.json(changed);
   };
   render(<ReviewView />);
-  await screen.findByRole("heading", { name: "Supplier" });
-  expect(screen.queryByRole("button", { name: /Fix/ })).toBeNull();
+  await screen.findByRole("heading", { name: /^Is this the right supplier for / });
+  expect(screen.queryByRole("button", { name: /change it/ })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Invoice 2, page 2" }));
   expect(group().textContent).toContain("Invoices 1 and 3 have the same name");
   expect(screen.getByRole("status").textContent).toBe("1 question left");
@@ -690,7 +691,7 @@ const suggested = () => screen.queryByRole("region", { name: /^Suggested by an a
 test("a suggestion is beside the question, as plain text, and no usual key takes it", async () => {
   found = { invoices: [{ ...invoice, suggestions: [idea] }] };
   render(<ReviewView />);
-  await screen.findByRole("heading", { name: "Tax" });
+  await screen.findByRole("heading", { name: "Is this the right tax amount?" });
   await waitFor(() => expect(document.activeElement).toBe(group()));
 
   expect(suggested()?.textContent).toContain("with your key “Laptop”");
@@ -700,7 +701,7 @@ test("a suggestion is beside the question, as plain text, and no usual key takes
   expect(screen.getByRole("status").textContent).toBe("2 questions left");
   // Someone who presses Tab and Enter out of habit accepts what was read.
   const [first] = within(group()).getAllByRole("button");
-  expect(first?.textContent).toContain("Accept");
+  expect(first?.textContent).toContain("Yes, it's right");
 
   for (const key of ["Enter", " ", "u", "y"]) await press(key);
   expect(sent).toEqual([]);
@@ -726,7 +727,7 @@ test("one click takes a suggestion, and the value says where it came from", asyn
 
   const body = { revision: 4, field: "tax", line: null, action: "change", value: "8.00" };
   expect(sent).toEqual([["PATCH", "/invoices/i", { ...body, suggestion: "s" }]]);
-  expect(screen.getByRole("heading", { name: "Total" })).toBeDefined();
+  expect(screen.getByRole("heading", { name: "Is this the right total?" })).toBeDefined();
   expect(document.activeElement).toBe(group());
   expect(suggested()).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /^Tax/ }));
@@ -744,7 +745,7 @@ test("dismissing a suggestion leaves the question open", async () => {
   expect(sent).toEqual([["DELETE", "/suggestions/s", null]]);
   expect(suggested()?.textContent).toContain("Nothing is printed");
   expect(screen.getByText(/The suggestion is dismissed/)).toBeDefined();
-  expect(screen.getByRole("heading", { name: "Tax" })).toBeDefined();
+  expect(screen.getByRole("heading", { name: "Is this the right tax amount?" })).toBeDefined();
   expect(screen.getByRole("status").textContent).toBe("2 questions left");
   expect(document.activeElement).toBe(group());
 });
@@ -810,4 +811,83 @@ test("a suggestion for one of several same suppliers is only about that one", as
   expect(sent.map(([, path]) => path)).toEqual(["/invoices/2"]);
   // The rest is still one question.
   expect(screen.getByText("Invoices 1 and 3")).toBeDefined();
+});
+
+/** The one question about an invoice like this. */
+function asked(more: Partial<Invoice>, title: string) {
+  const fine = { tax: good("9.00"), total: good("949.00") };
+  const invoices = [{ ...invoice, ...fine, ...more }, { ...invoice, ...fine, id: "other", pages: [3] }];
+  const items = itemsOf({ status: "done", complete: true, next: null, lost_corrections: [], invoices });
+  const [item] = items.filter((one) => one.open && !one.askedIn);
+  if (!item) throw new Error(`Nothing is asked: ${title}`);
+  return { ...wordingOf(item), which: whichOne(item) };
+}
+
+test("each kind of question says what to compare and what its answers do", () => {
+  const open = { status: "needs_review" as const };
+  expect(asked({ total: doubtful("950.00") }, "printed")).toEqual({
+    question: "Is this the right total?",
+    look: "Compare it with the marked spot on page 1.",
+    yes: "Yes, it's right",
+    no: "No, change it",
+    which: "Invoice 1 from Northwind, page 1",
+  });
+  expect(asked({ total: { kind: "calculated", value: "949.00", ...open } }, "calculated")).toMatchObject({
+    question: "No total is printed. Is this one right?",
+    look: "Compare it with the other amounts on pages 1 and 2.",
+  });
+  expect(asked({ tax: { kind: "empty", reason: "not_printed", ...open } }, "nothing")).toMatchObject({
+    question: "Is there really no tax amount on this invoice?",
+    look: "Look for it on pages 1 and 2.",
+    yes: "Yes, there is none",
+    no: "No, type it in",
+  });
+  const sign: Value = { ...missing, reason: "unclear", printed: "$" };
+  expect(asked({ currency: sign }, "unclear").question).toBe("What is the currency?");
+  expect(asked({ invoice_date: missing }, "unreadable")).toMatchObject({
+    question: "What is the invoice date?",
+    yes: "Leave it empty",
+    no: "Type it in",
+    isTyping: true,
+  });
+  const joined = { name: "pages_joined", result: "fail" as const, detail: "Not certain" };
+  expect(asked({ checks: [joined] }, "whole")).toMatchObject({
+    question: "Is this invoice right as it is?",
+    yes: "Yes, it's fine",
+    no: null,
+    onFilePage: true,
+  });
+  expect(asked({ line_items: missing }, "no lines")).toMatchObject({
+    question: "Does this invoice really have no lines?",
+    yes: "Yes, there are none",
+    no: null,
+    onFilePage: true,
+  });
+});
+
+test("names no supplier while it asks whether that is the supplier", () => {
+  expect(asked({ supplier: doubtful("Northwind") }, "supplier").which).toBe("Invoice 1, page 1");
+});
+
+test("typing in what couldn't be read is the main answer, and the keys stay the same", async () => {
+  found = { invoices: [{ ...invoice, tax: missing }] };
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: "What is the tax amount?" });
+  const buttons = within(group()).getAllByRole("button");
+  expect(buttons.map((one) => [one.textContent, one.className])).toEqual([
+    ["Type it in F", ""],
+    ["Leave it empty A", "plain"],
+    ["Skip S", "plain"],
+  ]);
+  await press("f");
+  expect(document.activeElement).toBe(screen.getByLabelText("The right value"));
+});
+
+test("a doubt that can't be settled here leads to the page where it can", async () => {
+  const joined = { name: "pages_joined", result: "fail" as const, detail: "Not certain" };
+  found = { invoices: [{ ...invoice, checks: [joined] }] };
+  render(<ReviewView />);
+  const link = await screen.findByRole("link", { name: "Open the file" });
+  expect(link.getAttribute("href")).toBe("/documents?id=a");
+  expect(group().textContent).toContain("join or split them");
 });

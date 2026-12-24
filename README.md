@@ -8,7 +8,7 @@ Upload invoices and receipts, and check only the values the system couldn't conf
 
 1. Open the [live site](https://careguide.snuggycat.workers.dev) and press **Open the demo**. It needs no account.
 2. Press **Answer 14 questions**. The first value that couldn't be confirmed is shown beside its place on the page, with the reason.
-3. Accept it with `A`, fix it with `F` or skip it with `S`.
+3. Each question says what to compare. `A` keeps the value, `F` lets you type the right one, and `S` skips it.
 
 Under **Compare**, `supplier-invoices.pdf` and `ledger.xlsx` differ in one total. [The demo](docs/demo.md) is shared by everyone and starts over every day.
 

@@ -12,6 +12,7 @@ import { usePicture } from "@/lib/use-picture";
 
 import { useResults } from "../result/use-results";
 import { itemsOf, nextOpen } from "../review/questions";
+import { whichOne, wordingOf } from "../review/wording";
 
 /** The first thing to answer, with its place on the page, so that nobody has to look for it. */
 export function NextQuestion({ document }: { document: StoredDocument }) {
@@ -31,9 +32,10 @@ export function NextQuestion({ document }: { document: StoredDocument }) {
         {item && (
           <div key={item.key} className="mb-6 animate-enter">
             <p className="m-0 text-sm text-muted-foreground">
-              {[item.where, item.name].filter(Boolean).join(" · ")}
+              {whichOne(item)}
             </p>
-            <p className="mt-1 mb-0 text-2xl leading-tight font-semibold tracking-tight wrap-anywhere">
+            <p className="mt-1 mb-0 leading-snug font-medium">{wordingOf(item).question}</p>
+            <p className="mt-2 mb-0 text-2xl leading-tight font-semibold tracking-tight wrap-anywhere">
               {item.shown}
             </p>
             <p className="mt-3 mb-0 line-clamp-4 text-sm text-muted-foreground">

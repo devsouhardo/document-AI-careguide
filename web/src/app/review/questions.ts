@@ -1,4 +1,5 @@
 import { isBeingRead } from "@/lib/documents";
+import { plainly } from "@/lib/reasons";
 import {
   type Check,
   COLUMNS,
@@ -15,6 +16,8 @@ import {
   type Suggestion,
   type Value,
 } from "@/lib/results";
+
+const NOTHING_ELSE = "There was nothing else in the file to check it against";
 
 /** One value to look at, or one doubt about a whole invoice. */
 export interface Item {
@@ -104,8 +107,7 @@ function onceForEachName(items: Item[]): Item[] {
       where: whereAll(together),
       shown: name,
       why: [
-        "Nothing else in the file confirms this. Each of these invoices shows exactly this name, " +
-          `so your answer settles all ${together.length}. If one is wrong, choose it to fix it`,
+        "Each of these invoices shows exactly this name, and there was nothing else in the file to check it against",
       ],
       place: first.place,
       pages: [...new Set(pages)],
@@ -215,10 +217,7 @@ function asOneQuestion(lines: Item[], key: string, where: string): Item[] {
     name: count === 1 ? "A line without column headings" : "Lines without column headings",
     where,
     shown: `${together.length} values in ${count} ${count === 1 ? "line" : "lines"}`,
-    why: [
-      "Nothing on the page says what these values are. Compare each one with the page. " +
-        "If one is wrong, choose it to fix it",
-    ],
+    why: ["There are no column headings, so nothing on the page says what these values are"],
     place: around(lines),
     pages: first.pages,
     invoice: first.invoice,
@@ -261,19 +260,23 @@ function why(value: Value): string[] {
   const checks = value.checks ?? [];
   const failed = details(checks.filter((check) => check.result === "fail"));
   if (failed.length > 0) return failed;
-  if (value.kind === "calculated") return ["Worked out from the other values, not printed"];
+  if (value.kind === "calculated") return ["It was worked out from the other amounts"];
   if (value.place?.kind === "page" && !value.place.box && value.kind === "printed") {
     return ["This text wasn’t found on the page"];
   }
   const unchecked = details(checks.filter((check) => check.result === "not_checked"));
   if (value.kind === "empty" && value.reason !== "not_printed") {
-    return ["There may be a value here that couldn’t be read", ...unchecked];
+    const why = value.printed
+      ? `The page shows “${value.printed}”, and it isn’t certain what that stands for`
+      : "There may be a value here that couldn’t be read";
+    return [why, ...unchecked];
   }
-  return ["Nothing else in the file confirms this", ...unchecked];
+  if (value.kind === "empty") return ["None was found, but one may have been missed", ...unchecked];
+  return [NOTHING_ELSE, ...unchecked];
 }
 
 function details(checks: Check[]): string[] {
-  return [...new Set(checks.flatMap((check) => check.detail ?? []))];
+  return [...new Set(checks.flatMap(({ detail }) => (detail ? [plainly(detail)] : [])))];
 }
 
 function gone(one: LostCorrection): Item {
@@ -287,7 +290,7 @@ function gone(one: LostCorrection): Item {
     shown: said(one.value),
     why: [
       `You changed ${said(one.before)} to ${said(one.value)}. When the file was read again, that ` +
-        "value was no longer there. If it is still needed, correct the value where it is now",
+        "value was no longer there",
     ],
     place: one.cell
       ? { kind: "cell", sheet: one.sheet, cell: one.cell }

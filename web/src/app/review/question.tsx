@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 
+import { buttonVariants } from "@/components/ui/button";
 import { QUESTIONS_WAIT } from "@/lib/documents";
 import { COLUMNS, empty, entries, type Suggestion } from "@/lib/results";
 
 import type { Item } from "./questions";
+import { whichOne, wordingOf } from "./wording";
 
 export interface Answers {
   accept: () => void;
@@ -25,6 +28,7 @@ export interface Answers {
  */
 export function Question({
   item,
+  documentId,
   busy,
   problem,
   accept,
@@ -33,14 +37,16 @@ export function Question({
   choose,
   take,
   dismiss,
-}: { item: Item; busy: boolean; problem: string | null } & Answers) {
+}: { item: Item; documentId: string; busy: boolean; problem: string | null } & Answers) {
   const id = useId();
   const group = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [fixing, setFixing] = useState(false);
   const [text, setText] = useState("");
-  const { field, value, lost } = item;
+  const { field, value } = item;
+  const wording = item.open ? wordingOf(item) : null;
   const canFix = Boolean(value) && field !== "line_items";
+  const which = whichOne(item);
   const suggestions = item.suggestions ?? [];
   // Values that this answer covers, but for which an agent suggests something else.
   const others = (item.together ?? []).filter((one) => one.suggestions?.length);
@@ -83,6 +89,32 @@ export function Question({
     act();
   };
 
+  const isTyping = wording?.isTyping;
+  const keep = wording && (
+    <button
+      key="keep"
+      type="button"
+      className={isTyping ? "plain" : undefined}
+      aria-keyshortcuts="A"
+      disabled={busy}
+      onClick={accept}
+    >
+      {wording.yes} <kbd>A</kbd>
+    </button>
+  );
+  const type = canFix && (
+    <button
+      key="type"
+      type="button"
+      className={isTyping ? undefined : "plain"}
+      aria-keyshortcuts="F"
+      disabled={busy}
+      onClick={begin}
+    >
+      {wording?.no ?? "Change it"} <kbd>F</kbd>
+    </button>
+  );
+
   return (
     <div
       ref={group}
@@ -90,11 +122,11 @@ export function Question({
       role="group"
       tabIndex={-1}
       aria-labelledby={`${id}name ${id}value`}
-      aria-describedby={`${id}why`}
+      aria-describedby={`${id}look ${id}why`}
       onKeyDown={keys}
     >
-      {item.where && <p className="quiet">{item.where}</p>}
-      <h2 id={`${id}name`}>{item.name}</h2>
+      {which && <p className="which">{which}</p>}
+      <h2 id={`${id}name`}>{wording?.question ?? item.name}</h2>
       {fixing ? (
         <form
           onSubmit={(event) => {
@@ -128,6 +160,24 @@ export function Question({
           {item.shown}
         </p>
       )}
+      {wording && (
+        <p id={`${id}look`} className="look">
+          {wording.look}
+        </p>
+      )}
+      {wording?.otherwise && (
+        <p className="look">
+          {wording.otherwise}
+        </p>
+      )}
+      {wording?.onFilePage && (
+        <Link
+          href={`/documents?id=${documentId}`}
+          className={buttonVariants({ variant: "outline", size: "sm", className: "mt-2" })}
+        >
+          Open the file
+        </Link>
+      )}
       {item.together &&
         (item.together[0]?.field === "supplier" ? (
           <Invoices items={item.together} choose={choose} />
@@ -136,7 +186,12 @@ export function Question({
         ))}
       <div id={`${id}why`} className="why">
         {item.open ? (
-          item.why.map((one) => <p key={one}>{one}</p>)
+          <>
+            <h3>Why you’re asked</h3>
+            {item.why.map((one) => (
+              <p key={one}>{one}</p>
+            ))}
+          </>
         ) : item.settled ? (
           <p>{settled(item)}</p>
         ) : (
@@ -165,22 +220,7 @@ export function Question({
       )}
       {!fixing && (
         <div className="answers">
-          {item.open && (
-            <button type="button" aria-keyshortcuts="A" disabled={busy} onClick={accept}>
-              {lost ? "Remove this note" : "Accept"} <kbd>A</kbd>
-            </button>
-          )}
-          {canFix && (
-            <button
-              type="button"
-              className="plain"
-              aria-keyshortcuts="F"
-              disabled={busy}
-              onClick={begin}
-            >
-              Fix <kbd>F</kbd>
-            </button>
-          )}
+          {isTyping ? [type, keep] : [keep, type]}
           <button
             type="button"
             className="plain"

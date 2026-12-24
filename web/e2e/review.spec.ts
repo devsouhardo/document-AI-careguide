@@ -17,7 +17,7 @@ test("the 5-page file is cleared with the keyboard alone", async ({ person, page
   await startReview(page);
 
   // Skipping comes back at the end.
-  const first = await question(page).getByRole("heading").textContent();
+  const first = await question(page).getByRole("heading", { level: 2 }).textContent();
   await page.keyboard.press("s");
   await expect(question(page)).toBeFocused();
   // Escape leaves the value as it was.
@@ -35,7 +35,7 @@ test("the 5-page file is cleared with the keyboard alone", async ({ person, page
   }
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
-  await expect(question(page).getByRole("heading")).toHaveText(first ?? "");
+  await expect(question(page).getByRole("heading", { level: 2 })).toHaveText(first ?? "");
   await clear(page);
 
   await page.reload();
@@ -72,7 +72,7 @@ test("lines without headings are one question, and one value of it can be fixed"
 }) => {
   await person.read("sample.pdf");
   await startReview(page);
-  const joint = page.getByRole("heading", { name: "Lines without column headings" });
+  const joint = page.getByRole("heading", { name: "Are these lines right?" });
   for (;;) {
     if (await joint.isVisible()) break;
     const before = await question(page).getAttribute("aria-labelledby");
@@ -94,7 +94,7 @@ test("lines without headings are one question, and one value of it can be fixed"
   const total = await left(page).textContent();
   await page.getByRole("button", { name: "Line 1, Quantity: 3" }).focus();
   await page.keyboard.press("Enter");
-  await expect(question(page).getByRole("heading")).toHaveText("Quantity");
+  await expect(question(page).getByRole("heading", { level: 2 })).toHaveText("Is this the right quantity?");
   await expect(question(page)).toBeFocused();
   await page.keyboard.press("f");
   await page.keyboard.type("8");
@@ -145,7 +145,7 @@ for (const [kind, file, invoice] of [
       const known = answers(file).invoices[invoice]?.[field] as Answer;
       const start = file === "sample.pdf" ? `Invoice ${invoice + 1}, ${name}` : name;
       await page.getByRole("button", { name: new RegExp(`^${start} `) }).click();
-      await expect(question(page).getByRole("heading")).toHaveText(name);
+      await expect(question(page).getByRole("heading", { level: 2 })).toHaveText(new RegExp(name, "i"));
       const found = await marked(page);
       const box = known.place?.box;
       if (!box) throw new Error("The answers have no place for this");
@@ -240,7 +240,7 @@ test("the same supplier is asked about once, and says which invoices the answer 
   await startReview(page);
   const covers = page.getByRole("list", { name: "Your answer covers" }).getByRole("button");
   await person.step("before the answer", async () => {
-    await expect(question(page).getByRole("heading")).toHaveText("Supplier");
+    await expect(question(page).getByRole("heading", { level: 2 })).toHaveText("Is this the right supplier for all 4 invoices?");
     await expect(question(page)).toContainText("Invoices 1, 2, 7 and 9");
     await expect(covers).toHaveCount(4);
     await expect(page.getByTestId("mark")).toBeInViewport();

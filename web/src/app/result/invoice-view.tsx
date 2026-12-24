@@ -4,6 +4,7 @@ import { cn } from "cn";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { plainly } from "@/lib/reasons";
 import {
   COLUMNS,
   empty,
@@ -223,14 +224,16 @@ function Doubts({ invoice, asking }: { invoice: Invoice; asking: boolean }) {
       : [[NAMES.line_items ?? "", lines] satisfies [string, Value]]),
   ];
   const whole = invoice.checks.flatMap(({ result, detail }) =>
-    result === "fail" && detail ? [detail] : [],
+    result === "fail" && detail ? [plainly(detail)] : [],
   );
   const reasons = new Map<string, Set<string>>();
   const unconfirmed = new Set<string>();
   for (const [name, value] of values) {
     const detail = value.checks?.find((check) => check.result === "fail")?.detail;
-    if (detail) reasons.set(detail, (reasons.get(detail) ?? new Set()).add(name));
-    else if (asking && value.status === "needs_review") unconfirmed.add(name);
+    if (detail) {
+      const said = plainly(detail);
+      reasons.set(said, (reasons.get(said) ?? new Set()).add(name));
+    } else if (asking && value.status === "needs_review") unconfirmed.add(name);
   }
   if (whole.length + reasons.size + unconfirmed.size === 0) return null;
   const isAsked = asking && (unconfirmed.size > 0 || values.some(([, one]) => one.status === "needs_review"));

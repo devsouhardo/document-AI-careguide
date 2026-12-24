@@ -7,11 +7,11 @@ import { Check, CircleAlert, LoaderCircle } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import type { ReactNode } from "react";
 
+import { Dot } from "../result/dot";
 import { type Group, GROUPS } from "./groups";
 
-/** Yellow is where a person is needed, here and everywhere else. */
 const LOOKS: Record<Group, { look: string; sign?: ReactNode }> = {
-  check: { look: "bg-brand text-brand-foreground" },
+  check: { look: "bg-attention/12 text-foreground", sign: <Dot /> },
   problem: { look: "bg-destructive/12 text-destructive", sign: <CircleAlert /> },
   reading: { look: "bg-foreground/8 text-foreground", sign: <LoaderCircle className="animate-spin" /> },
   finished: { look: "bg-card text-foreground", sign: <Check className="text-success" /> },
