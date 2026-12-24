@@ -32,3 +32,7 @@ web/next-env.d.ts
 
 # Large, and made by `make fixtures`
 fixtures/long-1000.*
+
+# Answers of agents that wait for a reader
+evals/agents/unread.md
+evals/agents/verdicts.json

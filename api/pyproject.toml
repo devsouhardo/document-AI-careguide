@@ -51,7 +51,8 @@ disallow_untyped_calls = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = [".", ".."]
-addopts = "--strict-markers --strict-config"
+# `-rs` says why a test was skipped.
+addopts = "--strict-markers --strict-config -rs"
 filterwarnings = ["error"]
 
 [dependency-groups]

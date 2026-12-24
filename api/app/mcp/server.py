@@ -150,24 +150,27 @@ def _server() -> Server[Any]:
 
 
 async def _list(context: Context, asked: PaginatedRequestParams | None) -> ListToolsResult:
-    return ListToolsResult(
-        tools=[
-            ToolShown(
-                name=tool.name,
-                title=tool.title,
-                description=tool.description,
-                input_schema=tool.asks.model_json_schema(),
-                output_schema=tool.answers.model_json_schema(mode="serialization"),
-                annotations=ToolAnnotations(
-                    read_only_hint=not tool.saves,
-                    destructive_hint=False,
-                    idempotent_hint=tool.repeats,
-                    open_world_hint=tool.reaches_out,
-                ),
-            )
-            for tool in TOOLS.values()
-        ]
-    )
+    return ListToolsResult(tools=shown_tools())
+
+
+def shown_tools() -> list[ToolShown]:
+    """What an agent is told about each tool."""
+    return [
+        ToolShown(
+            name=tool.name,
+            title=tool.title,
+            description=tool.description,
+            input_schema=tool.asks.model_json_schema(),
+            output_schema=tool.answers.model_json_schema(mode="serialization"),
+            annotations=ToolAnnotations(
+                read_only_hint=not tool.saves,
+                destructive_hint=False,
+                idempotent_hint=tool.repeats,
+                open_world_hint=tool.reaches_out,
+            ),
+        )
+        for tool in TOOLS.values()
+    ]
 
 
 async def _call(context: Context, asked: CallToolRequestParams) -> CallToolResult:
