@@ -4,6 +4,7 @@ import base64
 import json
 import time
 from collections.abc import Callable
+from typing import Any
 from uuid import UUID, uuid4
 
 import jwt
@@ -74,6 +75,25 @@ def add_receipt(db: Connection, owner: str) -> UUID:
     return invoice
 
 
+def add_unconfirmed_supplier(db: Connection, owner: str) -> UUID:
+    """A file with one invoice, whose supplier lacks nothing but a confirmation."""
+    invoice = add_invoice(db, owner)
+    row = db.execute(
+        "INSERT INTO check_results (owner_id, evidence_id, position, name, result, confirms) "
+        "SELECT owner_id, id, 99, 'as_printed', 'pass', false FROM evidence "
+        "WHERE invoice_id = %s AND field = 'supplier' "
+        "RETURNING (SELECT document_id FROM invoices WHERE id = %s)",
+        [invoice, invoice],
+    ).fetchone()
+    assert row
+    return UUID(str(row["document_id"]))
+
+
+def its_invoices(db: Connection, document: UUID) -> dict[str, Any]:
+    known = results.revisions(db, document)
+    return {"invoices": [{"id": str(id), "revision": revision} for id, revision in known]}
+
+
 def add_lost_correction(db: Connection, owner: str) -> UUID:
     row = db.execute(
         "INSERT INTO corrections (owner_id, document_id, field, created_by, placed) "
@@ -113,6 +133,7 @@ PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
     ("GET", "/documents/{document_id}/pages/{page}/image"): add_read_page,
     ("PUT", "/documents/{document_id}/pages/{page}/start"): add_finished_document,
     ("POST", "/documents/{document_id}/reprocess"): add_opened_document,
+    ("POST", "/documents/{document_id}/accept-supplier"): add_unconfirmed_supplier,
     ("PATCH", "/invoices/{invoice_id}"): add_invoice,
     ("POST", "/invoices/{invoice_id}/accept"): add_receipt,
     ("DELETE", "/corrections/{correction_id}"): add_lost_correction,
@@ -123,8 +144,10 @@ PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
 }
 
 
-# What an endpoint needs besides the record, so that only the record can be missing.
-BODIES = {
+# What an endpoint needs besides the record, so that only the record can be missing. A function
+# makes it for that record.
+BODIES: dict[tuple[str, str], Any] = {
+    ("POST", "/documents/{document_id}/accept-supplier"): its_invoices,
     ("PUT", "/documents/{document_id}/pages/{page}/start"): {"choice": "join"},
     ("POST", "/documents/{document_id}/reprocess"): {"what": "all"},
     ("PATCH", "/invoices/{invoice_id}"): {"revision": 1, "field": "total", "action": "accept"},
@@ -205,9 +228,12 @@ def test_a_second_person_finds_nothing(db: Connection, endpoint: tuple[str, str]
     method, path = endpoint
     make = PRIVATE[endpoint]
     assert make
+    record = make(db, "ana")
     body = BODIES.get(endpoint)
+    if callable(body):
+        body = body(db, record)
     path = path.replace("{page}", "2")
-    mine = path.replace(path[path.index("{") : path.index("}") + 1], str(make(db, "ana")))
+    mine = path.replace(path[path.index("{") : path.index("}") + 1], str(record))
     none = path.replace(path[path.index("{") : path.index("}") + 1], str(uuid4()))
 
     stranger = client.request(method, mine, headers=headers("ben"), json=body)
