@@ -24,28 +24,42 @@ UNFINISHED_LASTS = timedelta(days=1)
 # worker may be in the middle of a page. So the folder is emptied once more after this long, when
 # nothing can come any more.
 LATE = timedelta(days=1)
+# When a file goes without anyone asking: it is too old, or its upload was never finished.
+OLD = """(created_at < now() - %(kept)s
+    OR (status = 'uploading' AND created_at < now() - %(unfinished)s))"""
 # The most time one worker spends on this. The next one goes on.
 CLEANING_LASTS = timedelta(minutes=8)
 
 
-def forget(db: Connection, document: UUID) -> None:
+def forget(db: Connection, document: UUID, *, only_if_old: bool = False) -> None:
     """Delete everything the database has about a file, and remember to empty its folder."""
     db.execute(
-        "WITH gone AS (DELETE FROM documents WHERE id = %s RETURNING id) "
+        "WITH gone AS (DELETE FROM documents WHERE id = %(id)s "  # noqa: S608 - the fixed text above
+        f"AND (NOT %(only_if_old)s OR {OLD}) RETURNING id) "
         "INSERT INTO deletions (document_id) SELECT id FROM gone",
-        [document],
+        {"id": document, "only_if_old": only_if_old} | _ages(),
     )
 
 
-def erase(document: UUID) -> None:
-    """Empty the folder of a deleted file. Safe to repeat, and to do twice at once."""
+def _ages() -> dict[str, timedelta]:
+    return {"kept": timedelta(days=get_settings().files_kept_days), "unfinished": UNFINISHED_LASTS}
+
+
+def erase(document: UUID) -> bool:
+    """Empty the folder of a deleted file. Safe to repeat, and to do twice at once. False when that
+    had been done before."""
     settled = datetime.now(UTC) - LATE
     storage.empty(storage.folder(document))
     with connect() as db:
-        db.execute("UPDATE deletions SET erased_at = now() WHERE document_id = %s", [document])
+        first = db.execute(
+            "UPDATE deletions SET erased_at = now() "
+            "WHERE document_id = %s AND erased_at IS NULL RETURNING 1",
+            [document],
+        ).fetchone()
         db.execute(
             "DELETE FROM deletions WHERE document_id = %s AND deleted_at < %s", [document, settled]
         )
+    return first is not None
 
 
 def came_late(document: UUID) -> None:
@@ -65,11 +79,11 @@ def came_late(document: UUID) -> None:
 
 
 def clean_up(lasts: timedelta = CLEANING_LASTS) -> int:
-    """Delete what is too old, and empty the folders of what was deleted. Returns how many files are
-    gone. One that fails doesn't stop the others, and is tried again by the next worker."""
+    """Delete what is too old, and empty the folders of what was deleted. Returns how many files
+    are gone now. One that fails doesn't stop the others, and is tried again by the next worker."""
     ends = monotonic() + lasts.total_seconds()
-    tried: dict[Callable[[UUID], None], list[UUID]] = {erase: [], _forget_old: []}
-    failed = 0
+    tried: dict[Callable[[UUID], bool], list[UUID]] = {erase: [], _forget_old: []}
+    gone = failed = 0
     while monotonic() < ends:
         # What people asked for comes first. Then each old file is finished before the next.
         for work, find in ((erase, _to_erase), (_forget_old, _too_old)):
@@ -79,18 +93,21 @@ def clean_up(lasts: timedelta = CLEANING_LASTS) -> int:
             break
         tried[work].append(document)
         try:
-            work(document)
+            gone += work(document)
         except Exception as error:
             failed += 1
             log.error("Deleting %s failed: %s", document, where(error))
-    if any(tried.values()):
-        log.info("Deleted files: %d, failed: %d", len(tried[erase]), failed)
-    return len(tried[erase])
+    if gone or failed:
+        log.info("Deleted files: %d, failed: %d", gone, failed)
+    return gone
 
 
-def _forget_old(document: UUID) -> None:
+def _forget_old(document: UUID) -> bool:
+    """Looks again while deleting, because an upload may have been finished since it was found.
+    Always False: the file is only gone once its folder is empty."""
     with connect() as db:
-        forget(db, document)
+        forget(db, document, only_if_old=True)
+    return False
 
 
 def _to_erase(but: list[UUID]) -> UUID | None:
@@ -105,8 +122,7 @@ def _to_erase(but: list[UUID]) -> UUID | None:
 
 def _too_old(but: list[UUID]) -> UUID | None:
     return _first(
-        "SELECT id FROM documents WHERE (created_at < now() - %(kept)s "
-        "OR (status = 'uploading' AND created_at < now() - %(unfinished)s)) "
+        f"SELECT id FROM documents WHERE {OLD} "  # noqa: S608 - the fixed text above
         "AND id <> ALL(%(but)s) ORDER BY created_at LIMIT 1",
         but,
     )
@@ -114,13 +130,5 @@ def _too_old(but: list[UUID]) -> UUID | None:
 
 def _first(query: str, but: list[UUID]) -> UUID | None:
     with connect() as db:
-        row = db.execute(
-            query,
-            {
-                "but": but,
-                "late": LATE,
-                "kept": timedelta(days=get_settings().files_kept_days),
-                "unfinished": UNFINISHED_LASTS,
-            },
-        ).fetchone()
+        row = db.execute(query, {"but": but, "late": LATE} | _ages()).fetchone()
     return row["id"] if row else None

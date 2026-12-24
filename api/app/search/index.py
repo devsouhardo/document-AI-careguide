@@ -141,7 +141,7 @@ def _vector(job: Job, request: dict[str, Any]) -> str:
         db.execute(
             "INSERT INTO ai_calls (owner_id, document_id, model, prompt_version, request_hash, "
             "outcome, reply, input_tokens, duration_ms) SELECT owner_id, id, %s, %s, %s, %s, %s, "
-            "%s, %s FROM documents WHERE id = %s ON CONFLICT DO NOTHING",
+            "%s, %s FROM documents WHERE id = %s FOR KEY SHARE ON CONFLICT DO NOTHING",
             [
                 embeddings.MODEL,
                 embeddings.VERSION,

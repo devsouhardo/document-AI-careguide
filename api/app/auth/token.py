@@ -1,6 +1,7 @@
 """The owner of every request comes from here: a verified Clerk token, and nothing else."""
 
 import logging
+import math
 import threading
 from collections import Counter
 from functools import cache
@@ -34,13 +35,17 @@ class Pace:
         self.sent = Counter[str]()
         self.lock = threading.Lock()
 
-    def allows(self, person: str) -> bool:
-        minute = int(monotonic() // 60)
+    def wait(self, person: str) -> int:
+        """Count one request. Seconds until this person may send it, or 0 when they may now."""
+        now = monotonic()
+        minute = int(now // 60)
         with self.lock:
             if minute != self.minute:
                 self.minute, self.sent = minute, Counter()
             self.sent[person] += 1
-            return self.sent[person] <= get_settings().requests_a_minute_each
+            if self.sent[person] <= get_settings().requests_a_minute_each:
+                return 0
+        return max(1, math.ceil((minute + 1) * 60 - now))
 
 
 pace = Pace()
@@ -69,9 +74,12 @@ def owner(token: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
     if claims["azp"] != settings.site_origin or not claims["sub"]:
         raise _refused()
     person = str(claims["sub"])
-    if not pace.allows(person):
+    if wait := pace.wait(person):
+        # The website waits this long and sends it again by itself.
         raise HTTPException(
-            429, "Too many requests. Wait a minute and try again", headers={"Retry-After": "60"}
+            429,
+            "Too many requests. Wait a minute and try again",
+            headers={"Retry-After": str(wait)},
         )
     return person
 

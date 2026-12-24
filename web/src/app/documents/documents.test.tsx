@@ -260,3 +260,20 @@ test("says why a file wasn't deleted, and takes one that is gone as deleted", as
   await press("Delete for good");
   expect(push).toHaveBeenCalledWith("/");
 });
+
+test("too many requests are waited for, without a word about the connection", async () => {
+  const slowDown = () =>
+    Response.json({ detail: "Too many requests" }, { status: 429, headers: { "Retry-After": "30" } });
+  answers(list([{ status: "processing" }]), slowDown, list([{}]));
+  render(<DocumentList />);
+  await screen.findByText("Reading");
+  await pass(2100);
+  expect(asked).toHaveBeenCalledTimes(2);
+  await pass(29_000);
+  expect(asked).toHaveBeenCalledTimes(2);
+  expect(screen.getByText("Reading")).toBeDefined();
+  expect(screen.queryByText(/Reconnecting/)).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  await pass(1100);
+  expect(await screen.findByText("Done, 2 pages")).toBeDefined();
+});

@@ -18,7 +18,7 @@ What the app protects, how, and which test proves it. Each of these tests fails 
 
 | Limit | Default | Test |
 | --- | --- | --- |
-| Requests in a minute for each person | 300 in each API process | `test_one_person_can_only_send_so_many_requests_a_minute` in `test_auth.py` |
+| Requests in a minute for each person | 300 in each API process. The website waits and sends the request again by itself | `test_one_person_can_only_send_so_many_requests_a_minute` in `test_auth.py` |
 | Uploads in a day for each person | 100, at most 20 at once, 50 MB each | `test_one_person_can_only_upload_so_many_files_a_day` and `test_files_that_cannot_be_taken_say_why_without_stopping_the_rest` in `test_uploads.py` |
 | Pages read in a day for each person | 200 | `test_a_persons_own_limit_stops_only_their_files` in [`test_limits.py`](../api/tests/test_limits.py) |
 | Searches by meaning in a day for each person | 200 | `test_only_a_search_that_was_sent_counts_for_the_person` in `test_search.py` |
@@ -57,7 +57,7 @@ Files are deleted for good **7 days** after their upload (`files_kept_days`), or
 
 **When.** Every worker does this beside its other work, for at most 8 minutes. Cloud Scheduler starts one every day, so an old file goes at most a day after its 7 days, unless the deletion fails or there are too many for one worker.
 
-**A second safety net.** The bucket itself deletes every object after 10 days ([`file-cleanup.json`](../infra/file-cleanup.json)). It catches what the app has lost track of, for example after the database was replaced or restored. It can't be the only way, because it knows nothing of the database and Google doesn't promise when it runs. A test keeps it at least 2 days behind the app's default. Raising `files_kept_days` means raising it too.
+**A second safety net.** Once somebody has applied [`file-cleanup.json`](../infra/file-cleanup.json) to the bucket, the bucket itself deletes every object after 10 days. `infra/setup.sh` applies it, a deployment doesn't. Everything above works without it. It catches what the app has lost track of, for example after the database was replaced or restored. It can't be the only way, because it knows nothing of the database and Google doesn't promise when it runs. A test keeps it at least 2 days behind the app's default. Raising `files_kept_days` means raising it too.
 
 **What stays.** The history of a file (`processing_history`) goes with the file, also who corrected what. The counts for the limits stay: a person's ID, a day and a number. The bare ID of a deleted file stays for a day.
 

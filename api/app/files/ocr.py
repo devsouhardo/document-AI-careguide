@@ -52,7 +52,7 @@ def read(job: Job, page: PageContent) -> PageContent:
     with connect() as db:
         db.execute(
             "INSERT INTO ocr_results (owner_id, document_id, content_hash) "
-            "SELECT owner_id, id, %s FROM documents WHERE id = %s "
+            "SELECT owner_id, id, %s FROM documents WHERE id = %s FOR KEY SHARE "
             "ON CONFLICT (document_id, content_hash) DO UPDATE SET created_at = now()",
             [fingerprint, job.document_id],
         )

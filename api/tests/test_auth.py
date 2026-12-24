@@ -229,9 +229,15 @@ def test_one_person_can_only_send_so_many_requests_a_minute(
     def ask(person: str) -> int:
         return client.get("/documents", headers=headers(person)).status_code
 
+    site = {"Origin": get_settings().site_origin}
     assert [ask("ana") for _ in range(3)] == [200, 200, 429]
     assert ask("ben") == 200
-    clock[0] += 60
+    clock[0] += 45.5
+    refused = client.get("/documents", headers=headers() | site)
+    assert (refused.status_code, refused.headers["Retry-After"]) == (429, "15")
+    # A browser only shows it to the website when it is named here.
+    assert "Retry-After" in refused.headers["access-control-expose-headers"]
+    clock[0] += 15
     assert ask("ana") == 200
 
 

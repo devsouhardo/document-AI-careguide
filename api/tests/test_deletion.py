@@ -1,8 +1,12 @@
 """A deleted file is gone everywhere, whoever or whatever deleted it, and whatever goes wrong."""
 
+import hashlib
 import json
-from collections.abc import Iterator
+import threading
+from collections.abc import Callable, Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import timedelta
+from time import sleep
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -13,10 +17,12 @@ from google.cloud.storage import Blob
 from pydantic import ValidationError
 
 from app import storage, worker
-from app.db import Connection
+from app.db import Connection, connect
 from app.documents import deletion
 from app.files import steps as files
 from app.files.sheets import CSV
+from app.jobs import add
+from app.jobs.queue import EMBED
 from app.main import app
 from app.settings import ROOT, Settings, get_settings
 from tests.auth import headers
@@ -24,6 +30,7 @@ from tests.crash.look import SHARED, look, tables
 from tests.crash.stage import SHEET, Point, Stage, Stop, add_file
 from tests.test_corrections import decide, invoices
 from tests.test_database import add_document, count
+from tests.test_documents import done, known
 from tests.test_pdf import upload
 from tests.test_reprocess import again
 from tests.test_uploads import PDF, begin, send
@@ -230,6 +237,173 @@ def test_the_buckets_own_rule_never_comes_first() -> None:
     assert rules[0]["condition"]["age"] >= get_settings().files_kept_days + 2
 
 
+def test_an_upload_finished_at_the_last_moment_is_kept(
+    db: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    [begun] = begin(("a.pdf", PDF))
+    send(begun, PDF)
+    age(db, begun["id"], hours=25)
+    find = deletion._too_old
+
+    def found_then_finished(but: list[UUID]) -> UUID | None:
+        found = find(but)
+        db.execute("UPDATE documents SET status = 'processing'")
+        return found
+
+    monkeypatch.setattr(deletion, "_too_old", found_then_finished)
+    assert deletion.clean_up() == 0
+    assert (count(db, "documents"), count(db, "deletions"), len(stored())) == (1, 0, 1)
+
+
+def test_only_files_that_are_gone_are_counted(
+    db: Connection, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO")
+    broken, *_ = [add_stored(db) for _ in range(3)]
+    db.execute("UPDATE documents SET created_at = now() - interval '8 days'")
+    real = storage.empty
+
+    def empty(place: str) -> None:
+        if str(broken) in place:
+            raise OSError
+        real(place)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "empty", empty)
+        assert deletion.clean_up() == 2
+    assert "Deleted files: 2, failed: 1" in caplog.text
+    assert deletion.clean_up() == 1
+
+    # Emptying the folders once more deletes no file.
+    caplog.clear()
+    db.execute("UPDATE deletions SET deleted_at = now() - interval '25 hours'")
+    assert deletion.clean_up() == 0
+    assert (count(db, "deletions"), "Deleted files" in caplog.text) == (0, False)
+
+
+# --- At the same moment as something else -------------------------------------------------------
+
+
+def delete_during(document: UUID, act: Callable[[], Any]) -> Any:
+    """Delete the file in a transaction that ends only once `act` waits for it."""
+    with ThreadPoolExecutor(1) as pool:
+        with connect() as deleting, connect(autocommit=True) as watching:
+            deletion.forget(deleting, document)
+            acting = pool.submit(act)
+            _until_waiting(watching, acting)
+        return acting.result()
+
+
+def _until_waiting(db: Connection, acting: Future[Any]) -> None:
+    for _ in range(500):
+        if (
+            acting.done()
+            or db.execute(
+                "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() "
+                "AND wait_event_type = 'Lock'"
+            ).fetchone()
+        ):
+            return
+        sleep(0.01)
+
+
+# What a person can do to a file, and what is deleted under it.
+WRITES = [
+    "compare",
+    "compare_right",
+    "decide",
+    "correct",
+    "accept",
+    "join",
+    "read_again",
+    "complete",
+]
+
+
+@pytest.mark.parametrize("write", WRITES)
+def test_a_change_to_a_file_that_is_being_deleted_finds_nothing(db: Connection, write: str) -> None:
+    left, right = (done(db, result=known()) for _ in range(2))
+    db.execute("UPDATE documents SET page_count = 5")
+    two = {"left_document_id": str(left), "right_document_id": str(right)}
+    first = invoices(left)[0]
+    if write == "decide":
+        compared = client.post("/comparisons", json=two, headers=headers()).json()["id"]
+    if write == "complete":
+        upload(db, left, b"x")
+        db.execute("DELETE FROM jobs")
+        db.execute(
+            "UPDATE documents SET status = 'uploading', size_bytes = 1, sha256 = %s WHERE id = %s",
+            [hashlib.sha256(b"x").hexdigest(), left],
+        )
+        db.execute("UPDATE documents SET filename = 'a.csv' WHERE id = %s", [left])
+    if write == "read_again":
+        add(db, "ana", left, files.OPEN)
+    method, path, body = {
+        "compare": ("POST", "/comparisons", two),
+        "compare_right": ("POST", "/comparisons", two),
+        "decide": (
+            "PUT",
+            f"/comparisons/{compared if write == 'decide' else ''}/decisions",
+            {"left": 1, "right": 1, "same": True},
+        ),
+        "correct": (
+            "PATCH",
+            f"/invoices/{first['id']}",
+            {"revision": 1, "field": "supplier", "action": "change", "value": "Acme"},
+        ),
+        "accept": (
+            "POST",
+            f"/invoices/{first['id']}/accept",
+            {"revision": 1, "values": [{"line": 1, "field": "quantity"}]},
+        ),
+        "join": ("PUT", f"/documents/{left}/pages/2/start", {"choice": "join"}),
+        "read_again": ("POST", f"/documents/{left}/reprocess", {"what": "all"}),
+        "complete": ("POST", f"/documents/{left}/complete", None),
+    }[write]
+
+    answer = delete_during(
+        right if write == "compare_right" else left,
+        lambda: client.request(method, path, json=body, headers=headers()),
+    )
+
+    assert (answer.status_code, answer.json()) == (404, {"detail": "Not found"})
+    assert (count(db, "corrections"), count(db, "comparisons"), count(db, "documents")) == (0, 0, 1)
+
+
+@pytest.mark.parametrize("kind", [files.READ, files.EXTRACT, EMBED])
+def test_a_reply_that_is_saved_while_its_file_is_deleted_is_dropped(
+    db: Connection, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, kind: str
+) -> None:
+    ending: list[threading.Thread] = []
+    with monkeypatch.context() as patch:
+        stage = Stage(patch)
+        document = add_file(db, "pages")
+
+        def happens(now: Point, job: Any) -> None:
+            if (now, job.kind) != (Point.REPLY, kind) or ending:
+                return
+            deleting = connect(autocommit=True)
+            deleting.execute("BEGIN")
+            deletion.forget(deleting, document)
+
+            def end() -> None:
+                _until_waiting(db, Future())
+                deleting.execute("COMMIT")
+                deleting.close()
+
+            ending.append(threading.Thread(target=end))
+            ending[0].start()
+
+        stage.happens = happens
+        stage.run()
+        ending[0].join()
+    deletion.clean_up()
+
+    assert {table: found for table, found in rows(db).items() if found} == {}
+    assert stored() == set()
+    assert "ForeignKeyViolation" not in caplog.text
+
+
 # --- When something goes wrong -----------------------------------------------------------------
 
 
@@ -246,10 +420,10 @@ def test_one_file_that_cannot_be_deleted_does_not_stop_the_others(
             raise OSError("storage is down")
         real_empty(place)
 
-    def forget(db: Connection, document: UUID) -> None:
+    def forget(db: Connection, document: UUID, **how: bool) -> None:
         if document == documents[1]:
             raise OSError("the database is down")
-        real_forget(db, document)
+        real_forget(db, document, **how)
 
     with monkeypatch.context() as patch:
         patch.setattr(storage, "empty", empty)

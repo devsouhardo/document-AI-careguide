@@ -1,5 +1,6 @@
 import hashlib
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from uuid import uuid4
 
@@ -271,6 +272,44 @@ def test_one_person_can_only_upload_so_many_files_a_day(
     assert [bool(one["upload"]) for one in begun] == [True, True, False]
     assert begun[2]["error"] == "You've reached today's limit of 2 files. Upload it tomorrow"
     assert begin(("a.pdf", PDF), person="ben")[0]["upload"]
+
+
+def test_beginning_again_goes_on_with_the_unfinished_upload(
+    db: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "files_a_day_each", 1)
+    [first] = begin(("a.pdf", PDF))
+    db.execute("UPDATE documents SET created_at = now() - interval '23 hours 59 minutes'")
+
+    [again] = begin(("a.pdf", PDF))
+
+    assert again["id"] == first["id"]
+    assert send(again, PDF) == 200
+    # It counts from now, or it would be removed as unfinished in a minute.
+    assert db.execute(
+        "SELECT now() - created_at < '1 minute' AS new FROM documents"
+    ).fetchall() == [{"new": True}]
+    # The file is there, but nobody heard of it. It can't be sent twice, and doesn't have to be.
+    [arrived] = begin(("a.pdf", PDF))
+    assert (arrived["id"], arrived["upload"], arrived["error"]) == (first["id"], None, None)
+    assert complete(first["id"]).json()["status"] == "processing"
+    assert begin(("a.pdf", PDF))[0]["duplicate_of"] == first["id"]
+
+
+def test_only_the_very_same_upload_is_gone_on_with(db: Connection) -> None:
+    [first] = begin(("a.pdf", PDF))
+    others = [
+        begin(("b.pdf", PDF))[0],
+        begin(("a.pdf", PDF + b" "))[0],
+        begin(("a.pdf", PDF), person="ben")[0],
+    ]
+    assert len({first["id"], *(one["id"] for one in others)}) == 4
+
+
+def test_the_same_upload_begun_twice_at_once_is_one(db: Connection) -> None:
+    with ThreadPoolExecutor(4) as pool:
+        begun = [*pool.map(lambda _: begin(("a.pdf", PDF))[0]["id"], range(8))]
+    assert len(set(begun)) == 1
 
 
 def test_an_unknown_document_is_not_found(db: Connection) -> None:

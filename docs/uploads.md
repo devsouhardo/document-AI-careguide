@@ -30,6 +30,7 @@ A file that fails is deleted from storage, and its document is `failed` with tha
 - PDF, JPG, PNG, TIFF, XLSX, XLS and CSV, up to 50 MB each.
 - A file you already uploaded isn't stored again, and the answer names the earlier document. A file that failed before can be tried again.
 - 100 files a day for each person.
+- Beginning the same upload again (same person, name, size and hash) goes on with the unfinished one and isn't counted again. If the file had arrived, the answer has an ID and no link, and only `complete` is left.
 - An upload nobody finishes is removed after a day, the next time a worker runs.
 - Every file is [deleted for good](security.md#deleting) 7 days after its upload.
 

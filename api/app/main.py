@@ -58,6 +58,8 @@ app.add_middleware(
     allow_origins=[get_settings().site_origin],
     allow_methods=["*"],
     allow_headers=["*"],
+    # Without this, a browser hides it from the website.
+    expose_headers=["Retry-After"],
 )
 
 

@@ -24,6 +24,13 @@ def begin(db: Connection, owner: str, filename: str, size: int, sha256: str) -> 
     """Make room for one file and return its link, or say why it can't be uploaded."""
     if reason := kinds.problem(filename, size):
         return {"filename": filename, "error": reason}
+    # One at a time for each person, or the same file sent twice at once would become two.
+    db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 43))", [owner])
+    if again := _unfinished(db, owner, filename, size, sha256):
+        # The link never replaces a file. If the first try did arrive, there is nothing to send.
+        there = bucket().get_blob(again["storage_key"], timeout=10) is not None
+        link = upload_link(again["storage_key"], again["content_type"], size, LINK_LASTS)
+        return {"filename": filename, "id": again["id"], "upload": None if there else link}
     # A file that failed before may be tried again.
     earlier = db.execute(
         "SELECT id FROM documents WHERE owner_id = %s AND sha256 = %s "
@@ -50,6 +57,22 @@ def begin(db: Connection, owner: str, filename: str, size: int, sha256: str) -> 
         "id": document,
         "upload": upload_link(key, content_type, size, LINK_LASTS),
     }
+
+
+def _unfinished(
+    db: Connection, owner: str, filename: str, size: int, sha256: str
+) -> dict[str, Any] | None:
+    """The same file, begun before and not finished. Its time starts again, so that it isn't
+    removed as unfinished right now."""
+    return db.execute(
+        "UPDATE documents SET created_at = now() WHERE status = 'uploading' AND id = ("
+        "SELECT id FROM documents one WHERE owner_id = %(owner)s AND sha256 = %(sha256)s "
+        "AND filename = %(filename)s AND size_bytes = %(size)s AND status = 'uploading' "
+        "AND NOT EXISTS (SELECT 1 FROM documents WHERE owner_id = one.owner_id "
+        "AND sha256 = one.sha256 AND status IN ('processing', 'done')) "
+        "ORDER BY created_at LIMIT 1) RETURNING id, storage_key, content_type",
+        {"owner": owner, "sha256": sha256, "filename": filename, "size": size},
+    ).fetchone()
 
 
 def complete(document: dict[str, Any]) -> None:

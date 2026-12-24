@@ -54,7 +54,8 @@ class UploadLink(BaseModel):
 
 
 class Begun(BaseModel):
-    """Either an ID with a link, or the reason this one file can't be uploaded."""
+    """Either an ID with a link, or the reason this one file can't be uploaded. An ID without a
+    link means that the file has arrived already, so go on with `complete`."""
 
     filename: str
     id: UUID | None = None
@@ -271,6 +272,8 @@ def choose_start(
             [document_id],
         ).fetchone()
         if not rebuilt:
+            # It may have been deleted since.
+            load(db, "documents", document_id, owner)
             raise HTTPException(409, "This file is still being read")
         db.execute(
             "INSERT INTO page_choices (owner_id, document_id, page_number, choice) "
