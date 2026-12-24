@@ -3,8 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 /** Browser tests against the full local system. `make e2e` builds the site and runs them. */
 export default defineConfig({
   testDir: "e2e",
-  // Those check the real site, see docs/deploy.md.
-  testIgnore: "live/**",
+  // Those check the real site, see docs/deploy.md, and the 1,000-page file, see evals/large.
+  testIgnore: ["live/**", "large/**"],
   outputDir: "e2e/results",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),

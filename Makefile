@@ -2,8 +2,8 @@
 .DEFAULT_GOAL := help
 .PHONY: help install demo demo-snapshot dev dev-api dev-web worker db migrate db-diagram db-stop fixtures \
 	lint lint-api lint-web typecheck typecheck-api typecheck-web \
-	eval eval-compare evals-lock planted grouping comparisons readings searches agents final report live-report \
-	test test-api test-web e2e live-check build secrets audit check
+	eval eval-compare evals-lock planted grouping comparisons readings searches agents final report large live-report \
+	test test-api test-web e2e e2e-site live-check build secrets audit check
 
 GITLEAKS := ghcr.io/gitleaks/gitleaks:v8.30.1
 
@@ -80,6 +80,10 @@ final: ## Read the unseen files once with the whole system and live AI, and save
 report: ## Write evals/report.md from the last saved final run
 	cd api && PYTHONPATH=.:.. uv run python -m evals.final.report
 
+large: db e2e-site ## Put 1,000 pages through everything with a stand-in for the AI (over an hour)
+	test -f fixtures/long-1000.pdf || $(MAKE) fixtures
+	cd api && PYTHONPATH=.:.. PAGES=$(PAGES) SPEED=$(SPEED) uv run python -m evals.large.measure
+
 evals-lock: ## Accept a corrected label in the unseen set
 	cd api && PYTHONPATH=.:.. uv run python -c "from evals.files import DATA, lock; (DATA / 'unseen.lock').write_text(lock())"
 
@@ -120,11 +124,13 @@ test-web:
 
 # The browser is downloaded once. On a new machine `pnpm exec playwright install --with-deps` in
 # web/ also installs the system libraries it needs.
-e2e: db ## Test the main paths in a real browser (E2E="-g name" for some of them)
+e2e: db e2e-site ## Test the main paths in a real browser (E2E="-g name" for some of them)
+	cd web && pnpm exec playwright test $(E2E)
+
+e2e-site:
 	cd web && pnpm exec playwright install --only-shell chromium
 	cd web && E2E=1 NEXT_PUBLIC_API_URL=http://localhost:8100 \
 		NEXT_PUBLIC_DEMO_EMAIL=demo+clerk_test@example.com pnpm build
-	cd web && pnpm exec playwright test $(E2E)
 
 live-check: ## Upload one scan to the live site and check what it reads (SITE_ORIGIN=...)
 	cd web && pnpm exec playwright install --only-shell chromium

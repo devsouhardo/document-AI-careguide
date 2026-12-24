@@ -25,6 +25,7 @@ web/.wrangler/
 web/e2e/report/
 web/e2e/results/
 web/e2e/results-live/
+web/e2e/results-large/
 web/next-env.d.ts
 *.tsbuildinfo
 
