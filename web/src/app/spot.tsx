@@ -1,9 +1,6 @@
 "use client";
 
-import { ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-
-import { Button } from "@/components/ui/button";
 
 import {
   type Box,
@@ -14,7 +11,10 @@ import {
   type Place,
   type Value,
 } from "@/lib/results";
+import { useMedia } from "@/lib/use-media";
 import { usePicture } from "@/lib/use-picture";
+
+import { Zoom, ZOOMS } from "./zoom";
 
 type Printed = Pick<Value, "printed" | "label">;
 
@@ -26,6 +26,8 @@ export interface Spotted {
   pages: number[];
   /** The part of the page to look in, when there is no spot. */
   area?: Place | null;
+  /** Whether the spot is several lines, and not one value. */
+  isGroup?: boolean;
   /** Gives the rest of the row in a spreadsheet. Without it, only the value's own cell is shown. */
   invoice?: Invoice;
   value?: Printed;
@@ -49,7 +51,8 @@ export function Spot({
   return <Pages key={item.key} item={item} documentId={documentId} canZoom={canZoom} />;
 }
 
-const ZOOMS = [1, 1.5, 2, 3];
+/** A step before the first one: all of the page beside the question, and all of its width above it. */
+const FIT = -1;
 
 function Pages({
   item,
@@ -62,14 +65,23 @@ function Pages({
 }) {
   const place = item.place?.kind === "page" ? item.place : null;
   const own = place?.page ?? item.pages[0] ?? 1;
-  const [page, setPage] = useState(own);
+  // What was chosen here, until another place is asked for.
+  const [chosen, setChosen] = useState({ page: own, own });
+  const page = chosen.own === own ? chosen.page : own;
   const box = page === own ? (place?.box ?? null) : null;
   const area = page === own && item.area?.kind === "page" ? item.area.box : null;
-  const [zoom, setZoom] = useState(0);
+  const isBeside = useMedia("(min-width: 60rem)");
+  // Null until a person chooses.
+  const [zoom, setZoom] = useState<number | null>(null);
+  const part = box ?? area;
+  const start = near(part, Boolean(item.isGroup) || !box);
+  const least = canZoom && (isBeside || start > 1) ? FIT : 0;
+  // Without a place to look at, all of the page is.
+  const step = Math.max(zoom ?? (part ? 0 : least), least);
   return (
     <figure className="spot">
       <figcaption>
-        <span>
+        <span className="min-w-0 max-sm:flex-1">
           Page {page}
           {!place?.box &&
             (area
@@ -83,35 +95,22 @@ function Pages({
               type="button"
               aria-pressed={other === page}
               aria-label={`Show page ${other}`}
-              onClick={() => setPage(other)}
+              onClick={() => setChosen({ page: other, own })}
             >
               {other}
             </button>
           ))}
-        {canZoom && (
-          <span className="ml-auto flex gap-1">
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label="Make the page smaller"
-              disabled={zoom === 0}
-              onClick={() => setZoom(zoom - 1)}
-            >
-              <ZoomOut aria-hidden="true" className="size-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label="Make the page larger"
-              disabled={zoom === ZOOMS.length - 1}
-              onClick={() => setZoom(zoom + 1)}
-            >
-              <ZoomIn aria-hidden="true" className="size-4" />
-            </Button>
-          </span>
-        )}
+        {canZoom && <Zoom step={step} least={least} onChange={setZoom} className="ml-auto" />}
       </figcaption>
-      <Picture documentId={documentId} page={page} box={box} area={area} zoom={ZOOMS[zoom] ?? 1} />
+      <Picture
+        documentId={documentId}
+        page={page}
+        box={box}
+        area={area}
+        near={start}
+        zoom={ZOOMS[step] ?? 1}
+        isFit={step === FIT}
+      />
     </figure>
   );
 }
@@ -121,15 +120,20 @@ function Picture({
   page,
   box,
   area,
+  near,
   zoom,
+  isFit,
 }: {
   documentId: string;
   page: number;
   box: Box | null;
   area: Box | null;
+  near: number;
   zoom: number;
+  isFit: boolean;
 }) {
   const { picture, problem, broken } = usePicture(documentId, page);
+  const part = box ?? area;
   const frame = useRef<HTMLDivElement>(null);
   const mark = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -141,7 +145,7 @@ function Picture({
       // An invoice is read from its top.
       top: box ? offsetTop + offsetHeight / 2 - frame.current.clientHeight / 2 : offsetTop - 24,
     });
-  }, [box, area, zoom, picture]);
+  }, [box, area, zoom, isFit, picture]);
 
   if (problem) return <p role="alert">{problem}</p>;
   if (!picture) {
@@ -157,6 +161,7 @@ function Picture({
       ref={frame}
       className="paper"
       data-whole={!box}
+      data-fit={isFit}
       tabIndex={0}
       role="region"
       aria-label="The page. Scroll to see more"
@@ -166,6 +171,10 @@ function Picture({
           {
             aspectRatio: `${picture.width} / ${picture.height}`,
             "--zoom": zoom,
+            "--near": near,
+            "--shape": picture.width / picture.height,
+            // How wide the page is when this part of it is as high as 1.
+            "--tall": part ? picture.width / picture.height / (part.bottom - part.top || 1) : 1,
           } as React.CSSProperties
         }
       >
@@ -186,6 +195,18 @@ function Picture({
       </div>
     </div>
   );
+}
+
+/**
+ * How much larger than the screen a phone shows the page at first. Several lines fill the width. One
+ * value is as large as it takes to read it, with as much around it as there is room for.
+ */
+function near(part: Box | null, isGroup: boolean): number {
+  if (!part) return 1;
+  const [large, most] = isGroup
+    ? [0.85 / (part.right - part.left), 2.25]
+    : [0.0177 / (part.bottom - part.top), 1.75];
+  return Math.min(Math.max(large, 1), most);
 }
 
 function at({ left, top, right, bottom }: Box) {

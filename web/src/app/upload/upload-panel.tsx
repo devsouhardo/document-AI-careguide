@@ -13,8 +13,6 @@ const KINDS = ".pdf,.jpg,.jpeg,.png,.tif,.tiff,.xlsx,.xls,.csv";
 const SAMPLES = [
   { file: "correct-invoices.pdf", what: "Correct invoices" },
   { file: "invoices-with-mistakes.pdf", what: "Invoices with mistakes" },
-  { file: "mixed-10-pages.pdf", what: "10 mixed pages" },
-  { file: "orders-for-the-ai.pdf", what: "An invoice with orders for the AI" },
 ];
 
 type Add = (files: Iterable<File>) => void;
@@ -72,7 +70,7 @@ export function Upload({
           </Dialog.Trigger>
           <Dialog.Portal>
             <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/50 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
-            <Dialog.Popup className="fixed top-1/2 left-1/2 z-40 max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg -translate-1/2 overflow-y-auto rounded-2xl bg-background p-5 text-foreground shadow-sheet transition-[opacity,scale] duration-150 ease-out outline-none data-ending-style:scale-97 data-ending-style:opacity-0 data-starting-style:scale-97 data-starting-style:opacity-0 sm:p-6">
+            <Dialog.Popup className="fixed top-1/2 left-1/2 z-40 max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg -translate-1/2 overflow-y-auto rounded-2xl bg-card p-5 text-foreground shadow-sheet transition-[opacity,scale] duration-150 ease-out outline-none data-ending-style:scale-97 data-ending-style:opacity-0 data-starting-style:scale-97 data-starting-style:opacity-0 sm:p-6">
               <div className="mb-4 flex items-center justify-between">
                 <Dialog.Title className="m-0 text-xl font-semibold tracking-tight">Upload</Dialog.Title>
                 <Dialog.Close
@@ -97,25 +95,38 @@ export function Upload({
 
 function Panel({ add, keptDays }: { add: Add; keptDays?: number }) {
   const [noSample, setNoSample] = useState(false);
+  const [busy, setBusy] = useState(false);
   const inputId = useId();
+  const input = useRef<HTMLInputElement>(null);
 
   const addSample = async (name: string) => {
     setNoSample(false);
+    setBusy(true);
     try {
       const response = await fetch(`/samples/${name}`);
       if (!response.ok) throw new Error();
       add([new File([await response.blob()], name)]);
     } catch {
       setNoSample(true);
+    } finally {
+      setBusy(false);
     }
   };
   return (
     <div className="grid gap-5 text-center">
-      <div className="grid justify-items-center gap-3 rounded-2xl border-2 border-dashed border-foreground/15 px-4 py-9">
+      {/* All of it can be pressed. For the keyboard, the field is inside. */}
+      <div
+        onClick={(event) => {
+          if (event.target instanceof Element && event.target.closest("label, input")) return;
+          input.current?.click();
+        }}
+        className="grid cursor-pointer justify-items-center gap-3 rounded-2xl border-2 border-dashed border-foreground/15 px-4 py-9 transition-colors duration-150 ease-out hover:border-foreground/40 hover:bg-muted/60"
+      >
         <FileUp aria-hidden="true" className="size-7 text-muted-foreground" />
         <div>
           {/* Hidden from sight, but still reached with the keyboard. */}
           <input
+            ref={input}
             id={inputId}
             type="file"
             multiple
@@ -155,6 +166,7 @@ function Panel({ add, keptDays }: { add: Add; keptDays?: number }) {
               variant="outline"
               size="sm"
               className="h-auto min-h-8 max-w-full py-1 whitespace-normal"
+              disabled={busy}
               onClick={() => addSample(file)}
             >
               {what}

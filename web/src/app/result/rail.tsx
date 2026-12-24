@@ -2,9 +2,10 @@
 
 import { cn } from "cn";
 import { useInView } from "motion/react";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import type { PageProgress } from "@/lib/documents";
+import { bringInSight } from "@/lib/in-sight";
 import { empty, type Invoice } from "@/lib/results";
 import { usePicture } from "@/lib/use-picture";
 
@@ -31,8 +32,19 @@ export function Rail({
   onChoose: (key: number) => void;
 }) {
   const hasPages = Boolean(stops[0]?.page);
+  const list = useRef<HTMLElement>(null);
+  // The chosen one is in sight, also when the address chose it.
+  useEffect(() => {
+    const box = list.current;
+    if (!box) return;
+    // On a computer the section scrolls down, on a phone the list in it scrolls sideways.
+    for (const frame of [box, box.firstElementChild ?? box]) {
+      bringInSight(frame, box.querySelector("[aria-current=true]"));
+    }
+  }, [chosen]);
   return (
     <section
+      ref={list}
       aria-label={hasPages ? "Pages" : "Invoices"}
       className="min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto"
     >

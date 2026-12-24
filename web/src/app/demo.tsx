@@ -48,7 +48,7 @@ export function OpenDemo() {
   };
   return (
     <>
-      <Button onClick={open} disabled={busy}>
+      <Button size="lg" onClick={open} disabled={busy}>
         <Morph>{busy ? "Opening…" : "Open the demo"}</Morph>
       </Button>
       {problem && <p role="alert">{problem}</p>}

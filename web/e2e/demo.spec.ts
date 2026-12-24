@@ -51,14 +51,6 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
-test("a sample can be uploaded with one press", async ({ person, page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "An invoice with orders for the AI" }).click();
-  await page.getByRole("link", { name: "orders-for-the-ai.pdf" }).click();
-  await page.waitForURL(/\/documents\?/);
-  await person.step("it is read", () => expect(page.getByText(/^Done/)).toBeVisible());
-});
-
 test("the sample with mistakes is asked about, and the correct one isn't", async ({ person, page }) => {
   await page.goto("/");
   const files = page.getByRole("list", { name: "Your files" });

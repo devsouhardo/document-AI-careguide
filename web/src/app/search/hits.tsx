@@ -1,9 +1,9 @@
 "use client";
 
 import { cn } from "cn";
-import { FileText, SearchX } from "lucide-react";
+import { ChevronRight, FileText, SearchX } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { sayWhy, useApi } from "@/lib/api";
@@ -65,16 +65,16 @@ export function Hits({ query }: { query: string }) {
           Too many words for one search. These weren’t looked for: {first.data.words_skipped.join(", ")}.
         </p>
       )}
-      {first.data && <About meaning={first.data.meaning} />}
       {!first.data && <Loading />}
       {first.data && hits.length === 0 && <Nothing />}
       {hits.length > 0 && (
         <ul className="m-0 list-none divide-y divide-border overflow-hidden rounded-2xl bg-card p-0 shadow-sheet">
           {hits.map((hit) => (
-            <One key={hit.invoice_id} hit={hit} />
+            <One key={hit.invoice_id} hit={hit} from={query} />
           ))}
         </ul>
       )}
+      {first.data && <About meaning={first.data.meaning} isEmpty={hits.length === 0} />}
       {problem && (
         <p role="alert" className="m-0 text-destructive">
           {problem}
@@ -116,25 +116,35 @@ function Nothing() {
 }
 
 /** What the search couldn't look at. Without this, "nothing found" would say too much. */
-function About({ meaning: { state, why, not_ready: waiting } }: Pick<Found, "meaning">) {
+function About({
+  meaning: { state, why, not_ready: waiting },
+  isEmpty,
+}: Pick<Found, "meaning"> & { isEmpty: boolean }) {
+  // Below results it is a remark. When nothing was found, it may be the reason.
+  const note = isEmpty ? NOTE : "m-0 text-[0.8125rem] text-muted-foreground";
   if (state === "unavailable") {
     return (
-      <p className={NOTE}>
+      <p className={note}>
         These results match the words only. Searching by meaning isn’t available, because {why}.
       </p>
     );
   }
   if (waiting === 0) return null;
   return (
-    <p className={NOTE}>
+    <p className={note}>
       {count(waiting, "new or changed invoice")} can only be found by {waiting === 1 ? "its" : "their"}{" "}
       words so far.
     </p>
   );
 }
 
-function One({ hit }: { hit: Hit }) {
+function One({ hit, from }: { hit: Hit; from: string }) {
   const { spot } = hit;
+  const inSight = ["supplier", "invoice_number", "invoice_date", "customer"] as const;
+  const values = [...inSight, "total" as const, "currency" as const].map((field) => hit[field]);
+  const isFound = (field: string) => hit.matches.some((match) => match.field === field);
+  // What is in sight anyway is marked there, and not said twice.
+  const matches = hit.matches.filter(({ field }) => !inSight.some((one) => one === field));
   const where = spot.cell
     ? `${spot.sheet ? `sheet “${spot.sheet}”, ` : ""}cell ${spot.cell}`
     : spot.page && `page ${spot.page}`;
@@ -143,17 +153,22 @@ function One({ hit }: { hit: Hit }) {
       <h3 className="m-0 text-base font-semibold">
         {/* The whole row can be pressed. */}
         <Link
-          href={addressOf(hit)}
+          href={addressOf(hit, from)}
           className="text-foreground no-underline outline-none after:absolute after:inset-0 focus-visible:after:rounded-2xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
         >
-          {hit.supplier.value ?? "Unknown supplier"}
+          <Marked isOpen={hit.supplier.status === "needs_review"} isFound={isFound("supplier")} isSaid>
+            {hit.supplier.value ?? "Unknown supplier"}
+          </Marked>
         </Link>
-        {hit.supplier.status === "needs_review" && <ToCheck />}
+        {/* It may be a line. While the file is being read, that is said instead, further down. */}
+        {(values.some(({ status }) => status === "needs_review") ||
+          (hit.complete && hit.status === "needs_review")) && <ToCheck />}
       </h3>
       <dl className="m-0 text-right">
         <dt className="sr-only">Total</dt>
-        <dd className="m-0 font-semibold tabular-nums">
+        <dd className="m-0 flex items-center gap-2 font-semibold tabular-nums">
           <Total hit={hit} />
+          <ChevronRight aria-hidden="true" className="size-4 flex-none text-muted-foreground" />
         </dd>
       </dl>
       <dl className="col-span-full m-0 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-muted-foreground tabular-nums">
@@ -164,7 +179,7 @@ function One({ hit }: { hit: Hit }) {
               {NAMES[field]}
             </dt>
             <dd className="m-0 text-foreground">
-              <Shown value={hit[field]} />
+              <Shown value={hit[field]} isFound={isFound(field)} />
             </dd>
           </div>
         ))}
@@ -177,19 +192,19 @@ function One({ hit }: { hit: Hit }) {
           {!hit.complete && ". Still being read, so this may change"}
         </span>
       </p>
-      {hit.matches.length > 0 && (
+      {(matches.length > 0 || hit.words_missing.length > 0) && (
         <ul
           aria-label="Why it was found"
           className="col-span-full m-0 mt-1 flex list-none flex-wrap gap-1.5 p-0 text-[0.8125rem]"
         >
-          {hit.matches.map((match, index) => (
+          {matches.map((match, index) => (
             <li key={index} className={WHY}>
               {match.field === null ? (
                 "Similar meaning"
               ) : (
                 <>
-                  <span className="text-muted-foreground">{NAMES[match.field]}:</span> {match.text}
-                  {match.status === "needs_review" && <ToCheck />}
+                  <span className="text-muted-foreground">{NAMES[match.field]}:</span>{" "}
+                  <Marked isOpen={match.status === "needs_review"}>{match.text}</Marked>
                 </>
               )}
             </li>
@@ -209,19 +224,47 @@ const WHY = "rounded-md bg-muted px-2 py-1";
 function Total({ hit: { total, currency } }: { hit: Hit }) {
   if (total.value === null) return <Shown value={total} />;
   return (
-    <>
+    <Marked isOpen={[total, currency].some(({ status }) => status === "needs_review")}>
       {amountOf(total)} {currency.value ?? <Missing value={currency} what="currency " />}
-      {[total, currency].some(({ status }) => status === "needs_review") && <ToCheck />}
-    </>
+    </Marked>
   );
 }
 
 /** The value or why there is none, marked when nobody and nothing has confirmed it. */
-function Shown({ value }: { value: Hit["total"] }) {
+function Shown({ value, isFound }: { value: Hit["total"]; isFound?: boolean }) {
+  return (
+    <Marked isOpen={value.status === "needs_review"} isFound={isFound}>
+      {value.value ?? <Missing value={value} />}
+    </Marked>
+  );
+}
+
+/** In sight, one "To check" speaks for the whole invoice. A screen reader hears it at each value. */
+function Marked({
+  isOpen,
+  isFound = false,
+  isSaid = false,
+  children,
+}: {
+  isOpen: boolean;
+  /** Whether it is what was searched for. */
+  isFound?: boolean;
+  /** Whether "To check" is said beside it. */
+  isSaid?: boolean;
+  children: ReactNode;
+}) {
+  const Tag = isFound ? "mark" : "span";
   return (
     <>
-      {value.value ?? <Missing value={value} />}
-      {value.status === "needs_review" && <ToCheck />}
+      <Tag
+        className={cn(
+          "text-inherit",
+          isFound ? "rounded-xs bg-brand/35 px-0.5" : "bg-transparent",
+        )}
+      >
+        {children}
+      </Tag>
+      {isOpen && !isSaid && <span className="sr-only"> To check</span>}
     </>
   );
 }

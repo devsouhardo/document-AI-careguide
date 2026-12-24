@@ -91,6 +91,13 @@ main h1 {
   color: var(--bad);
 }
 
+/* Late, so that nothing flickers while an answer is on its way. */
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+  transition: opacity 150ms 250ms var(--ease-out);
+}
+
 .plain,
 .button {
   display: inline-block;
@@ -175,8 +182,8 @@ main h1 {
 .review {
   display: flex;
   flex-direction: column;
-  /* What is above it: the way back, and the head where there is one. */
-  height: max(30rem, 100dvh - 4.5rem);
+  /* What is above it: the way back, and the head where there is one. Low enough for a keyboard. */
+  height: max(22rem, 100dvh - 4.5rem);
 }
 
 @media (min-width: 40rem) {
@@ -234,6 +241,15 @@ main h1 {
     width: calc(clamp(48rem, 100%, 72rem) * var(--zoom, 1));
     margin: 0 auto;
   }
+
+  /* All of the page at once. */
+  .review .paper {
+    container-type: size;
+  }
+
+  .review .paper[data-fit="true"] > div {
+    width: min(100%, 100cqh * var(--shape));
+  }
 }
 
 .question {
@@ -288,6 +304,7 @@ main h1 {
 .question .look {
   margin-top: 0.5rem;
   font-size: 0.9375rem;
+  text-wrap: pretty;
 }
 
 .question .why {
@@ -336,6 +353,8 @@ main h1 {
 .lines button {
   min-height: 2.75rem;
   padding: 0;
+  /* A single digit is as easy to hit as a word. */
+  min-width: 2.75rem;
   text-align: inherit;
   text-decoration: underline;
   text-underline-offset: 0.2em;
@@ -529,10 +548,20 @@ main h1 {
   grid-column: 1;
 }
 
+/* Without the second answer, there is no gap between saving and going back. */
+form .answers.bar:not(:has(.plain)) {
+  grid-template-rows: 3rem 2.75rem;
+}
+
+form .answers.bar:not(:has(.plain)) .aside {
+  grid-row: 2;
+}
+
 /* Beside each other, so that more of the page and the question stays in sight. */
 @media (max-width: 59.99rem) {
   .answers.bar {
     grid-template-rows: 3rem 2.75rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.25rem 0.5rem;
     padding-block: 0.75rem max(0.25rem, env(safe-area-inset-bottom));
   }
@@ -540,6 +569,9 @@ main h1 {
   .answers.bar button:not(.aside) {
     grid-row: 1;
     grid-column: auto;
+    line-height: 1.2;
+    white-space: normal;
+    text-wrap: balance;
   }
 
   .answers.bar button:not(.aside):only-of-type,
@@ -707,13 +739,26 @@ kbd {
 
   /* Leaves room for the question and its value above the answers. */
   .review .paper {
-    height: 28dvh;
+    height: 22dvh;
   }
 
   .review .paper[data-whole="true"] {
-    height: 34dvh;
+    height: 22dvh;
     overflow: auto;
     aspect-ratio: auto;
+  }
+
+  /* What is around the value says which invoice it is, so no more is cut off than it takes to read
+     it. And several lines are never cut off at the bottom when they would fit. */
+  .review .paper > div,
+  .review .paper[data-whole="true"] > div {
+    width: calc(
+      max(100%, min(100% * var(--near, 1), (22dvh - 3rem) * var(--tall, 1))) * var(--zoom, 1)
+    );
+  }
+
+  .review .paper[data-fit="true"] > div {
+    width: 100%;
   }
 
   .how-far {
@@ -735,17 +780,27 @@ kbd {
 
   .covered:not(:empty) {
     margin-top: 0.5rem;
-    padding: 0;
+    padding: 0.25rem 0.625rem;
     font-size: 0.8125rem;
-    background: none;
   }
 
+  /* One row that is pushed aside, up to the edges of the card. */
   .review .covers {
-    margin: 0.5rem 0;
+    flex-wrap: nowrap;
+    margin: 0.5rem -1.25rem;
+    padding: 0.125rem 1.25rem;
+    overflow-x: auto;
+    white-space: nowrap;
   }
 
   .lines {
     margin-block: 0.25rem;
+  }
+
+  /* The last line is never under the fading edge. */
+  .question .why {
+    margin: 0.625rem 0 1.75rem;
+    padding-top: 0.5rem;
   }
 
   .spot figcaption {
@@ -759,6 +814,11 @@ kbd {
 
 .everything {
   margin-top: 0.875rem;
+}
+
+/* At the end, it belongs to what is in the middle. */
+section + .everything > summary {
+  margin-inline: auto;
 }
 
 .everything summary {

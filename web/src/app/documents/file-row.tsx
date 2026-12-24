@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { Check } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { type Ref, useId } from "react";
@@ -13,7 +13,7 @@ import { Dot } from "../result/dot";
 
 /** The columns of the list. On a phone, what isn't the name or the next step goes below the name. */
 const COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_13rem] md:gap-x-6";
+  "grid grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-3 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_12rem_1rem] md:gap-x-5";
 
 /** What a file looks like in the list, also while it is on its way. */
 export const ROW = `${COLUMNS} relative min-h-17 list-none gap-y-1 border-b border-border px-2 py-3 sm:px-4`;
@@ -107,8 +107,7 @@ export function FileRow({ document, ref }: { document: StoredDocument; ref?: Ref
         >
           <Dot />
           <span>
-            Answer {left}{" "}
-            <span className="max-sm:sr-only">{left === 1 ? "question" : "questions"}</span>
+            <span className="max-sm:sr-only">Answer</span> {count(left, "question")}
           </span>
         </Link>
       ) : (
@@ -120,6 +119,10 @@ export function FileRow({ document, ref }: { document: StoredDocument; ref?: Ref
           </span>
         )
       )}
+      <ChevronRight
+        aria-hidden="true"
+        className="size-4 text-muted-foreground transition-transform duration-150 ease-out group-hover:translate-x-0.5 max-md:col-start-3 max-md:row-span-2 max-md:row-start-1 md:col-start-5"
+      />
     </motion.li>
   );
 }

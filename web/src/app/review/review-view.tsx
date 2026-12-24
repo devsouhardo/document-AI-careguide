@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { ChevronLeft, CircleCheck } from "lucide-react";
+import { ChevronLeft, CircleCheck, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -25,7 +25,7 @@ import { RECONNECTING, usePolled } from "@/lib/use-polled";
 import { useResults, withChanges } from "../result/use-results";
 import { Spot } from "../spot";
 import { Question } from "./question";
-import { type Item, itemsOf, nextOpen, sameValue, whereAll } from "./questions";
+import { type Item, itemsOf, nextOpen, questionAt, sameValue, whereAll } from "./questions";
 
 const newsIn = (data: DocumentStatus) => nextLook([data]);
 
@@ -37,15 +37,17 @@ export function ReviewView() {
   const line = Number(params.get("line")) || undefined;
   const isStart = (item: Item) =>
     item.invoice?.id === invoice && item.field === field && item.line === line;
-  return <Review key={`${params}`} id={id} isStart={isStart} />;
+  return <Review key={`${params}`} id={id} isStart={isStart} look={params.get("look")} />;
 }
 
 /** `isStart` finds the value that the address names, such as one that was searched for. */
 interface Start {
   isStart: (item: Item) => boolean;
+  /** The invoice to begin with, of several that are asked about together. */
+  look: string | null;
 }
 
-function Review({ id, isStart }: { id: string } & Start) {
+function Review({ id, ...start }: { id: string } & Start) {
   const file = usePolled<DocumentStatus>(`/documents/${encodeURIComponent(id)}/status`, newsIn);
   if (file.problem) return <p role="alert">{noSuchFile(file.problem)}</p>;
   if (!file.data) {
@@ -60,7 +62,7 @@ function Review({ id, isStart }: { id: string } & Start) {
       file={file.data}
       reconnecting={file.reconnecting}
       reload={file.reload}
-      isStart={isStart}
+      {...start}
     />
   );
 }
@@ -70,6 +72,7 @@ function Questions({
   reconnecting,
   reload,
   isStart,
+  look,
 }: { file: DocumentStatus; reconnecting: boolean; reload: () => void } & Start) {
   const api = useApi();
   const done = file.pages.filter((page) => page.state === "done").length;
@@ -82,6 +85,8 @@ function Questions({
   const [passed, setPassed] = useState<string[]>([]);
   // The invoice whose page is shown, of those that one answer covers.
   const [looking, setLooking] = useState<string | null>(null);
+  // The one that somebody said no to, so only the right value is missing.
+  const [refused, setRefused] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // What the last answer did, when that can't be seen: it settled several invoices, or none.
@@ -127,7 +132,10 @@ function Questions({
   if (open > most) setMost(open);
   const isShared = item?.together?.[0]?.field === "supplier";
   const looked = isShared
-    ? (item?.together?.find((one) => one.key === looking) ?? item?.together?.[0] ?? null)
+    ? (item?.together?.find((one) => one.key === looking) ??
+      item?.together?.find((one) => one.invoice?.id === look) ??
+      item?.together?.[0] ??
+      null)
     : null;
   // The one on the screen, or the joint one that it is a part of.
   const asked = item?.askedIn ?? item?.key;
@@ -160,6 +168,7 @@ function Questions({
     setPassed(passed.slice(0, passed.lastIndexOf(last)));
     setProblem(null);
     setCovered(null);
+    setRefused(null);
     setChosen(last);
   };
   const answer = async (of: Item, body: object) => {
@@ -250,7 +259,8 @@ function Questions({
     <>
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <Link
-          href={`/documents?id=${file.id}`}
+          // At the invoice that is asked about.
+          href={item ? questionAt(file.id, looked ?? item, { page: "documents" }) : `/documents?id=${file.id}`}
           className={buttonVariants({ variant: "outline", className: "pl-2.5" })}
         >
           <ChevronLeft aria-hidden="true" className="size-4" />
@@ -304,8 +314,11 @@ function Questions({
               choose={(one) => {
                 setProblem(null);
                 if (item.together) pass(item.key);
+                // What an agent suggests for it may be the right value, so that is shown first.
+                setRefused(one.suggestions?.length ? null : one.key);
                 setChosen(one.key);
               }}
+              isRefused={item.key === refused}
               isInside={item.askedIn !== undefined && last === item.askedIn}
               looked={looked}
               look={(one) => setLooking(one.key)}
@@ -314,7 +327,12 @@ function Questions({
             />
           </div>
           <Spot
-            of={looked ? { ...looked, pages: [firstPage(looked)] } : item}
+            // The same question keeps its zoom, whichever of its invoices is looked at.
+            of={
+              looked
+                ? { ...looked, key: item.key, pages: [firstPage(looked)] }
+                : { ...item, isGroup: item.field === "same_lines" }
+            }
             documentId={file.id}
             canZoom
           />
@@ -332,7 +350,14 @@ function Questions({
           previous={last ? previous : null}
         />
       )}
-      <Everything items={items} current={item} onChoose={setChosen} />
+      <Everything
+        items={items}
+        current={item}
+        onChoose={(key) => {
+          setRefused(null);
+          setChosen(key);
+        }}
+      />
     </>
   );
 }
@@ -368,7 +393,7 @@ function End({
   const isDone = skipped === 0 && !waits;
   const next = useNextFile(file.id, isDone);
   return (
-    <section className="grid min-h-[60dvh] content-center justify-items-center gap-3 text-center">
+    <section className="grid min-h-[52dvh] content-center justify-items-center gap-3 text-center">
       {isDone && <CircleCheck aria-hidden="true" className="size-10 text-success" />}
       <h2 ref={heading} tabIndex={-1} className="m-0 text-2xl font-semibold tracking-tight outline-none">
         {skipped > 0
@@ -414,6 +439,7 @@ function End({
       </div>
       {previous && (
         <Button variant="ghost" onClick={previous}>
+          <Undo2 aria-hidden="true" />
           Look at the last one again
         </Button>
       )}

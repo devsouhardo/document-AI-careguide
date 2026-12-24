@@ -328,11 +328,10 @@ test("one value of a joint question can be fixed alone, and the rest is asked ag
   render(<ReviewView />);
   const wrong = await screen.findByRole("button", { name: "Line 1, Quantity: 7" });
   await act(async () => wrong.click());
-  expect(screen.getByRole("heading", { name: "Is this the right quantity?" })).toBeDefined();
-  expect(document.activeElement).toBe(group());
-
-  await press("e");
-  const input = screen.getByLabelText(/^The right /);
+  // Pressing it says that it is wrong, so only the right one is asked for.
+  expect(screen.getByRole("heading", { name: "What is the quantity?" })).toBeDefined();
+  const input = screen.getByLabelText("The right quantity");
+  expect(document.activeElement).toBe(input);
   fireEvent.change(input, { target: { value: "1" } });
   await act(async () => void fireEvent.submit(input));
   expect(sent).toEqual([
@@ -675,20 +674,54 @@ test("one of several invoices can be looked at and fixed alone", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Invoice 2, page 2" }));
   expect(screen.getByText("Page 2")).toBeDefined();
   expect(await screen.findByTestId("mark")).toBeDefined();
+  // The no is said, so only the right one is asked for. Taking it back leads to all of them.
   await press("e");
-  await press("p");
+  expect(screen.getByRole("heading", { name: "What is the supplier?" })).toBeDefined();
+  await press("Escape");
   expect(group().textContent).toContain("Invoices 1, 2 and 3");
   fireEvent.click(screen.getByRole("button", { name: /^No, not for invoice 2/ }));
   expect(group().textContent).toContain("Invoices 1 and 3 have the same name");
   expect(screen.getByRole("status").textContent).toBe("1 question left");
 
-  await press("e");
+  expect(document.activeElement).toBe(screen.getByLabelText("The right supplier"));
   fireEvent.change(screen.getByLabelText(/^The right /), { target: { value: "Bee" } });
   await act(async () => void fireEvent.submit(document.querySelector("form") as HTMLFormElement));
   expect(sent.map(([method, path]) => [method, path])).toEqual([["PATCH", "/invoices/i2"]]);
   // Back to the question about the rest.
   expect(group().textContent).toContain("Invoices 1 and 3");
   expect(screen.getByRole("status").textContent).toBe("1 question left");
+});
+
+test("a joint question begins with the invoice that somebody came from", async () => {
+  found = { invoices: same("Acme Ltd", "Acme Ltd", "Acme Ltd") };
+  address.query = "id=a&invoice=i1&field=same_supplier&look=i2";
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: /^Is this the right supplier for all 3/ });
+  expect(screen.getByText("Page 2")).toBeDefined();
+  expect(screen.getByRole("button", { name: /^No, not for invoice 2/ })).toBeDefined();
+});
+
+test("small print is shown from near, and what somebody chose stays for the next invoice", async () => {
+  const small = { left: 0.1, top: 0.2, right: 0.2, bottom: 0.21 };
+  found = {
+    invoices: same("Acme Ltd", "Acme Ltd").map((one, index) => ({
+      ...one,
+      supplier: { ...one.supplier, place: { kind: "page" as const, page: index + 1, box: small } },
+    })),
+  };
+  render(<ReviewView />);
+  const paper = () => screen.findByRole("region", { name: /^The page/ });
+  const smaller = screen.findByRole("button", { name: "Make the page smaller" });
+  expect((await paper()).dataset.fit).toBe("false");
+  fireEvent.click(await smaller);
+  expect((await paper()).dataset.fit).toBe("true");
+  expect(((await smaller) as HTMLButtonElement).disabled).toBe(true);
+
+  fireEvent.click(screen.getByRole("button", { name: "Invoice 2, page 2" }));
+  expect(screen.getByText("Page 2")).toBeDefined();
+  expect((await paper()).dataset.fit).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Make the page larger" }));
+  expect((await paper()).dataset.fit).toBe("false");
 });
 
 test("a supplier with any other doubt is a question of its own", () => {
@@ -887,6 +920,7 @@ test("each kind of question says what to compare and what its answers do", () =>
   expect(asked({ total: doubtful("950.00") }, "printed")).toEqual({
     question: "Is this the right total?",
     look: "Compare it with the marked spot on page 1.",
+    typing: "Type it as it is printed at the marked spot on page 1.",
     yes: "Yes, it's right",
     no: "No, change it",
     which: "Invoice 1 from Northwind, page 1",

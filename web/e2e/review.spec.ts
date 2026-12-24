@@ -94,9 +94,9 @@ test("lines without headings are one question, and one value of it can be fixed"
   const total = await left(page).textContent();
   await page.getByRole("button", { name: "Line 1, Quantity: 3" }).focus();
   await page.keyboard.press("Enter");
-  await expect(question(page).getByRole("heading", { level: 2 })).toHaveText("Is this the right quantity?");
-  await expect(question(page)).toBeFocused();
-  await page.keyboard.press("e");
+  // Pressing it says that it is wrong, so only the right one is asked for.
+  await expect(question(page).getByRole("heading", { level: 2 })).toHaveText("What is the quantity?");
+  await expect(page.getByLabel("The right quantity")).toBeFocused();
   await page.keyboard.type("8");
   await page.keyboard.press("Enter");
   await expect(joint).toBeVisible();
@@ -250,7 +250,7 @@ test("the same supplier is asked about once, and says which invoices the answer 
   await isUsable(page);
   await person.step("in dark", async () => {});
 
-  // One of them can be looked at alone, and skipping it goes back to the question.
+  // One of them can be looked at and fixed alone, and taking that back leads to the question.
   await covers.nth(2).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByText("Page 9", { exact: true })).toBeVisible();
@@ -259,7 +259,8 @@ test("the same supplier is asked about once, and says which invoices the answer 
   await expect(question(page)).toContainText("Invoices 1, 2 and 9 have the same name");
   await expect(page.getByText("Page 9", { exact: true })).toBeVisible();
   await person.step("one of them alone", async () => {});
-  await page.keyboard.press("s");
+  await expect(page.getByLabel("The right supplier")).toBeFocused();
+  await page.keyboard.press("Escape");
   await expect(question(page)).toContainText("Invoices 1, 2, 7 and 9");
   await expect(question(page)).toBeFocused();
 

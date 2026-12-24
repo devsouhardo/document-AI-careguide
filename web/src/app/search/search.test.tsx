@@ -69,7 +69,7 @@ test("shows why it was found, what isn't confirmed, and opens the right value", 
 
   const [link] = rows();
   expect(link?.textContent).toBe("Cedar Ridge Plumbing");
-  expect(link?.getAttribute("href")).toBe("/review?id=d&invoice=i&field=description&line=2");
+  expect(link?.getAttribute("href")).toBe("/documents?id=d&invoice=i&field=description&line=2&from=q%3Dlabour");
   expect(screen.getByText("sample.pdf, page 4")).toBeDefined();
   expect(screen.getByText("Total").nextSibling?.textContent).toBe("327.60 USD To check");
   // An empty value says why, and never looks like a zero.
@@ -77,6 +77,14 @@ test("shows why it was found, what isn't confirmed, and opens the right value", 
   expect(screen.getByRole("list", { name: "Why it was found" }).textContent).toBe(
     "Description: Labour To check",
   );
+});
+
+test("says that something is left to check, also when it is only a line", async () => {
+  const sure = { value: "x", printed: "x", status: "confirmed" as const, reason: null };
+  const fields = { invoice_number: sure, invoice_date: sure, supplier: sure, customer: sure, currency: sure, total: sure };
+  finds([{ ...fields, status: "needs_review", matches: [] }, { ...fields, invoice_id: "j", status: "confirmed", matches: [] }]);
+  await look("q=x");
+  expect(screen.getAllByText("To check")).toHaveLength(1);
 });
 
 test("an amount has the zeros that are printed, and never other digits", () => {

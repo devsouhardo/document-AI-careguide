@@ -105,6 +105,10 @@ test("compare, open both sources and decide with the keyboard alone", async ({ p
   await readBoth(person);
   const { keyboard } = page;
   await person.step("choose two files", async () => {
+    // Inside a file, a phone has only the way back.
+    await tabTo(page, page.getByRole("link", { name: "Files", exact: true }).first());
+    await keyboard.press("Enter");
+    await expect(page.getByRole("list", { name: "Your files" })).toBeVisible();
     await tabTo(page, page.getByRole("link", { name: "Compare", exact: true }));
     await keyboard.press("Enter");
     await tabTo(page, page.getByLabel("Left file"));

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useCallback, useSyncExternalStore } from "react";
+import { cloneElement, type ReactElement, type ReactNode, useCallback, useSyncExternalStore } from "react";
 
 /**
  * Stands in for Clerk in the browser tests, see next.config.ts. The API there accepts these
@@ -57,13 +57,11 @@ export const SignOutButton = ({ children }: { children: ReactNode }) => (
 export const ClerkLoading = () => null;
 export const ClerkFailed = () => null;
 /** For looking at the site by hand. */
-export function SignInButton() {
-  return (
-    <button type="button" onClick={() => become("visitor")}>
-      Sign in
-    </button>
-  );
+/** Shows the button it is given, as Clerk's own does. */
+export function SignInButton({ children }: { children: ReactElement<{ onClick?: () => void }> }) {
+  return cloneElement(children, { onClick: () => become("visitor") });
 }
+
 /** As wide as Clerk's own button, which is a picture and doesn't shrink either. */
 export const UserButton = () => (
   <span style={{ flex: "none", width: "1.75rem", overflow: "hidden", whiteSpace: "nowrap" }}>{usePerson()}</span>

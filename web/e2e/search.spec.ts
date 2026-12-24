@@ -6,7 +6,7 @@ import { expect, Person, test } from "./person";
 
 test("find an invoice, open it at its page, and correct it", async ({ person, page, browser }) => {
   await person.read("sample.pdf");
-  await page.getByRole("navigation").getByRole("link", { name: "Files" }).click();
+  await page.getByRole("link", { name: "Files", exact: true }).last().click();
   const words = page.getByLabel(/^Words/);
   const results = page.getByRole("region", { name: "Results" });
   const find = async (text: string) => {
@@ -47,9 +47,17 @@ test("find an invoice, open it at its page, and correct it", async ({ person, pa
     await page.goto("/");
     await find("cedar");
     await results.getByRole("link").click();
-    await expect(page.locator("[role=group]").getByRole("heading", { level: 2 })).toHaveText(/supplier/i);
     await expect(page.getByRole("img", { name: /^Page 4 of the file/ })).toBeVisible();
     await expect(page.getByTestId("mark")).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Cedar Ridge Plumbing", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("link", { name: "Check this invoice" })).toBeVisible();
+    const address = page.url();
+    await page.getByRole("link", { name: "Search results" }).click();
+    await expect(page.getByLabel(/^Words/)).toHaveValue("cedar");
+    await expect(results.getByRole("link")).toHaveText(["Cedar Ridge Plumbing"]);
+    // The same address asks about the value.
+    await page.goto(address.replace("/documents", "/review"));
+    await expect(page.locator("[role=group]").getByRole("heading", { level: 2 })).toHaveText(/supplier/i);
   });
 
   await person.step("the old text is gone from the search", async () => {
