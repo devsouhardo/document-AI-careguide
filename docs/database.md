@@ -31,6 +31,7 @@ Tests use their own databases, named `careguide_test_...`, which are rebuilt on 
 | `ocr_results` | Which pictures were already read, and by which document |
 | `access_keys` | The hash of each key that a person made for an [agent](mcp.md) |
 | `agent_calls` | Which tool an agent called and how that ended. It names no document |
+| `suggestions` | What an agent would put in place of an open value, and why. It changes nothing until a person [accepts it](corrections.md#suggestions-of-agents) |
 | `usage_counts` | How much of each free allowance is used. Shared by everyone, so it has no owner |
 | `deletions` | The IDs of deleted files whose folder in storage may not be empty yet. No owner, and nothing about the file |
 | `ai_limits` | What each AI model may still be asked, and until when it is paused. No owner either |
@@ -50,6 +51,8 @@ The [result format](result-format.md) explains `kind`, `reason`, `status` and th
 ```mermaid
 erDiagram
     access_keys ||--o{ agent_calls : key_id
+    access_keys |o--o{ corrections : suggested_by
+    access_keys ||--o{ suggestions : key_id
     comparisons ||--o{ match_decisions : comparison_id
     corrections |o--o{ corrections : because_of
     corrections |o--o{ evidence : correction_id
@@ -72,6 +75,7 @@ erDiagram
     invoices ||--o{ evidence : invoice_id
     invoices ||--o{ invoice_checks : invoice_id
     invoices ||--o{ line_items : invoice_id
+    invoices ||--o{ suggestions : invoice_id
     line_items |o--o{ evidence : line_item_id
     access_keys {
         uuid id
@@ -155,6 +159,7 @@ erDiagram
         boolean placed
         timestamp_with_time_zone dismissed_at
         uuid because_of
+        uuid suggested_by
     }
     deletions {
         uuid document_id
@@ -330,6 +335,19 @@ erDiagram
         text why
         integer rows_used
         jsonb rows_skipped
+    }
+    suggestions {
+        uuid id
+        text owner_id
+        uuid invoice_id
+        integer line_position
+        text field
+        text seen_value
+        text value
+        text reason
+        uuid key_id
+        timestamp_with_time_zone created_at
+        timestamp_with_time_zone dismissed_at
     }
     usage_counts {
         text name

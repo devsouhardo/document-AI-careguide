@@ -12,6 +12,7 @@ import {
   type Place,
   type Results,
   settledBy,
+  type Suggestion,
   type Value,
 } from "@/lib/results";
 
@@ -41,6 +42,8 @@ export interface Item {
   note?: string;
   /** The values that one answer covers. All of them are shown. */
   together?: Item[];
+  /** What agents would put here instead. Only for a value that waits for a person. */
+  suggestions?: Suggestion[];
   /** The key of the joint question this value is part of, so that it isn't counted twice. */
   askedIn?: string;
 }
@@ -162,6 +165,9 @@ function inInvoice(invoice: Invoice, id: string, number: string, asking: boolean
     field,
     line,
     value,
+    suggestions: invoice.suggestions?.filter(
+      (one) => asking && one.field === field && one.line === (line ?? null),
+    ),
   });
 
   const doubts = invoice.checks.filter(({ result, name }) => {

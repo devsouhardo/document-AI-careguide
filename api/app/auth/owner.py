@@ -8,7 +8,9 @@ from psycopg import sql
 
 from app.db import Connection
 
-type Table = Literal["documents", "invoices", "comparisons", "corrections", "access_keys"]
+type Table = Literal[
+    "documents", "invoices", "comparisons", "corrections", "access_keys", "suggestions"
+]
 
 
 def load(db: Connection, table: Table, record: UUID, owner: str) -> dict[str, Any]:

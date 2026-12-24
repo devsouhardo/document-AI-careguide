@@ -10,10 +10,13 @@ from app.db import Connection
 from app.extraction import steps as extraction
 from app.files import steps as files
 from app.jobs import queue
+from app.mcp import server as agents
 from tests.crash.conftest import Whole
 from tests.crash.look import Seen, counted, look, tables, tries
-from tests.crash.stage import OCR, Point, Stage, Stop, add_file
+from tests.crash.stage import OCR, Point, Stage, Stop, abandon, add_file
 from tests.test_corrections import decide, invoices
+from tests.test_database import count
+from tests.test_deletion import an_agent, suggested
 from tests.test_reprocess import again
 
 
@@ -107,9 +110,9 @@ def test_a_stop_changes_nothing(
     assert pages == whole.counted.get("pages:ana", 0) - free
 
     # A stop uses up one try of its own task, and none of another's.
-    for task, count in tries(db).items():
+    for task, used_up in tries(db).items():
         most = 1 if task[0] == kind and task[1] in stopped else 0
-        assert 0 <= count - whole.tries[task] <= most, task
+        assert 0 <= used_up - whole.tries[task] <= most, task
 
 
 @pytest.mark.parametrize("kind", CASES)
@@ -185,3 +188,34 @@ def _correct_during(db: Connection, stage: Stage, kind: str, stop: Point | None)
     assert seen["vectors"][0] == "its own"
     assert set(seen["vectors"]) <= {"its own", "nothing to go by"}
     return seen
+
+
+# --- A suggestion in the middle ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("point", [Point.WORKED, Point.SAVING, Point.SAVED])
+def test_suggestions_go_in_the_same_moment_as_the_invoices_they_are_about(
+    db: Connection, stage: Stage, monkeypatch: pytest.MonkeyPatch, point: Point
+) -> None:
+    """A stop never leaves one beside a value that was read later."""
+    monkeypatch.setattr("app.documents.start_worker", lambda: None)
+    document = add_file(db, "sheet")
+    stage.run()
+    who, before = an_agent(), invoices(document)
+    for one in before:
+        assert not agents.call(who, "suggest_correction", suggested(one)).is_error
+    again(document, what="all")
+    # Nothing new is taken in the meantime.
+    refused = agents.call(who, "suggest_correction", suggested(before[0]) | {"value": "9"})
+    assert refused.is_error and "being read" in str(refused.content)
+    stage.stop_at(files.SHEETS, point)
+
+    with pytest.raises(Stop):
+        stage.run()
+
+    left = 0 if point == Point.SAVED else len(before)
+    assert count(db, "suggestions") == left
+    assert [len(one["suggestions"]) for one in invoices(document)] == [bool(left)] * len(before)
+    abandon(db)
+    stage.run_to_the_end(db)
+    assert count(db, "suggestions") == 0

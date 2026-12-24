@@ -65,8 +65,8 @@ export function ConnectView() {
     <div className="connect">
       <p>
         Let an agent such as Claude Code or Cursor search and compare your files. It sees what you
-        see, with what still has to be checked. It can&apos;t approve or change a value. A
-        comparison it makes is saved, as yours are.
+        see, with what still has to be checked. It can&apos;t approve or change a value, or delete
+        anything. A comparison it makes is saved, as yours are.
       </p>
       <form onSubmit={make}>
         <label>
@@ -79,8 +79,8 @@ export function ConnectView() {
             <input type="radio" name="access" value="read_only" defaultChecked /> Read only
           </label>
           <label>
-            <input type="radio" name="access" value="full" /> Full. The same for now, and meant for
-            uploading files and suggesting corrections later
+            <input type="radio" name="access" value="full" /> Full. It can also upload files and
+            suggest corrections. You decide about each suggestion when you check the file
           </label>
         </fieldset>
         {/* Not `disabled`, which would lose the focus. */}
@@ -97,6 +97,9 @@ export function ConnectView() {
           Your keys
         </h2>
         <p role="status">{said}</p>
+        <p className="quiet">
+          Cancelling a key also takes away what its agent suggested and you haven&apos;t accepted.
+        </p>
         {keys.problem && <p role="alert">{keys.problem}</p>}
         {keys.data?.keys.length === 0 && <p className="quiet">None yet.</p>}
         <ul className="files">
@@ -170,7 +173,8 @@ function NewKey({ made }: { made: MadeKey }) {
         <code>{made.key}</code>
       </p>
       <p className="quiet">
-        Whoever has it can read all your files here. Keep it out of shared projects, and cancel it
+        Whoever has it can read all your files here
+        {made.access === "full" && ", and upload files and suggest corrections as your agent"}. Keep it out of shared projects, and cancel it
         when you no longer need it.
       </p>
     </section>

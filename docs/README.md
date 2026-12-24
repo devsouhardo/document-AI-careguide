@@ -19,4 +19,4 @@ One page per subject, added by the issue that builds it:
 | [`comparisons.md`](comparisons.md) | #42, #43 |
 | [`search.md`](search.md) | #45 |
 | [`security.md`](security.md) | #46 |
-| [`mcp.md`](mcp.md) | #48 |
+| [`mcp.md`](mcp.md) | #48, #49 |

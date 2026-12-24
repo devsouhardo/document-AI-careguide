@@ -61,6 +61,24 @@ The first is the one that the person looked at. The answer is all of these invoi
 
 When the person changes the supplier they had accepted, the invoices that rested on that answer are asked about again. Their `revision` goes up, so load them again. The old decisions stay in the table, with `dismissed_at`. An invoice that was corrected by itself since then keeps its correction, and correcting one changes no other. Giving the same answer again changes nothing.
 
+## Suggestions of agents
+
+An [agent](mcp.md#suggesting-a-correction) can suggest another value for one that is open. Each invoice in the results lists them in `suggestions`, with the name of the key. [`suggestions.py`](../api/app/corrections/suggestions.py) keeps these rules:
+
+- **Only a person accepts one**, on the website: with `PATCH /invoices/{id}`, as any other change, and the suggestion's ID.
+
+  ```json
+  {"revision": 3, "field": "total", "line": null, "action": "change", "value": "24.00", "suggestion": "…"}
+  ```
+
+  If the suggestion isn't there any more or says something else, the answer is `409` and nothing is saved. The decision then has the person in `by`, as always, and the name of the key in `suggested_by`.
+- **It is about one value of one invoice.** Accepting one for a supplier that is on several invoices changes only that one.
+- **It is gone when its value is settled** in any way, or is no longer what the agent saw.
+- **It is gone when the file is read again** or its pages are joined in another way, also if the value looks the same. The invoices are new ones then, so a suggestion could end up on another value. The agent can look again.
+- `DELETE /suggestions/{id}` dismisses one. The value stays open.
+
+A suggestion never counts in `to_review`.
+
 ## When the file is read again
 
 Reading a file again, or joining its pages in another way, replaces its invoices. The decisions stay in `corrections` and are put back in the transaction that saves the new result. So one that is made while a worker is busy isn't lost either.

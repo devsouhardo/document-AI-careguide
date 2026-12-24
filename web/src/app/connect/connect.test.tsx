@@ -101,6 +101,7 @@ test("says why no key was made, and shows none", async () => {
 test("asks once for two clicks, and says that a comparison is saved", async () => {
   render(<ConnectView />);
   expect(document.body.textContent).toContain("A comparison it makes is saved");
+  expect(screen.getByLabelText(/^Full\. It can also upload files and suggest corrections/)).toBeDefined();
   make();
   fireEvent.click(screen.getByRole("button", { name: "Make a key" }));
   await screen.findByRole("region", { name: /Copy the key/ });

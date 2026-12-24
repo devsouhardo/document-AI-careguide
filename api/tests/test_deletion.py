@@ -94,6 +94,21 @@ def add_stored(db: Connection, owner: str = "ana") -> UUID:
     return document
 
 
+def an_agent() -> keys.Caller:
+    made = keys.make_key(keys.NewKey(name="Claude Code", access="full"), "ana")
+    who = keys.caller(made.key, "here")
+    assert who
+    return who
+
+
+def suggested(invoice: dict[str, Any]) -> dict[str, Any]:
+    """Another value for the first one of these that is open."""
+    fields = ("customer", "invoice_number", "tax", "total")
+    field = next(name for name in fields if invoice[name]["status"] == "needs_review")
+    about = {"invoice_id": invoice["id"], "revision": invoice["revision"], "line": None}
+    return about | {"field": field, "value": "123", "reason": "It says so"}
+
+
 def add_everything(
     db: Connection, stage: Stage, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[UUID, UUID]:
@@ -121,11 +136,11 @@ def add_everything(
         "same, created_by) VALUES ('ana', %s, 1, 1, true, 'ana')",
         [made["id"]],
     )
-    key = keys.make_key(keys.NewKey(name="Claude Code"), "ana").key
-    who = keys.caller(key, "here")
-    assert who
+    who = an_agent()
     for one in (paper, sheet):
         assert not agents.call(who, "get_document", {"document_id": str(one)}).is_error
+        said = agents.call(who, "suggest_correction", suggested(invoices(one)[0]))
+        assert not said.is_error, said
     return paper, sheet
 
 
@@ -154,6 +169,7 @@ def test_nothing_is_left_of_a_deleted_file(db: Connection, monkeypatch: pytest.M
         "document_ai",
         "pages:ana",
         "agents:ana",
+        "suggestions:ana",
         *get_settings().ai_limits,
     }
     left = db.execute("SELECT * FROM deletions").fetchall()
@@ -366,6 +382,8 @@ WRITES = [
     "decide",
     "correct",
     "accept",
+    "accept_suggestion",
+    "dismiss_suggestion",
     "accept_supplier",
     "join",
     "read_again",
@@ -391,6 +409,10 @@ def test_a_change_to_a_file_that_is_being_deleted_finds_nothing(db: Connection, 
             [hashlib.sha256(b"x").hexdigest(), left],
         )
         db.execute("UPDATE documents SET filename = 'a.csv' WHERE id = %s", [left])
+    suggestion = ""
+    if write.endswith("suggestion"):
+        assert not agents.call(an_agent(), "suggest_correction", suggested(first)).is_error
+        suggestion = invoices(left)[0]["suggestions"][0]["id"]
     if write == "read_again":
         add(db, "ana", left, files.OPEN)
     method, path, body = {
@@ -411,6 +433,18 @@ def test_a_change_to_a_file_that_is_being_deleted_finds_nothing(db: Connection, 
             f"/invoices/{first['id']}/accept",
             {"revision": 1, "values": [{"line": 1, "field": "quantity"}]},
         ),
+        "accept_suggestion": (
+            "PATCH",
+            f"/invoices/{first['id']}",
+            {
+                "revision": 1,
+                "field": "customer",
+                "action": "change",
+                "value": "123",
+                "suggestion": suggestion,
+            },
+        ),
+        "dismiss_suggestion": ("DELETE", f"/suggestions/{suggestion}", None),
         "accept_supplier": (
             "POST",
             f"/documents/{left}/accept-supplier",
@@ -428,6 +462,16 @@ def test_a_change_to_a_file_that_is_being_deleted_finds_nothing(db: Connection, 
 
     assert (answer.status_code, answer.json()) == (404, {"detail": "Not found"})
     assert (count(db, "corrections"), count(db, "comparisons"), count(db, "documents")) == (0, 0, 1)
+
+
+def test_a_suggestion_for_a_file_that_is_being_deleted_finds_nothing(db: Connection) -> None:
+    document = done(db, result=known())
+    who, asked = an_agent(), suggested(invoices(document)[0])
+
+    answer = delete_during(document, lambda: agents.call(who, "suggest_correction", asked))
+
+    assert answer.is_error and "Not found" in answer.content[0].text
+    assert (count(db, "suggestions"), count(db, "documents")) == (0, 0)
 
 
 @pytest.mark.parametrize("kind", [files.READ, files.EXTRACT, EMBED])

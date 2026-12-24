@@ -2,11 +2,8 @@
 
 import json
 import logging
-import socket
-import threading
-import time
 import tomllib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from io import StringIO
 from typing import Any
 from uuid import UUID, uuid4
@@ -16,11 +13,11 @@ import psycopg
 import pypdfium2
 import pytest
 import requests
-import uvicorn
 from fastapi.testclient import TestClient
 from mcp import Client, MCPError
 from mcp.client.oauth import BearerAuth
 from mcp.types import CallToolResult
+from psycopg import sql
 
 from app import corrections
 from app.db import Connection
@@ -43,25 +40,10 @@ NAMES = [
     "get_invoice",
     "list_review_items",
     "compare_documents",
+    "start_upload",
+    "suggest_correction",
 ]
 PLACES = {"page", "cell"}
-
-
-@pytest.fixture(scope="module")
-def server() -> Iterator[str]:
-    """The whole API on a port of its own."""
-    with socket.socket() as free:
-        free.bind(("127.0.0.1", 0))
-        port = free.getsockname()[1]
-    running = uvicorn.Server(uvicorn.Config(app, port=port, log_level="warning", ws="none"))
-    thread = threading.Thread(target=running.run)
-    thread.start()
-    while not running.started:
-        assert thread.is_alive()
-        time.sleep(0.01)
-    yield f"http://127.0.0.1:{port}/mcp"
-    running.should_exit = True
-    thread.join()
 
 
 def make_key(person: str = "ana", name: str = "Claude Code", access: str = "read_only") -> Any:
@@ -93,8 +75,8 @@ def ask(url: str, key: str, tool: str, mode: str = "auto", **asked: Any) -> Call
 class Agent:
     """An agent of one person."""
 
-    def __init__(self, url: str, person: str = "ana") -> None:
-        self.url, self.key = url, make_key(person)["key"]
+    def __init__(self, url: str, person: str = "ana", access: str = "read_only") -> None:
+        self.url, self.key = url, make_key(person, access=access)["key"]
 
     def ask(self, tool: str, **asked: Any) -> dict[str, Any]:
         """A good answer. The client itself checks it against the tool's output schema."""
@@ -180,12 +162,17 @@ def test_old_and_new_agents_get_the_same_tools(db: Connection, server: str, mode
     assert version == {"auto": "2026-07-28", "legacy": "2025-11-25"}[mode]
     assert [tool.name for tool in listed.tools] == NAMES
     for tool in listed.tools:
-        assert "Only a `value` with status `confirmed` may be taken as fact" in tool.description
         # What each one says about itself, so that a client asks first where it should.
-        assert tool.annotations.read_only_hint == (tool.name != "compare_documents")
-        assert tool.annotations.destructive_hint is False
-        assert tool.annotations.idempotent_hint
-        assert "Begin again without it" in tool.description
+        said = tool.annotations
+        assert said.read_only_hint == (tool.name in NAMES[:4])
+        assert said.destructive_hint is False
+        assert said.idempotent_hint == (tool.name != "start_upload")
+        assert said.open_world_hint == (tool.name == "start_upload")
+        if tool.name in NAMES[:5]:
+            assert "Only a `value` with status `confirmed` may be taken as fact" in tool.description
+            assert "Begin again without it" in tool.description
+        else:
+            assert "Needs a key with full access" in tool.description
     assert len(found.structured_content["from_documents"]["invoices"]) == 1
 
 
@@ -727,6 +714,7 @@ def test_files_that_cannot_be_compared(db: Connection, agent: Agent) -> None:
 
 
 def asked_with(document: UUID, invoice: str, mine: UUID) -> list[tuple[str, dict[str, Any]]]:
+    """Every tool that only looks and takes an ID."""
     return [
         ("get_document", {"document_id": str(document)}),
         ("get_invoice", {"invoice_id": invoice}),
@@ -775,50 +763,99 @@ KEPT = (
 )
 
 
-def test_no_tool_approves_or_changes_a_value(db: Connection, agent: Agent) -> None:
-    """The database itself refuses every write to these tables while the tools are tried."""
+def kept(db: Connection, table: str) -> dict[Any, str]:
+    """Every row of a table exactly as it is, by its ID."""
+    query = sql.SQL("SELECT to_jsonb(one) AS row FROM {} AS one ORDER BY 1")
+    rows = db.execute(query.format(sql.Identifier(table))).fetchall()
+    return {row["row"].get("id", str(row)): json.dumps(row["row"]) for row in rows}
+
+
+def test_no_tool_approves_or_changes_a_value(
+    db: Connection, server: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The database itself refuses every write to these tables while the tools are tried, with a
+    key that has full access. The list comes from the server, so a new tool can't be forgotten."""
+    monkeypatch.setattr("app.documents.uploads.start_worker", lambda: None)
+    agent = Agent(server, access="full")
     one, other = file(db, known()), file(db, unheaded())
     alike = file(db, named("Acme Ltd", "Acme Ltd"))
     invoice = first(one, RECEIPT)
+    # A person has confirmed the supplier. The total is open, because it doesn't add up.
+    body = {"revision": 1, "field": "supplier", "action": "accept"}
+    assert client.patch(f"/invoices/{invoice}", json=body, headers=headers()).status_code == 200
+    about = {"invoice_id": invoice, "revision": 2, "reason": "The lines say so"}
+    upload = {"filename": "a.csv", "size_bytes": 1, "sha256": "0" * 64}
+    two = {"left_document_id": str(one), "right_document_id": str(other)}
+    tries: dict[str, list[dict[str, Any]]] = {
+        "search_invoices": [{"q": "corner cafe"}],
+        "get_document": [{"document_id": str(one)}, {"document_id": str(alike)}],
+        "get_invoice": [{"invoice_id": invoice}, {"invoice_id": first(alike)}],
+        "list_review_items": [{}, {"document_id": str(alike)}],
+        "compare_documents": [two],
+        "start_upload": [upload],
+        "suggest_correction": [
+            about | {"field": "total", "value": "24.00"},
+            about | {"field": "quantity", "line": 1, "value": None},
+        ],
+    }
+    # A new file is the only thing that one of them adds here.
+    adds = {"start_upload": {"documents", "jobs"}}
+    seen = offered(server, agent.key)
+    assert set(seen) == set(tools.TOOLS) == set(tries), "Say here how the new tool can be tried"
+    results, waiting = get(f"/documents/{one}/results"), get(f"/documents/{one}")["to_review"]
     db.execute(
         "CREATE OR REPLACE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS "
         "$$ BEGIN RAISE EXCEPTION 'A tool wrote to %', TG_TABLE_NAME; END $$"
     )
-    try:
+    for tool, calls in tries.items():
+        guarded = [table for table in KEPT if table not in adds.get(tool, ())]
+        before = {table: kept(db, table) for table in KEPT}
+        try:
+            for table in guarded:
+                db.execute(
+                    f"CREATE TRIGGER refuse BEFORE INSERT OR UPDATE OR DELETE ON {table} "
+                    "FOR EACH STATEMENT EXECUTE FUNCTION refuse()"
+                )
+            for asked in calls:
+                agent.ask(tool, **asked)
+                # What an agent might try. Nothing listens to it.
+                for word in ("approve", "accept", "action", "same", "decision", "status"):
+                    if word not in tools.TOOLS[tool].asks.model_fields:
+                        assert f"`{word}`" in agent.refused(tool, **asked, **{word: "confirmed"})
+        finally:
+            for table in guarded:
+                db.execute(f"DROP TRIGGER IF EXISTS refuse ON {table}")
+        # What was there is still exactly the same, also where a file was added.
         for table in KEPT:
-            db.execute(
-                f"CREATE TRIGGER refuse BEFORE INSERT OR UPDATE OR DELETE ON {table} "
-                "FOR EACH STATEMENT EXECUTE FUNCTION refuse()"
-            )
-        tried = [
-            ("search_invoices", {"q": "corner cafe"}),
-            ("list_review_items", {}),
-            *asked_with(other, invoice, one),
-            *asked_with(alike, first(alike), one),
-        ]
-        assert {tool for tool, _ in tried} == set(tools.TOOLS)
-        for tool, asked in tried:
-            agent.ask(tool, **asked)
-        # What an agent might try. Nothing listens to it.
-        for word in ("approve", "accept", "value", "action", "same", "decision"):
-            for tool, asked in tried:
-                assert f"`{word}`" in agent.refused(tool, **asked, **{word: "confirmed"})
-        for name in ("approve", "accept_value", "decide_value", "suggest_correction"):
-            with pytest.raises(MCPError, match="no such tool"):
-                ask(agent.url, agent.key, name, invoice_id=invoice)
-        # Nor to one answer for several invoices, by any name, or at the website's address.
-        same = [{"id": str(row["id"]), "revision": row["revision"]} for row in invoices(alike)]
-        for name in ("accept_supplier", "accept-supplier", "accept_same_supplier"):
-            with pytest.raises(MCPError, match="no such tool"):
-                ask(agent.url, agent.key, name, document_id=str(alike), invoices=same)
-        for tool, asked in tried:
-            assert "`invoices`" in agent.refused(tool, **asked, invoices=same)
-        path = f"/documents/{alike}/accept-supplier"
-        key = {"Authorization": f"Bearer {agent.key}"}
-        assert client.post(path, json={"invoices": same}, headers=key).status_code == 401
-    finally:
-        for table in KEPT:
-            db.execute(f"DROP TRIGGER IF EXISTS refuse ON {table}")
+            now = kept(db, table)
+            assert {key: now.get(key) for key in before[table]} == before[table], (tool, table)
+            assert len(now) == len(before[table]) or table in adds.get(tool, ()), (tool, table)
+
+    confirmed = about | {"field": "supplier", "value": "Somebody Else"}
+    assert "is confirmed" in agent.refused("suggest_correction", **confirmed)
+    after = get(f"/documents/{one}/results")
+    for found in after["invoices"]:
+        found["suggestions"] = []
+    assert after == results
+    assert get(f"/documents/{one}")["to_review"] == waiting
+    for name in ("approve", "accept_value", "decide_value", "dismiss", "delete_document"):
+        with pytest.raises(MCPError, match="no such tool"):
+            ask(agent.url, agent.key, name, invoice_id=invoice)
+    # Nor to one answer for several invoices, by any name, or at the website's address.
+    same = [{"id": str(row["id"]), "revision": row["revision"]} for row in invoices(alike)]
+    for name in ("accept_supplier", "accept-supplier", "accept_same_supplier"):
+        with pytest.raises(MCPError, match="no such tool"):
+            ask(agent.url, agent.key, name, document_id=str(alike), invoices=same)
+    for tool, calls in tries.items():
+        assert "`invoices`" in agent.refused(tool, **calls[0], invoices=same)
+    path = f"/documents/{alike}/accept-supplier"
+    key = {"Authorization": f"Bearer {agent.key}"}
+    assert client.post(path, json={"invoices": same}, headers=key).status_code == 401
+
+
+def offered(url: str, key: str) -> list[str]:
+    """What the server really offers."""
+    return [tool["name"] for tool in post(url, key).json()["result"]["tools"]]
 
 
 def test_every_table_with_values_is_guarded_above(db: Connection) -> None:
@@ -837,6 +874,8 @@ def test_every_table_with_values_is_guarded_above(db: Connection) -> None:
         "access_keys",
         "agent_calls",
         "deletions",
+        # Its own tests are in test_suggestions.py.
+        "suggestions",
     }
     rows = db.execute("SELECT tablename FROM pg_tables WHERE schemaname = 'public'").fetchall()
     assert {row["tablename"] for row in rows} - others == set(KEPT)

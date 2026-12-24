@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { DocumentStatus } from "@/lib/documents";
-import type { Invoice, Line, LostCorrection, Results, Value } from "@/lib/results";
+import type { Invoice, Line, LostCorrection, Results, Suggestion, Value } from "@/lib/results";
 
 import { itemsOf, sameValue } from "./questions";
 import { ReviewView } from "./review-view";
@@ -673,4 +673,139 @@ test("changing an answer looks again at the invoices that it had settled", async
   await act(async () => void fireEvent.submit(document.querySelector("form") as HTMLFormElement));
   await waitFor(() => expect(screen.getByRole("status").textContent).toBe("1 question left"));
   await waitFor(() => expect(group().textContent).toContain("Invoice 2"));
+});
+
+const idea: Suggestion = {
+  id: "s",
+  field: "tax",
+  line: null,
+  value: "8.00",
+  reason: "<b>Page 2</b> says 8.00",
+  key_name: "Laptop",
+};
+const suggested = () => screen.queryByRole("region", { name: /^Suggested by an agent/ });
+
+test("a suggestion is beside the question, as plain text, and no usual key takes it", async () => {
+  found = { invoices: [{ ...invoice, suggestions: [idea] }] };
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: "Tax" });
+  await waitFor(() => expect(document.activeElement).toBe(group()));
+
+  expect(suggested()?.textContent).toContain("with your key “Laptop”");
+  expect(suggested()?.textContent).toContain("Read9.00Suggested8.00");
+  expect(within(suggested() as HTMLElement).getByText("<b>Page 2</b> says 8.00")).toBeDefined();
+  expect(screen.getByText("9.00", { selector: ".value" })).toBeDefined();
+  expect(screen.getByRole("status").textContent).toBe("2 questions left");
+  // Someone who presses Tab and Enter out of habit accepts what was read.
+  const [first] = within(group()).getAllByRole("button");
+  expect(first?.textContent).toContain("Accept");
+
+  for (const key of ["Enter", " ", "u", "y"]) await press(key);
+  expect(sent).toEqual([]);
+  await press("a");
+  expect(sent).toEqual([
+    ["PATCH", "/invoices/i", { revision: 4, field: "tax", line: null, action: "accept" }],
+  ]);
+});
+
+test("one click takes a suggestion, and the value says where it came from", async () => {
+  found = { invoices: [{ ...invoice, suggestions: [idea] }] };
+  const decision = { id: "d", suggested_by: "Laptop" };
+  reply = () =>
+    Response.json({
+      ...invoice,
+      revision: 5,
+      tax: { ...good("8.00"), decision },
+      suggestions: [],
+    });
+  render(<ReviewView />);
+  const use = await screen.findByRole("button", { name: "Use this instead: 8.00" });
+  await act(async () => use.click());
+
+  const body = { revision: 4, field: "tax", line: null, action: "change", value: "8.00" };
+  expect(sent).toEqual([["PATCH", "/invoices/i", { ...body, suggestion: "s" }]]);
+  expect(screen.getByRole("heading", { name: "Total" })).toBeDefined();
+  expect(document.activeElement).toBe(group());
+  expect(suggested()).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /^Tax/ }));
+  expect(
+    screen.getByText("You accepted what an agent with the key “Laptop” suggested"),
+  ).toBeDefined();
+});
+
+test("dismissing a suggestion leaves the question open", async () => {
+  found = { invoices: [{ ...invoice, suggestions: [idea, { ...idea, id: "t", value: null }] }] };
+  render(<ReviewView />);
+  const [first] = await screen.findAllByRole("button", { name: "Dismiss the suggestion" });
+  await act(async () => first?.click());
+
+  expect(sent).toEqual([["DELETE", "/suggestions/s", null]]);
+  expect(suggested()?.textContent).toContain("Nothing is printed");
+  expect(screen.getByText(/The suggestion is dismissed/)).toBeDefined();
+  expect(screen.getByRole("heading", { name: "Tax" })).toBeDefined();
+  expect(screen.getByRole("status").textContent).toBe("2 questions left");
+  expect(document.activeElement).toBe(group());
+});
+
+test("a suggestion that is gone is explained, and the value is shown as it is now", async () => {
+  found = { invoices: [{ ...invoice, suggestions: [idea] }] };
+  reply = () => {
+    found = { invoices: [invoice] };
+    return Response.json({ detail: "gone" }, { status: 409 });
+  };
+  render(<ReviewView />);
+  const use = await screen.findByRole("button", { name: "Use this instead: 8.00" });
+  await act(async () => use.click());
+  expect((await screen.findByRole("alert")).textContent).toMatch(/changed in the meantime/);
+  await waitFor(() => expect(suggested()).toBeNull());
+});
+
+test("nothing is suggested for a settled value, or while the file is being read", () => {
+  const all = ["tax", "supplier"].map((field) => ({ ...idea, field }));
+  const shown = (status: Results["status"]) =>
+    itemsOf({
+      status,
+      complete: status === "done",
+      next: null,
+      lost_corrections: [],
+      invoices: [{ ...invoice, suggestions: all }],
+    })
+      .filter((item) => item.open && item.suggestions?.length)
+      .map((item) => item.name);
+  expect(shown("done")).toEqual(["Tax"]);
+  expect(shown("processing")).toEqual([]);
+});
+
+test("a suggestion for one of several same suppliers is only about that one", async () => {
+  const name = (id: string): Invoice => ({
+    ...invoice,
+    id,
+    pages: [Number(id)],
+    tax: good("9.00"),
+    total: good("950.00"),
+    supplier: {
+      ...good("Northwind"),
+      status: "needs_review",
+      checks: [{ name: "as_printed", result: "pass", detail: null }],
+    },
+  });
+  const other = { ...idea, field: "supplier", value: "Northwind Ltd" };
+  found = { invoices: [name("1"), { ...name("2"), suggestions: [other] }, name("3")] };
+  render(<ReviewView />);
+  await screen.findByText("Invoices 1, 2 and 3");
+  expect(suggested()).toBeNull();
+  expect(screen.getByText("An agent suggests something else for this:")).toBeDefined();
+
+  reply = () => {
+    const supplier = { ...good("Northwind Ltd"), decision: { id: "d", suggested_by: "Laptop" } };
+    return Response.json({ ...name("2"), revision: 5, supplier, suggestions: [] });
+  };
+  await act(async () => screen.getByRole("button", { name: "Invoice 2, Supplier" }).click());
+  await act(async () =>
+    screen.getByRole("button", { name: "Use this instead: Northwind Ltd" }).click(),
+  );
+
+  expect(sent.map(([, path]) => path)).toEqual(["/invoices/2"]);
+  // The rest is still one question.
+  expect(screen.getByText("Invoices 1 and 3")).toBeDefined();
 });

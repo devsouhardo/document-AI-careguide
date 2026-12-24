@@ -15,7 +15,7 @@ import {
   noSuchFile,
   QUESTIONS_WAIT,
 } from "@/lib/documents";
-import type { Invoice } from "@/lib/results";
+import type { Invoice, Suggestion } from "@/lib/results";
 import { RECONNECTING, usePolled } from "@/lib/use-polled";
 
 import { useResults, withChanges } from "../result/use-results";
@@ -76,7 +76,7 @@ function Questions({
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  // Which invoices the last answer settled, when it was more than one.
+  // What the last answer did, when that can't be seen: it settled several invoices, or none.
   const [covered, setCovered] = useState<string | null>(null);
 
   // The results decide, not `file`: they say what the values below belong to.
@@ -192,6 +192,22 @@ function Questions({
       reload();
     }
   };
+  const dismiss = async ({ invoice }: Item, { id }: Suggestion) => {
+    setBusy(true);
+    setProblem(null);
+    setCovered(null);
+    try {
+      await api(`/suggestions/${id}`, { method: "DELETE" });
+      const left = invoice?.suggestions?.filter((one) => one.id !== id);
+      if (invoice) results.replace([{ ...invoice, suggestions: left }]);
+      setCovered("The suggestion is dismissed. The value still waits for your answer");
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) results.reload();
+      setProblem(sayWhy(error));
+    } finally {
+      setBusy(false);
+    }
+  };
   const skip = (of: Item) => {
     const more = of.open ? new Set(skipped).add(of.key) : skipped;
     setSkipped(more);
@@ -231,6 +247,8 @@ function Questions({
               setProblem(null);
               setChosen(one.key);
             }}
+            take={({ id, value }) => answer(item, { action: "change", value, suggestion: id })}
+            dismiss={(one) => dismiss(item, one)}
           />
           <Spot of={item} documentId={file.id} />
         </div>
@@ -293,8 +311,8 @@ function End({
   );
 }
 
-function stateOf({ open, settled, value, note }: Item): string {
-  if (open) return "To check";
+function stateOf({ open, settled, value, note, suggestions }: Item): string {
+  if (open) return suggestions?.length ? "To check, with a suggestion" : "To check";
   if (!settled) return "Not confirmed yet";
   return (value?.decision?.because_of && note) || "Confirmed";
 }

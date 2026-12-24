@@ -35,6 +35,19 @@ export interface Decision {
   id: string;
   /** The answer about another invoice that settled this one too. */
   because_of?: string;
+  /** The name of the key whose agent had suggested the value. A person accepted it. */
+  suggested_by?: string;
+}
+
+/** What an agent would put in place of an open value. Its words come from outside. */
+export interface Suggestion {
+  id: string;
+  field: string;
+  line: number | null;
+  /** Null says that nothing is printed. */
+  value: string | null;
+  reason: string;
+  key_name: string;
 }
 
 export type Line = Record<keyof typeof COLUMNS, Value>;
@@ -46,6 +59,7 @@ export type Invoice = Record<keyof typeof FIELDS, Value> & {
   pages: number[];
   checks: Check[];
   decision?: Decision;
+  suggestions?: Suggestion[];
 };
 
 /** A correction whose value was gone when the file was read again. */

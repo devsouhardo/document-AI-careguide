@@ -3,7 +3,7 @@
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 
 import { QUESTIONS_WAIT } from "@/lib/documents";
-import { COLUMNS, empty, entries } from "@/lib/results";
+import { COLUMNS, empty, entries, type Suggestion } from "@/lib/results";
 
 import type { Item } from "./questions";
 
@@ -14,6 +14,9 @@ export interface Answers {
   skip: () => void;
   /** Look at one value of a joint question on its own. */
   choose: (item: Item) => void;
+  /** Put an agent's value in place of this one. */
+  take: (suggestion: Suggestion) => void;
+  dismiss: (suggestion: Suggestion) => void;
 }
 
 /**
@@ -28,6 +31,8 @@ export function Question({
   fix,
   skip,
   choose,
+  take,
+  dismiss,
 }: { item: Item; busy: boolean; problem: string | null } & Answers) {
   const id = useId();
   const group = useRef<HTMLDivElement>(null);
@@ -36,6 +41,9 @@ export function Question({
   const [text, setText] = useState("");
   const { field, value, lost } = item;
   const canFix = Boolean(value) && field !== "line_items";
+  const suggestions = item.suggestions ?? [];
+  // Values that this answer covers, but for which an agent suggests something else.
+  const others = (item.together ?? []).filter((one) => one.suggestions?.length);
 
   useEffect(() => {
     // Someone who is going through "All values" when the file finishes keeps their place.
@@ -129,7 +137,22 @@ export function Question({
         ) : (
           <p>Not confirmed yet. {QUESTIONS_WAIT}</p>
         )}
+        {suggestions.length > 0 && <p>An agent suggests something else. It is below the answers</p>}
       </div>
+      {others.length > 0 && (
+        <div className="suggested">
+          <p>An agent suggests something else for {others.length === 1 ? "this" : "these"}:</p>
+          <ul className="covers">
+            {others.map((one) => (
+              <li key={one.key}>
+                <button type="button" className="plain" onClick={() => choose(one)}>
+                  {[one.where, one.name].filter(Boolean).join(", ")}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {problem && (
         <p id={`${id}problem`} role="alert">
           {problem}
@@ -164,6 +187,24 @@ export function Question({
           </button>
         </div>
       )}
+      {!fixing &&
+        suggestions.map((one) => (
+          <Suggested
+            key={one.id}
+            one={one}
+            read={item.shown}
+            busy={busy}
+            // The button is about to go, or can't be used while it waits.
+            take={() => {
+              group.current?.focus();
+              take(one);
+            }}
+            dismiss={() => {
+              group.current?.focus();
+              dismiss(one);
+            }}
+          />
+        ))}
     </div>
   );
 }
@@ -171,8 +212,67 @@ export function Question({
 function settled({ value, note }: Item): string {
   // Settled together with another invoice, which isn't the same as looked at.
   if (value?.decision?.because_of) return note ?? "";
-  if (value?.decision) return ["You already decided this", note].filter(Boolean).join(". ");
+  const agent = value?.decision?.suggested_by;
+  const said = agent
+    ? `You accepted what an agent with the key “${agent}” suggested`
+    : "You already decided this";
+  if (value?.decision) return [said, note].filter(Boolean).join(". ");
   return "Confirmed. Nothing to check here";
+}
+
+/**
+ * What an agent would put here. It comes after the person's own answers and has no key of its own,
+ * so nobody takes it by habit: it needs a click, or Tab to its button and Enter. The agent's words
+ * are only ever text.
+ */
+function Suggested({
+  one,
+  read,
+  busy,
+  take,
+  dismiss,
+}: {
+  one: Suggestion;
+  read: string;
+  busy: boolean;
+  take: () => void;
+  dismiss: () => void;
+}) {
+  const id = useId();
+  const { value, reason, key_name: key } = one;
+  return (
+    <section className="suggested" aria-labelledby={id}>
+      <h3 id={id}>Suggested by an agent, with your key “{key}”</h3>
+      <dl>
+        <dt>Read</dt>
+        <dd>{read}</dd>
+        <dt>Suggested</dt>
+        <dd className={value === null ? "quiet" : "new"}>{value ?? "Nothing is printed"}</dd>
+        <dt>Its reason</dt>
+        <dd>{reason}</dd>
+      </dl>
+      <div className="answers">
+        <button
+          type="button"
+          className="plain"
+          aria-label={`Use this instead: ${value ?? "nothing is printed"}`}
+          disabled={busy}
+          onClick={take}
+        >
+          Use this instead
+        </button>
+        <button
+          type="button"
+          className="plain"
+          aria-label="Dismiss the suggestion"
+          disabled={busy}
+          onClick={dismiss}
+        >
+          Dismiss
+        </button>
+      </div>
+    </section>
+  );
 }
 
 /** The invoices that the answer covers. Each is a button, to look at it or fix it alone. */

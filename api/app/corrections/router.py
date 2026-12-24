@@ -10,8 +10,9 @@ from pydantic import BaseModel, Field, model_validator
 from app import results
 from app.auth import Owner, load
 from app.checks import duplicates, layout, suppliers
-from app.corrections import decide, store
+from app.corrections import decide, store, suggestions
 from app.corrections.spots import value_at
+from app.corrections.suggestions import Suggestion
 from app.db import Connection, connect
 from app.schema.result import HEADER, LINE, Invoice
 from app.search import index
@@ -24,6 +25,9 @@ CHANGED = "This invoice was changed in the meantime. Look at it again"
 class InvoiceFound(Invoice):
     id: UUID = Field(description="Changes when the file is read or put together again")
     revision: int = Field(description="Send it with a change, to say which version you saw")
+    suggestions: tuple[Suggestion, ...] = Field(
+        description="What agents would put in place of its open values. A person decides"
+    )
 
 
 class Change(BaseModel):
@@ -41,6 +45,11 @@ class Change(BaseModel):
     value: str | None = Field(
         default=None, description="The right value for `change`. Null when nothing is printed"
     )
+    suggestion: UUID | None = Field(
+        default=None,
+        description="The agent's suggestion that the person accepts with this `change`. Its value "
+        "must be the same one",
+    )
 
     @model_validator(mode="after")
     def _makes_sense(self) -> Change:
@@ -51,6 +60,8 @@ class Change(BaseModel):
             raise ValueError("accepting keeps the value that is there")
         if self.action == "change" and self.field in (decide.WHOLE, decide.NO_LINES):
             raise ValueError("this can only be accepted")
+        if self.suggestion and self.action != "change":
+            raise ValueError("a suggestion changes the value")
         return self
 
 
@@ -92,7 +103,7 @@ def decide_value(invoice_id: UUID, change: Change, owner: Owner) -> InvoiceFound
 
     Changing a supplier whose acceptance also settled other invoices opens those again."""
     with connect() as db:
-        row, invoice = _locked(db, invoice_id, change.revision, owner)
+        row, invoice = locked(db, invoice_id, change.revision, owner)
         document = row["document_id"]
         line = None if change.line is None else change.line - 1
         old = None if change.field == decide.WHOLE else value_at(invoice, line, change.field)
@@ -101,11 +112,17 @@ def decide_value(invoice_id: UUID, change: Change, owner: Owner) -> InvoiceFound
         text = decide.shown(old)
         if change.action == "change":
             text = _understood(change)
+        by = None
+        if change.suggestion:
+            about = (change.line, change.field, text)
+            by = suggestions.key_of(db, document, (invoice_id, invoice), change.suggestion, about)
+            if by is None:
+                raise HTTPException(409, "This suggestion is no longer there. Look again")
         known = getattr(old, "decision", None)
         if known and known.because_of is None and text == decide.shown(old):
             # They said so before, and what rests on that answer still does.
             return found(db, document, invoice_id)[0]
-        new = store.add(db, row, invoice, line, change.field, text, owner)
+        new = store.add(db, row, invoice, line, change.field, text, owner, suggested_by=by)
         results.replace(db, owner, invoice_id, new)
         if known and change.field == "supplier":
             store.take_back(db, owner, document, known.id)
@@ -122,7 +139,7 @@ def accept_lines(invoice_id: UUID, accepted: Accepted, owner: Owner) -> InvoiceF
     """Accept several line values with one answer. Only those that are open for no other reason
     than a missing column heading, and only those that are named. Each gets its own decision."""
     with connect() as db:
-        row, invoice = _locked(db, invoice_id, accepted.revision, owner)
+        row, invoice = locked(db, invoice_id, accepted.revision, owner)
         for one in accepted.values:
             value = value_at(invoice, one.line - 1, one.field)
             if value is None or not layout.asked_together(value):
@@ -163,7 +180,7 @@ def accept_supplier(document_id: UUID, same: SameSupplier, owner: Owner) -> list
         return [after[one.id] for one in same.invoices]
 
 
-def _locked(
+def locked(
     db: Connection, invoice_id: UUID, revision: int, owner: str
 ) -> tuple[dict[str, Any], Invoice]:
     """The invoice's row and the invoice, if it is still the one that the person saw."""
@@ -189,10 +206,17 @@ def _understood(change: Change) -> str | None:
 def found(db: Connection, document: UUID, only: UUID | None = None) -> list[InvoiceFound]:
     """The invoices of a file as the API shows them, with possible duplicates flagged."""
     whole = duplicates.flag(db, document, results.load(db, document)).invoices
-    return [
-        InvoiceFound.model_validate({"id": one, "revision": revision, **dict(invoice)})
+    known = {
+        one: (revision, invoice)
         for (one, revision), invoice in zip(results.revisions(db, document), whole, strict=True)
         if only in (None, one)
+    }
+    waiting = suggestions.waiting(db, document, {one: known[one][1] for one in known})
+    return [
+        InvoiceFound.model_validate(
+            {"id": one, "revision": revision, "suggestions": tuple(waiting[one]), **dict(invoice)}
+        )
+        for one, (revision, invoice) in known.items()
     ]
 
 
@@ -226,4 +250,21 @@ def dismiss(correction_id: UUID, owner: Owner) -> Response:
         if load(db, "corrections", correction_id, owner)["placed"]:
             raise HTTPException(409, "This correction is in use. Change the value instead")
         db.execute("UPDATE corrections SET dismissed_at = now() WHERE id = %s", [correction_id])
+    return Response(status_code=204)
+
+
+@router.delete("/suggestions/{suggestion_id}", status_code=204)
+def dismiss_suggestion(suggestion_id: UUID, owner: Owner) -> Response:
+    """Stop showing what an agent suggested. The value stays as it is, and the same suggestion
+    isn't taken again. Doing this twice changes nothing."""
+    with connect() as db:
+        load(db, "suggestions", suggestion_id, owner)
+        gone = db.execute(
+            "UPDATE suggestions SET dismissed_at = coalesce(dismissed_at, now()) "
+            "WHERE id = %s RETURNING id",
+            [suggestion_id],
+        ).fetchone()
+        if gone is None:
+            # Its file was deleted or read again just now.
+            raise HTTPException(404, "Not found")
     return Response(status_code=204)

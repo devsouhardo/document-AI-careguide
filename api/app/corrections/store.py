@@ -125,9 +125,11 @@ def add(
     text: str | None,
     person: str,
     because_of: UUID | None = None,
+    suggested_by: UUID | None = None,
 ) -> Invoice:
-    """Keep the decision and return the invoice with it. `row` is the invoice's own row, and
-    `because_of` the answer that settles this value as well."""
+    """Keep the decision and return the invoice with it. `row` is the invoice's own row,
+    `because_of` the answer that settles this value as well, and `suggested_by` the key whose
+    suggestion the person accepted."""
     whole = field == decide.WHOLE
     value = invoice if whole else value_at(invoice, line, field)
     # What was read stays the original, however often a person changes their mind.
@@ -138,8 +140,8 @@ def add(
     db.execute(
         "INSERT INTO corrections (id, owner_id, document_id, invoice_id, line_position, field, "
         "old_value, new_value, place_field, page_number, box_left, box_top, box_right, "
-        "box_bottom, sheet, cell, created_by, created_at, because_of) VALUES (%s, %s, %s, %s, %s, "
-        "%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        "box_bottom, sheet, cell, created_by, created_at, because_of, suggested_by) VALUES (%s, "
+        "%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
         [
             decision.id,
             row["owner_id"],
@@ -157,6 +159,7 @@ def add(
             person,
             decision.at,
             because_of,
+            suggested_by,
         ],
     )
     return decide.with_value(invoice, line, field, text, decision)
