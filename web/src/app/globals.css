@@ -306,6 +306,38 @@ main h1 {
   background: var(--accent);
 }
 
+.ways-in {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.demo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin: 0 0 1.5rem;
+  padding: 0.75rem 1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+.demo p {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+.start {
+  margin: 1rem 0 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.drop .plain {
+  margin: 0.25rem;
+}
+
 .files .button,
 .files .left {
   grid-row: 1 / 3;

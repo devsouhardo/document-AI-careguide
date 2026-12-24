@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import timedelta
 
+from app.demo import samples
 from app.documents import deletion
 from app.extraction import steps as extraction
 from app.files import steps as files
@@ -79,10 +80,14 @@ def run(
 
 
 def _clean_up() -> None:
+    # Reading files goes on without either, and the next worker tries again.
+    try:
+        samples.reset_daily()
+    except Exception as error:
+        log.error("The demo could not be put back: %s", where(error))
     try:
         deletion.clean_up()
     except Exception as error:
-        # Reading files goes on without it, and the next worker tries again.
         log.error("Deleting old files stopped: %s", where(error))
 
 

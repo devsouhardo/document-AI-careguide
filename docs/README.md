@@ -20,3 +20,4 @@ One page per subject, added by the issue that builds it:
 | [`search.md`](search.md) | #45 |
 | [`security.md`](security.md) | #46 |
 | [`mcp.md`](mcp.md) | #48, #49 |
+| [`demo.md`](demo.md) | #51 |

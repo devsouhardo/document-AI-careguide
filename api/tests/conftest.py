@@ -52,6 +52,8 @@ def database() -> str:
     url = rebuild(NAME)
     migrate(url)
     os.environ["DATABASE_URL"] = url
+    # The demo has tests of its own.
+    os.environ["DEMO_OWNER"] = ""
     get_settings.cache_clear()
     return url
 

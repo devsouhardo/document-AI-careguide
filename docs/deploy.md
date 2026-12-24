@@ -11,7 +11,7 @@ A push to `main` runs every check, then deploys. If any check fails, the deploy 
 | Files | A private Cloud Storage bucket | [`infra/setup.sh`](../infra/setup.sh) |
 | Database | Neon, Postgres 17, in the same area as the API | Neon console |
 
-The order is: build one image, update the job, migrate the database, read one drawn page with Document AI, deploy the API, ask `/ready` whether the database and bucket answer, then deploy the website. A failed migration stops everything after it, and the old API keeps running. A migration must therefore also work with the API version before it.
+The order is: build one image, update the job, migrate the database, read one drawn page with Document AI, deploy the API, put [the demo](demo.md) back as it was, ask `/ready` whether the database and bucket answer, then deploy the website. A failed migration stops everything after it, and the old API keeps running. A migration must therefore also work with the API version before it.
 
 ## Limits on cost
 

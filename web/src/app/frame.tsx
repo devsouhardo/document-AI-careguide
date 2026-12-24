@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { DemoNote, LeaveDemo, OpenDemo, useIsDemo } from "./demo";
+
 const PAGES = [
   ["/", "Files"],
   ["/search", "Search"],
@@ -15,6 +17,7 @@ const PAGES = [
 /** The head of every page, and its content once the person is signed in. */
 export function Frame({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   const here = usePathname();
+  const isDemo = useIsDemo();
   return (
     <div className={wide ? "wide" : undefined}>
       <header>
@@ -29,7 +32,7 @@ export function Frame({ children, wide = false }: { children: ReactNode; wide?: 
               </Link>
             ))}
           </nav>
-          <UserButton />
+          {isDemo ? <LeaveDemo /> : <UserButton />}
         </Show>
       </header>
       <main>
@@ -42,9 +45,16 @@ export function Frame({ children, wide = false }: { children: ReactNode; wide?: 
         <Show when="signed-out">
           <h1>Careguide</h1>
           <p>Upload invoices and check only what couldn&apos;t be confirmed.</p>
-          <SignInButton mode="modal" />
+          <p className="ways-in">
+            <OpenDemo />
+            <SignInButton mode="modal" />
+          </p>
+          <p className="quiet">The demo has finished files to look at. It needs no account.</p>
         </Show>
-        <Show when="signed-in">{children}</Show>
+        <Show when="signed-in">
+          {isDemo && <DemoNote />}
+          {children}
+        </Show>
       </main>
     </div>
   );

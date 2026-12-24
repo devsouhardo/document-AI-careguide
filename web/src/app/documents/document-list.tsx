@@ -28,8 +28,18 @@ export function DocumentList() {
   const all = [...newest, ...older.documents.filter((document) => !known.has(document.id))];
   const next = older.next === undefined ? data?.next : older.next;
 
+  const first = all.find((document) => document.to_review > 0);
+
   return (
     <>
+      {first && (
+        <p className="start">
+          <Link className="button main" href={`/review?id=${first.id}`}>
+            Answer {count(first.to_review, "question")}
+          </Link>{" "}
+          about {first.filename}
+        </p>
+      )}
       <Uploader onUploaded={reload} keptDays={data?.kept_days} />
       {problem && <p role="alert">{problem}</p>}
       <p role="status" className="quiet">

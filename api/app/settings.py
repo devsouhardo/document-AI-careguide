@@ -54,6 +54,11 @@ class Settings(BaseSettings):
     ocr_processor: str = ""
     # The first 1,000 pages a month are free, and there is no spend cap for this service.
     ocr_pages_a_month: int = 900
+    # The person whose account everyone can open as a demo, by their Clerk ID. Their files are put
+    # back every day. Without it there is no demo.
+    demo_owner: str = ""
+    # How often visitors can put it back themselves, in a day.
+    demo_resets_a_day: int = 50
     # Set only for local work and tests, where a stand-in replaces Google Cloud Storage.
     storage_emulator_url: str | None = None
 

@@ -2,6 +2,7 @@
 !app/
 !migrations/
 !prompts/
+!demo/
 !pyproject.toml
 !uv.lock
 **/__pycache__
