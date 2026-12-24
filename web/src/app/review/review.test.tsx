@@ -128,6 +128,18 @@ test("asks one question at a time, with the reason and the spot, and goes on by 
   );
 });
 
+test("a key works from the moment the question appears", async () => {
+  const early = new MutationObserver(() => {
+    if (!group()) return;
+    early.disconnect();
+    fireEvent.keyDown(group(), { key: "y" });
+  });
+  early.observe(document.body, { childList: true, subtree: true });
+  render(<ReviewView />);
+  expect(await screen.findByRole("heading", { name: "Is this the right total?" })).toBeDefined();
+  expect(sent).toHaveLength(1);
+});
+
 test("says which question it is, and goes back to an answer to change it", async () => {
   render(<ReviewView />);
   await screen.findByText("Question 1 of 2");

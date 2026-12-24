@@ -2,7 +2,7 @@
 
 import { cn } from "cn";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { QUESTIONS_WAIT } from "@/lib/documents";
@@ -118,7 +118,8 @@ export function Question({
     event.preventDefault();
     act();
   };
-  useEffect(() => {
+  // At once: a key that is pressed the moment the question appears must not get lost.
+  useLayoutEffect(() => {
     document.addEventListener("keydown", keys);
     return () => document.removeEventListener("keydown", keys);
   });
