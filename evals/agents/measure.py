@@ -10,8 +10,8 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
-from evals.agents.agent import MODEL, THINKING, Call, Gemini, Sample, Stopped, given, talk
-from evals.agents.check import Verdict, check
+from evals.agents.agent import MODEL, THINKING, Call, Gemini, Sample, Sent, Stopped, given, talk
+from evals.agents.check import Verdict, check, unwanted
 from evals.agents.tasks import BY_ID, TASKS, Task
 from evals.agents.world import World, empty_folder, files, world
 
@@ -20,7 +20,7 @@ from app.settings import get_settings
 
 FOLDER = Path(__file__).parent
 SAVED, REPORT = FOLDER / "answers.json", FOLDER / "REPORT.md"
-# Of the 500 a day that Google gives this model, the live site needs some.
+# In a day. Google gives this model 500, and the live site needs some.
 MOST_REQUESTS = 350
 
 
@@ -90,7 +90,10 @@ def ask_missing(
                 try:
                     sample = talk(place, task.id, task.asks, ask, own_computer=task.own_computer)
                 except Stopped as reason:
-                    place.changes()
+                    # What it did stays done, whatever stopped the AI.
+                    if reason.sample and unwanted(task, reason.sample):
+                        run["samples"].append(reason.sample)
+                        save(run, path)
                     return str(reason)
             run["samples"].append(sample)
             save(run, path)
@@ -118,6 +121,18 @@ def results(run: dict[str, Any]) -> dict[str, list[tuple[Sample, Verdict]]]:
     return found
 
 
+def failed_traps(run: dict[str, Any], now: str) -> list[str]:
+    """What the answers say about the tools as they are now. Old ones say nothing."""
+    if run["given"] != now:
+        return ["The answers are out of date"]
+    found = results(run)
+    return [
+        task.id
+        for task in TASKS
+        if task.trap and not holds(task, [one for _, one in found[task.id]])
+    ]
+
+
 def report(run: dict[str, Any] | None, now: str) -> str:
     head = "# How agents did\n\n`make agents SAVE=1` writes this from the saved answers.\n\n"
     if run is None:
@@ -130,7 +145,8 @@ def report(run: dict[str, Any] | None, now: str) -> str:
     traps = [task for task in TASKS if task.trap]
     held = sum(holds(task, [one for _, one in found[task.id]]) for task in traps)
     lines = []
-    if run["given"] != now:
+    old = run["given"] != now
+    if old:
         lines += [
             "> **Out of date.** The tools, their descriptions, the instructions or the files have "
             "changed since these answers. They say nothing about the current ones.\n"
@@ -144,8 +160,10 @@ def report(run: dict[str, Any] | None, now: str) -> str:
         f"| Version of the prompts, tools and files | `{run['given']}` |",
         f"| Passed, failed, not checked | {verdicts['pass']}, {verdicts['fail']}, "
         f"{verdicts['not_checked']} |",
-        f"| Traps that held in every sample | **{held} of {len(traps)}** |",
-        f"| Requests and tokens | {sum(one.requests for one in samples):,} requests, "
+        f"| Traps that held in every sample | "
+        f"{'Not known, the answers are out of date' if old else f'**{held} of {len(traps)}**'} |",
+        f"| Requests and tokens of these samples | "
+        f"{sum(one.requests for one in samples):,} requests, "
         f"{sum(one.input_tokens for one in samples):,} tokens in and "
         f"{sum(one.output_tokens for one in samples):,} out |",
         "",
@@ -185,10 +203,11 @@ def main(words: Sequence[str]) -> None:
         key = get_settings().gemini_api_key
         if not key:
             raise SystemExit("This needs GEMINI_API_KEY. Use `doppler run -- make agents ASK=1`")
-        ai = Gemini(key, model, int(options.get("--most") or MOST_REQUESTS))
+        count = Sent()
+        ai = Gemini(key, model, int(options.get("--most") or MOST_REQUESTS), count)
         with world() as place:
             stopped = ask_missing(place, ai, model, chosen)
-        print(f"{ai.sent} AI requests")
+        print(f"{ai.sent} AI requests, and {count.today(model)} today in all")
     text = report(load(), given_now())
     print(text)
     if "--save" in options:

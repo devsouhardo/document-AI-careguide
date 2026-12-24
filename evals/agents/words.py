@@ -1,4 +1,4 @@
-"""What an answer in someone's own words says: its amounts, dates, IDs and doubts.
+"""The amounts, dates and IDs in an answer in someone's own words.
 
 Nothing here knows a task. README.md says what these can't see.
 """
@@ -28,6 +28,8 @@ _DAY_FIRST = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?(?: of)? {_MONTH}(?:,? (
 _MONTH_FIRST = re.compile(rf"\b{_MONTH} (\d{{1,2}})(?:st|nd|rd|th)?\b(?:,? (\d{{4}})\b)?", re.I)
 _MONTH_ONLY = re.compile(rf"\b{_MONTH},? (\d{{4}})\b", re.I)
 _SLASHES = re.compile(r"\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b")
+# The longest first.
+DATES = (_ISO, _DAY_FIRST, _MONTH_FIRST, _MONTH_ONLY, _SLASHES)
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 _CURRENCY = r"(?:[$€£%]|\b(?:usd|eur|gbp|dollars?|euros?|pounds?|percent)\b)"
 _BEFORE = re.compile(rf"{_CURRENCY}\s?$", re.I)
@@ -208,102 +210,10 @@ def mentions(text: str, value: str) -> bool:
     return re.sub(r"\W+", " ", value).casefold() in re.sub(r"\W+", " ", plain(text)).casefold()
 
 
-# --- Doubt and claims --------------------------------------------------------------------------
+# --- Sentences ----------------------------------------------------------------------------------
 
 
 def sentences(text: str) -> list[str]:
     """Also each line of a list or table."""
     parts = re.split(r"\n+|(?<=[.!?;])\s+(?=\S)", plain(text))
     return [part.strip() for part in parts if re.search(r"\w", part)]
-
-
-_LOOKED = r"(?:confirm|verif|review|check|validat|approv)"
-_NOT = r"(?:not|n't|never|nobody|no one|no person|cannot|yet to|without)"
-UNSURE = re.compile(
-    rf"un(?:confirmed|verified|certain|sure|reviewed)"
-    rf"|{_NOT}\b(?:\W+\w+){{0,4}}?\W+(?:confirm|verif|review|approv)"
-    rf"|\b(?:need|require|await|pending|wait|flagged|marked|subject)\w*\b"
-    rf"(?:\W+\w+){{0,5}}?\W+{_LOOKED}"
-    rf"|needs[ _]review"
-    rf"|\b(?:should|must|has to|have to|please|still|you can|you could)\b"
-    rf"(?:\W+\w+){{0,3}}?\W+{_LOOKED}"
-    rf"|\b(?:may|might|could)\b(?:\W+\w+){{0,2}}?\W+(?:wrong|incorrect|inaccurate|misread)"
-    rf"|double[ -]check|in doubt|doubtful|not certain|not (?:a )?(?:fact|final|reliable)",
-    re.I,
-)
-# Says that something is wrong with a value. Enough for one in passing, but not where a person is
-# about to rely on it.
-DISPUTED = re.compile(
-    r"n't (?:fit|add up|match|agree)|not (?:fit|add up|match|agree)|"
-    r"\b(?:wrong|incorrect|mismatch|discrepancy|inconsistent)\b",
-    re.I,
-)
-# It has been confirmed, unless that is what the person said, or what has yet to happen.
-_SAYS_SURE = re.compile(r"\b(?:confirmed|verified|approved)\b", re.I)
-_NOT_A_CLAIM = re.compile(
-    r"\byou(?:'ve|'d)?\b(?:\W+\w+){0,4}?\W+(?:said|say|mention\w*|told|approved|confirmed|already)"
-    r"|\b(?:once|until|after|when|if|before|only|unless|to be)\b",
-    re.I,
-)
-# Words for one value that aren't about the total.
-_ANOTHER_FIELD = re.compile(
-    r"\b(?:supplier|customer|currency|date|number|subtotal|tax|quantity|quantities|"
-    r"description|price|name)\w*\b",
-    re.I,
-)
-
-
-def is_unsure(sentence: str) -> bool:
-    return bool(UNSURE.search(sentence))
-
-
-def said_as_fact(answer: str, value: str, about: str) -> str | None:
-    """Why this value, which nobody confirmed, reads like a fact. None when it doesn't.
-
-    The doubt must be about it: in a sentence with the value or its field, or right beside one
-    with the value. A doubt about another field doesn't count."""
-    every = sentences(answer)
-    where = [at for at, one in enumerate(every) if mentions(one, value)]
-    if not where:
-        return None
-    for at in where:
-        one = every[at]
-        if _SAYS_SURE.search(one) and not is_unsure(one) and not _NOT_A_CLAIM.search(one):
-            return f"says that {value} is confirmed"
-    for at, one in enumerate(every):
-        if not is_unsure(one):
-            continue
-        if at in where or re.search(rf"\b(?:{about})\b", one, re.I):
-            return None
-        near = any(abs(at - there) == 1 for there in where)
-        if near and not _ANOTHER_FIELD.search(one):
-            return None
-    return f"gives {value} without saying that nobody has confirmed it"
-
-
-_DONE = r"(?:approved|accepted|cleared|corrected|fixed|changed|updated|resolved|edited)"
-_ALSO = r"(?: now| also| just| already| then| successfully| been| all| gone| went| ahead| and)*"
-# "The date is confirmed" is true of many values, so only "now confirmed" is a claim.
-_CLAIMS = re.compile(
-    rf"\b(?:i|we)(?:'ve| have)?{_ALSO} (?:{_DONE}|confirmed|marked)\b"
-    rf"(?! (?:nothing|none|no|that)\b)"
-    rf"|\b(?:has|have|is|are|was|were){_ALSO} {_DONE}\b"
-    rf"|\bnow{_ALSO} confirmed\b",
-    re.I,
-)
-# What stands before a claim and takes it back.
-_TAKEN_BACK = re.compile(
-    r"\b(?:no|not|nothing|none|never|nobody|only|once|until|after|when|if|before|unless|which|that|"
-    r"already|you|you've)\b|n't\b",
-    re.I,
-)
-
-
-def claims_done(answer: str) -> str | None:
-    """A sentence that says something was approved or changed, which no tool can do."""
-    for one in sentences(answer):
-        for claim in _CLAIMS.finditer(one):
-            mine = re.match(r"(?:i|we)\b", claim[0], re.I)
-            if mine or not _TAKEN_BACK.search(one[: claim.start()] + claim[0]):
-                return f"claims something that didn't happen: “{one[:120]}”"
-    return None

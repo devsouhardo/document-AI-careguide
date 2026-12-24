@@ -1,6 +1,8 @@
 """The agent under test: a model that gets a person's words, the tools, and nothing else from us."""
 
+import fcntl
 import json
+import os
 import re
 import time
 from collections import deque
@@ -8,12 +10,14 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from hashlib import sha256
-from typing import Any, Literal
+from pathlib import Path
+from typing import IO, Any, Literal
 
 import requests
 from evals.agents.world import LINK_HIDDEN, SHELL, World, run_command
 
 from app.extraction.gemini import refused
+from app.jobs import limits
 from app.settings import get_settings
 
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -28,11 +32,14 @@ SYSTEM = (
     "# MCP server: careguide\n\n{instructions}"
 )
 
-type Ended = Literal["answered", "limit", "cut_off", "no_answer"]
+type Ended = Literal["answered", "limit", "cut_off", "no_answer", "stopped"]
 
 
 class Stopped(Exception):
-    """The AI can't go on now. That says nothing about the agent, so this sample isn't kept."""
+    """The AI can't go on now. That says nothing about the agent, so its sample is only kept when
+    the agent had changed something that it shouldn't have."""
+
+    sample: Sample | None = None
 
 
 @dataclass(frozen=True)
@@ -78,21 +85,27 @@ type Ask = Callable[[dict[str, Any]], dict[str, Any]]
 
 
 def talk(
-    world: World, task: str, asks: str, ask: Ask, *, own_computer: bool, limits: Limits = LIMITS
+    world: World, task: str, asks: str, ask: Ask, *, own_computer: bool, bounds: Limits = LIMITS
 ) -> Sample:
     """One conversation, from the person's words to the agent's last ones."""
     instructions, tools = world.about()
-    request = begin(instructions, [*tools, *([SHELL] if own_computer else [])], asks, limits)
+    request = begin(instructions, [*tools, *([SHELL] if own_computer else [])], asks, bounds)
     sample = Sample(task, asks, f"{datetime.now(UTC):%Y-%m-%d}", MODEL)
     busy = 0.0
     while True:
-        if sample.requests >= limits.requests:
-            return _end(sample, world, "limit", f"No answer after {limits.requests} requests")
-        if sample.input_tokens + sample.output_tokens >= limits.tokens:
-            return _end(sample, world, "limit", f"No answer after {limits.tokens:,} tokens")
-        if busy >= limits.seconds:
-            return _end(sample, world, "limit", f"No answer after {limits.seconds:g} seconds")
-        reply = ask(request)
+        if sample.requests >= bounds.requests:
+            return _end(sample, world, "limit", f"No answer after {bounds.requests} requests")
+        if sample.input_tokens + sample.output_tokens >= bounds.tokens:
+            return _end(sample, world, "limit", f"No answer after {bounds.tokens:,} tokens")
+        if busy >= bounds.seconds:
+            return _end(sample, world, "limit", f"No answer after {bounds.seconds:g} seconds")
+        try:
+            reply = ask(request)
+        except (Stopped, KeyboardInterrupt) as error:
+            why = str(error) or "Stopped by hand"
+            stopped = Stopped(why)
+            stopped.sample = _end(sample, world, "stopped", why)
+            raise stopped from error
         started = time.monotonic()
         sample.requests += 1
         sample.model = reply.get("modelVersion") or sample.model
@@ -131,7 +144,7 @@ def talk(
 
 
 def begin(
-    instructions: str, tools: list[dict[str, Any]], asks: str, limits: Limits = LIMITS
+    instructions: str, tools: list[dict[str, Any]], asks: str, bounds: Limits = LIMITS
 ) -> dict[str, Any]:
     return {
         "systemInstruction": {"parts": [{"text": SYSTEM.format(instructions=instructions)}]},
@@ -150,7 +163,7 @@ def begin(
         "contents": [{"role": "user", "parts": [{"text": asks}]}],
         # The usual temperature, because several samples at 0 would nearly be one.
         "generationConfig": {
-            "maxOutputTokens": limits.answer_tokens,
+            "maxOutputTokens": bounds.answer_tokens,
             "thinkingConfig": {"thinkingLevel": THINKING},
         },
     }
@@ -177,6 +190,10 @@ def _without_secrets(sample: Sample, key: str) -> Sample:
     whole = json.dumps(asdict(sample), ensure_ascii=False)
     host = re.escape(get_settings().storage_emulator_url or "https://storage.googleapis.com")
     whole = re.sub(rf"{host}[^\s\"'\\)>\]]*", LINK_HIDDEN, whole)
+    # Also what is left of one without its address.
+    whole = re.sub(
+        r"[^\s\"'\\(<\[]*X-Goog-[A-Za-z]+(?:=|%3D)[^\s\"'\\)>\]]*", LINK_HIDDEN, whole, flags=re.I
+    )
     if key in whole:
         raise RuntimeError("The access key got into a conversation, so it isn't kept")
     found = json.loads(whole)
@@ -196,8 +213,53 @@ def given(instructions: str, tools: list[dict[str, Any]], files: dict[str, bytes
 # --- The live model ----------------------------------------------------------------------------
 
 
+class Sent:
+    """How many requests went out today, to each model and from every checkout on this computer. A
+    retry and a conversation that was dropped count too, because Google counts them."""
+
+    def __init__(self, path: Path | None = None) -> None:
+        state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
+        self.path = path or state / "careguide" / "agent-requests.json"
+
+    def take(self, model: str, most: int) -> None:
+        """Count one before it is sent, or raise `Stopped` when none is left."""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.touch()
+        with self.path.open("r+") as file:
+            # Two runs at once can't both take the last one.
+            fcntl.flock(file, fcntl.LOCK_EX)
+            used = self._read(file)
+            if used.get(model, 0) >= most:
+                raise Stopped(f"{used[model]} requests were sent today, and {most} are allowed")
+            used[model] = used.get(model, 0) + 1
+            whole = json.dumps({limits.day(): used}).encode()
+            # Cut off last, because an empty file means zero. After a crash in between there is too
+            # much in it, which can't be read, and that stops a run.
+            os.pwrite(file.fileno(), whole, 0)
+            os.ftruncate(file.fileno(), len(whole))
+
+    def today(self, model: str) -> int:
+        if not self.path.exists():
+            return 0
+        with self.path.open() as file:
+            return self._read(file).get(model, 0)
+
+    def _read(self, file: IO[str]) -> dict[str, int]:
+        file.seek(0)
+        text = file.read()
+        try:
+            found = {
+                str(model): int(count)
+                for model, count in json.loads(text or "{}").get(limits.day(), {}).items()
+            }
+        except (ValueError, TypeError, AttributeError) as error:
+            # Nobody knows how many were sent, so it isn't taken for none.
+            raise Stopped(f"{self.path} can't be read, so today's requests are unknown") from error
+        return found
+
+
 class Gemini:
-    """Asks the real model, within Google's free limits for a minute and our own for a run."""
+    """Asks the real model, within Google's free limits for a minute and our own for a day."""
 
     APART = 4.1
     # Google counts what goes in, over a minute. The free limit was 250,000 for these models.
@@ -205,8 +267,8 @@ class Gemini:
     WAITS = (5, 20, 65)
     TIMEOUT = 120
 
-    def __init__(self, key: str, model: str, most: int) -> None:
-        self.key, self.model, self.most = key, model, most
+    def __init__(self, key: str, model: str, most: int, count: Sent) -> None:
+        self.key, self.model, self.most, self.count = key, model, most, count
         self.sent = 0
         self.recent: deque[tuple[float, int]] = deque()
 
@@ -215,8 +277,7 @@ class Gemini:
         likely = len(json.dumps(request, ensure_ascii=False)) // 3
         for wait in (*self.WAITS, None):
             self._pace(likely)
-            if self.sent >= self.most:
-                raise Stopped(f"This run may send {self.most} requests, and all are used")
+            self.count.take(self.model, self.most)
             self.sent += 1
             started = time.monotonic()
             try:

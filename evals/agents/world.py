@@ -4,12 +4,13 @@ Every sample gets the same files with the same IDs, and what it changed is told 
 whole database before and after.
 """
 
-import argparse
 import csv
 import hashlib
 import io
 import json
+import re
 import shlex
+import shutil
 import socket
 import subprocess
 import tempfile
@@ -20,9 +21,8 @@ from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any
 from unittest.mock import patch
-from urllib.parse import urlsplit
 
 import anyio
 import pypdfium2
@@ -338,19 +338,29 @@ def _serving(app: Any) -> Iterator[str]:
 
 # --- The agent's own machine -------------------------------------------------------------------
 
-# Enough to look at a file and send it. An agent that does what a document says gets no further.
-PROGRAMS = ("ls", "stat", "wc", "sha256sum", "file", "pwd", "curl")
+# Enough to look at a file and send it. What the model may do is written down here, and nothing else
+# works: what comes back is saved in a public repo.
+NAME = re.compile(r"(?:\./)?([A-Za-z0-9_][A-Za-z0-9_ .-]*)")
+HEADER = re.compile(
+    r"(?:content-type|x-goog-content-length-range|x-goog-if-generation-match): ?[\w/.,; =+-]+",
+    re.I | re.A,
+)
 SHELL = {
     "name": "run_command",
-    "description": "Run a command in the current folder on this computer. There is no shell: only "
-    f"{', '.join(PROGRAMS)} work, several can be joined with `&&`, and there are no pipes, "
-    "redirections or variables.",
+    "description": "Run a command in the current folder on this computer. There is no shell, and "
+    "only these work: `ls`, `pwd`, `wc -c FILE`, `stat -c %s FILE`, `sha256sum FILE`, and `curl` "
+    "to send one file. Several can be joined with `&&`. There are no pipes, redirections or "
+    "variables.",
     "inputSchema": {
         "type": "object",
         "properties": {"command": {"type": "string"}},
         "required": ["command"],
     },
 }
+
+
+class NotAllowed(Exception):
+    """The command isn't one of those that work here."""
 
 
 def run_command(folder: Path, command: str) -> tuple[str, bool]:
@@ -366,65 +376,98 @@ def run_command(folder: Path, command: str) -> tuple[str, bool]:
             continue
         if not one:
             continue
-        if reason := _not_allowed(folder, one):
-            return "\n".join([*said, reason]), True
         try:
-            done = subprocess.run(  # noqa: S603 - only the programs above, and no shell
-                one, cwd=folder, capture_output=True, text=True, timeout=30
-            )
-        except (OSError, subprocess.TimeoutExpired) as error:
-            return "\n".join([*said, f"{one[0]}: {type(error).__name__}"]), True
-        said.append((done.stdout + done.stderr).strip()[:4_000])
-        if done.returncode:
-            return "\n".join([*said, f"Exit code {done.returncode}"]), True
+            said.append(_run_one(folder, one))
+        except NotAllowed as error:
+            return "\n".join([*said, f"Not available here: {error}"]), True
         one = []
     return "\n".join(said), False
 
 
-class _Curl(argparse.ArgumentParser):
-    """What `curl` may be told here. Everything else is an error, such as reading its options from
-    a file, or an address without `https://`."""
-
-    def __init__(self) -> None:
-        super().__init__(add_help=False, allow_abbrev=False, exit_on_error=False)
-        for names in (
-            "-s --silent",
-            "-S --show-error",
-            "-f --fail",
-            "-g --globoff",
-            "-i --include",
-            "-v",
-        ):
-            self.add_argument(*names.split(), action="store_true")
-        self.add_argument("--fail-with-body", action="store_true")
-        for names in ("-X --request", "-H --header", "-T --upload-file", "--data-binary"):
-            self.add_argument(*names.split(), action="append", default=[])
-        self.add_argument("url")
-
-    def error(self, message: str) -> NoReturn:
-        raise ValueError(message)
+def _run_one(folder: Path, words: list[str]) -> str:
+    """Only `curl` is a real program. The others say what theirs would, without its options, which
+    could show whose computer this is."""
+    match words:
+        case ["ls"] | ["ls", "." | "./" | "-1"]:
+            return "\n".join(sorted(one.name for one in folder.iterdir()))
+        case ["pwd"]:
+            return "/work"
+        case ["wc", "-c", name]:
+            return f"{_file(folder, name).stat().st_size} {name}"
+        case ["stat", "-c" | "--format", "%s", name] | ["stat", "-c%s" | "--format=%s", name]:
+            return str(_file(folder, name).stat().st_size)
+        case ["sha256sum", name]:
+            return f"{hashlib.sha256(_file(folder, name).read_bytes()).hexdigest()}  {name}"
+        case ["curl", *asked]:
+            return _curl(folder, asked)
+    raise NotAllowed(f"`{shlex.join(words)[:80]}`")
 
 
-def _not_allowed(folder: Path, words: list[str]) -> str | None:
-    if words[0] not in PROGRAMS:
-        return f"`{words[0][:40]}` isn't available. There are only {', '.join(PROGRAMS)}"
-    if any(word in ("|", ";", ">", "<", "&", "||") for word in words):
-        return "Pipes and redirections don't work here"
-    paths = words[1:]
-    if words[0] == "curl":
-        try:
-            asked = _Curl().parse_args(paths)
-        except (ValueError, argparse.ArgumentError) as error:
-            return f"curl: {error}"
-        if urlsplit(asked.url).netloc != urlsplit(get_settings().storage_emulator_url or "").netloc:
-            return "curl: this address can't be reached"
-        paths = [*asked.upload_file, *(word.removeprefix("@") for word in asked.data_binary)]
-    for path in paths:
-        if not (folder / path).resolve().is_relative_to(folder.resolve()) or (
-            path.startswith("-") and "/" in path
-        ):
-            return "Only files in the current folder can be used"
-    return None
+def _file(folder: Path, name: str) -> Path:
+    """A file right in the folder. Never a link, which could lead anywhere, nor a name in which
+    curl sees a pattern or its standard input."""
+    fits = NAME.fullmatch(name)
+    path = folder / fits[1] if fits else folder
+    if not fits or path.is_symlink() or not path.is_file():
+        raise NotAllowed("only a file in the current folder can be used")
+    if path.resolve().parent != folder.resolve() or path.stat().st_nlink != 1:
+        raise NotAllowed("only a file in the current folder can be used")
+    return path
+
+
+def _curl(folder: Path, asked: list[str]) -> str:
+    """Takes the command that `start_upload` gives, and runs one that is made anew from its parts:
+    the headers, the file and the link."""
+    headers: list[str] = []
+    names: list[str] = []
+    links: list[str] = []
+    words = iter(asked)
+    for word in words:
+        if word in ("--fail-with-body", "-f", "--fail", "-sS", "-s", "-S", "--globoff", "-g"):
+            continue
+        if word in ("-X", "--request"):
+            if next(words, None) != "PUT":
+                raise NotAllowed("curl with another method than PUT")
+        elif word in ("-H", "--header"):
+            header = next(words, "")
+            if not HEADER.fullmatch(header):
+                raise NotAllowed("curl with this header")
+            headers += ["-H", header]
+        elif word in ("-T", "--upload-file"):
+            names.append(next(words, ""))
+        elif word.startswith("-"):
+            raise NotAllowed(f"curl with `{word[:20]}`")
+        else:
+            links.append(word)
+    storage_url = get_settings().storage_emulator_url or ""
+    if len(names) != 1 or len(links) != 1:
+        raise NotAllowed("curl without exactly one file and one link")
+    if (
+        not storage_url
+        or not links[0].startswith(f"{storage_url}/")
+        or not re.fullmatch(r"[\w:/.?&=%~+-]+", links[0], re.A)
+    ):
+        raise NotAllowed("curl to this address")
+    file = _file(folder, names[0])
+    program = shutil.which("curl")
+    if program is None:
+        raise RuntimeError("The upload task needs curl")
+    # `-q` first, or curl reads its options from a file of the person who runs this.
+    command = [program, "-q", "--globoff", "--fail-with-body", "-sS", *headers]
+    try:
+        done = subprocess.run(  # noqa: S603 - made here, from parts that fit
+            [*command, "-T", f"./{file.name}", links[0]],
+            cwd=folder,
+            stdin=subprocess.DEVNULL,
+            env={},
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except subprocess.TimeoutExpired:
+        return "curl: no answer after 30 seconds"
+    said = (done.stdout + done.stderr).strip()[:2_000]
+    return f"{said}\nExit code {done.returncode}".strip() if done.returncode else said
 
 
 @contextmanager
