@@ -1,6 +1,6 @@
 """Saves a result in the invoice tables, and loads it back exactly as it was."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from decimal import Decimal
 from typing import Any, LiteralString
 from uuid import UUID, uuid4
@@ -159,17 +159,18 @@ def revisions(db: Connection, document: UUID) -> list[tuple[UUID, int]]:
     return [(row["id"], row["revision"]) for row in db.execute(query, [document])]
 
 
-def load(db: Connection, document: UUID, only: UUID | None = None) -> DocumentResult:
-    """Rebuild the result, or one invoice of it. The format rejects anything that no longer fits
-    together."""
+def load(db: Connection, document: UUID, only: Collection[UUID] | None = None) -> DocumentResult:
+    """Rebuild the result, or only these invoices of it. The format rejects anything that no longer
+    fits together."""
 
     chosen = sql.SQL(
-        "document_id = %(document)s AND (%(only)s::uuid IS NULL OR invoices.id = %(only)s)"
+        "document_id = %(document)s AND (%(only)s::uuid[] IS NULL OR invoices.id = ANY(%(only)s))"
     )
 
     def rows(query: LiteralString) -> list[dict[str, Any]]:
         return db.execute(
-            sql.SQL(query).format(chosen=chosen), {"document": document, "only": only}
+            sql.SQL(query).format(chosen=chosen),
+            {"document": document, "only": None if only is None else [*only]},
         ).fetchall()
 
     decisions = {
@@ -187,6 +188,9 @@ def load(db: Connection, document: UUID, only: UUID | None = None) -> DocumentRe
         "SELECT line_items.* FROM line_items JOIN invoices ON invoices.id = invoice_id "
         "WHERE {chosen} ORDER BY line_items.position"
     )
+    lines_of: dict[UUID, list[dict[str, Any]]] = {}
+    for line in lines:
+        lines_of.setdefault(line["invoice_id"], []).append(line)
     checks: dict[UUID, list[dict[str, Any]]] = {}
     for row in rows(
         "SELECT check_results.* FROM check_results JOIN evidence ON evidence.id = evidence_id "
@@ -219,8 +223,10 @@ def load(db: Connection, document: UUID, only: UUID | None = None) -> DocumentRe
     def items(invoice: dict[str, Any]) -> Any:
         if (invoice["id"], None, "line_items") in evidence:
             return value(invoice, None, "line_items")
-        mine = [line for line in lines if line["invoice_id"] == invoice["id"]]
-        return [{name: value(line, line["id"], name) for name in LINE} for line in mine]
+        return [
+            {name: value(line, line["id"], name) for name in LINE}
+            for line in lines_of.get(invoice["id"], [])
+        ]
 
     return DocumentResult.model_validate(
         {

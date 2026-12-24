@@ -307,7 +307,7 @@ def get_invoice(who: Caller, asked: WhichInvoice) -> InvoiceAnswer:
             load(db, "invoices", asked.invoice_id, who.owner)["document_id"],
             who.owner,
         )
-        (invoice,) = found(db, document["id"], asked.invoice_id)
+        (invoice,) = found(db, document["id"], [asked.invoice_id])
         answers = answered_on(db, document["id"])
     spot = Spot(document=document["id"], invoice=invoice.id, answers=answers)
     lines = invoice.line_items if isinstance(invoice.line_items, tuple) else ()

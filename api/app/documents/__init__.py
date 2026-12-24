@@ -9,6 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Path, Query
 from pydantic import AfterValidator, BaseModel, Field
 
+from app import results
 from app.auth import Owner, load
 from app.corrections.router import InvoiceFound, LostCorrection, found, lost
 from app.db import connect
@@ -315,15 +316,16 @@ def get_results(
         # One moment for all of it, also while a worker is saving more.
         db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
         document = load(db, "documents", document_id, owner)
-        invoices = found(db, document_id)
+        every = [one for one, _ in results.revisions(db, document_id)]
+        last = skip + limit
+        invoices = found(db, document_id, every[skip:last])
         gone = lost(db, document_id)
-    last = skip + limit
     return Results(
         document_id=document_id,
         status=document["status"],
         complete=document["status"] == "done",
-        count=len(invoices),
-        invoices=invoices[skip:last],
-        next=last if last < len(invoices) else None,
+        count=len(every),
+        invoices=invoices,
+        next=last if last < len(every) else None,
         lost_corrections=gone,
     )
