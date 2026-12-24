@@ -384,6 +384,23 @@ class Evidence:
                 return _label(phrase[start:])
         return _label(phrase) if phrase else None
 
+    def lines_beside(self, box: Box, within: float) -> list[tuple[str, Box]]:
+        """The texts right below and above this box that are at most this far from it."""
+        phrases = [
+            (_text(phrase), around([word.box for word in phrase])) for phrase in self._phrases
+        ]
+        return [
+            (text, line)
+            for text, line in phrases
+            if line.left < box.right
+            and box.left < line.right
+            # The rows of one text can overlap a little.
+            and (
+                -within / 4 <= line.top - box.bottom <= within
+                or -within / 4 <= box.top - line.bottom <= within
+            )
+        ]
+
     def _above(self, box: Box) -> Label | None:
         """The label on the line above, over the value."""
         height = box.bottom - box.top

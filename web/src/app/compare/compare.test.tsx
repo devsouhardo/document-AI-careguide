@@ -314,8 +314,8 @@ test("files with the same name are told apart by the time of their upload", asyn
   for (const side of ["Left file", "Right file"]) {
     const menu = await screen.findByLabelText<HTMLSelectElement>(side);
     const [, first, second, other] = [...menu.options].map((one) => one.text);
-    expect(first).toMatch(/^bills\.pdf, uploaded .*2026.*:05/);
-    expect(second).toMatch(/^bills\.pdf, uploaded .*2026.*:41/);
+    expect(first).toMatch(/^.*2026.*:05.*, bills\.pdf$/);
+    expect(second).toMatch(/^.*2026.*:41.*, bills\.pdf$/);
     expect(other).toBe("list.xlsx");
   }
 });

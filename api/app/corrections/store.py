@@ -50,7 +50,8 @@ def _with_decisions(
 ) -> tuple[DocumentResult, list[UUID]]:
     rows = db.execute(
         "SELECT * FROM corrections WHERE document_id = %s AND dismissed_at IS NULL "
-        "ORDER BY created_at, id",
+        # An answer comes before what it settled besides.
+        "ORDER BY created_at, because_of IS NOT NULL, id",
         [document],
     ).fetchall()
     # Only the latest decision about a value counts.
@@ -61,13 +62,21 @@ def _with_decisions(
         latest.pop(key, None)
         latest[key] = row
     invoices, lost = list(result.invoices), []
+    kept: set[UUID] = set()
     for (field, in_line, spot), row in latest.items():
         target = find(result, spot, field, in_line)
-        if target is None or not _fits(invoices[target.invoice], target, row):
+        rests_on = row["because_of"]
+        if (
+            target is None
+            or not _fits(invoices[target.invoice], target, row)
+            # Without the answer, nobody could take it back for this one any more.
+            or (rests_on and rests_on not in kept)
+        ):
             # Doubts that changed are simply asked about again. So is a value that was only settled
             # by an answer about another invoice: nobody has looked at this one.
             lost += [] if field == decide.WHOLE or row["because_of"] else [row["id"]]
             continue
+        kept.add(row["id"])
         invoices[target.invoice] = decide.with_value(
             invoices[target.invoice], target.line, field, row["new_value"], _decision(row)
         )

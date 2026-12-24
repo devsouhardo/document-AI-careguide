@@ -12,11 +12,13 @@ from evals.run import results_of
 from evals.score import score, summarize
 from fastapi.testclient import TestClient
 
+from app import results
 from app.checks import suppliers
 from app.checks.evidence import Evidence
 from app.db import Connection
-from app.extraction.grouping import group
+from app.extraction.assemble import ReadPage, assemble
 from app.extraction.places import Places
+from app.extraction.reply import PageReply
 from app.files.page import Word
 from app.main import app
 from app.schema.result import Box, Check, DocumentResult, PagePlace, PrintedValue
@@ -24,7 +26,6 @@ from tests.auth import headers
 from tests.test_corrections import decide, invoices, known, read
 from tests.test_database import add_document, count
 from tests.test_documents import get, questions
-from tests.test_grouping import part
 
 client = TestClient(app)
 EXACT = Check(name="as_printed", result="pass", confirms=False, detail=None)
@@ -67,6 +68,9 @@ def exact(printed: str, *rows: str) -> str:
         ("Acme  Ltd", ["Acme Ltd"]),
         ("Acme Ltd", ["From: Acme Ltd", "1 Main Street"]),
         ("Acme Ltd", ["Acme Ltd    INVOICE"]),
+        ("Acme Ltd", ["Acme Ltd", "accounts@acme.example"]),
+        ("Acme Ltd", ["Acme Ltd", "", "Riverside"]),
+        ("Acme Ltd", ["Acme Ltd", "        Riverside"]),
     ],
 )
 def test_the_name_is_exactly_what_is_printed(copied: str, rows: list[str]) -> None:
@@ -83,26 +87,52 @@ def test_the_name_is_exactly_what_is_printed(copied: str, rows: list[str]) -> No
         ("AcmeLtd", ["Acme Ltd"]),
         ("Acme Ltd", ["Acme Ltd Holdings"]),
         ("Acme Ltd", ["The Acme Ltd"]),
+        # The name may go on in the next line, or begin in the one before.
+        ("Alder Stationery", ["Alder Stationery", "Holdings Ltd"]),
+        ("Alder Stationery", ["Alder Stationery", "Beteiligungen"]),
+        ("Alder Stationery", ["Northern", "Alder Stationery"]),
     ],
 )
 def test_any_other_letter_is_another_name(copied: str, rows: list[str]) -> None:
     assert exact(copied, *rows) == "not_checked"
 
 
-def test_a_name_that_another_page_gives_otherwise_is_not_exact() -> None:
-    def supplier(second: str) -> Any:
-        parts = [
-            part(1, ("Lamp", "10"), invoice_number="A-1", supplier="Acme Ltd"),
-            part(2, ("Desk", "20"), invoice_number="A-1", supplier=second),
-        ]
-        first = parts[0].invoice
-        sure = first.supplier.model_copy(update={"checks": (EXACT,)})
-        object.__setattr__(parts[0], "invoice", first.model_copy(update={"supplier": sure}))
-        (whole,) = group(parts)
-        return whole.supplier
+def test_only_the_word_continued_may_follow_on_another_page() -> None:
+    def repeated(*rows: str) -> bool:
+        shown = page(*rows)
+        return suppliers.repeats(shown, "Acme Ltd", shown.places.find("Acme Ltd")[0])
 
-    assert suppliers.is_certain(supplier("Acme Ltd"))
-    assert not suppliers.is_certain(supplier("ACME LTD"))
+    assert repeated("Acme Ltd")
+    assert repeated("Acme Ltd, continued")
+    assert not repeated("ACME LTD, continued")
+    assert not repeated("Acme Ltd, Holdings")
+    assert not repeated("Acme Ltd.")
+    assert not repeated("Acme Ltd", "Holdings")
+
+
+@pytest.mark.parametrize(
+    ("second", "certain"),
+    [("Alder Ltd", True), ("Alder Ltd, continued", True), ("ALDER LTD", False)],
+)
+def test_every_page_must_show_the_name_in_the_same_way(second: str, certain: bool) -> None:
+    """The AI wrote the same name for both pages, whatever the second one shows."""
+    cell = {"printed": None, "label": None, "why_empty": "not_printed"}
+    fields = ("invoice_number", "invoice_date", "supplier", "customer", "currency")
+    invoice = {name: cell for name in (*fields, "subtotal", "tax", "total")}
+    invoice["supplier"] = cell | {"printed": "Alder Ltd", "why_empty": None}
+    invoice["invoice_number"] = cell | {"printed": "A-1001", "why_empty": None}
+    columns = dict.fromkeys(("description", "quantity", "unit_price", "amount"))
+    whole = {"invoices": [invoice | {"columns": columns, "lines": []}]}
+    reply = PageReply.model_validate(whole)
+    pages = [
+        ReadPage(number, " ".join(rows), page(*rows).places.words, reply)
+        for number, rows in enumerate(
+            (["Alder Ltd", "", "Invoice A-1001"], [second, "", "Invoice A-1001"]), start=1
+        )
+    ]
+    (found,) = assemble(pages, {2: "join"}).invoices
+    assert found.pages == (1, 2)
+    assert suppliers.is_certain(found.supplier) is certain
 
 
 # --- One answer --------------------------------------------------------------------------------
@@ -379,6 +409,30 @@ def test_a_covered_name_that_changed_is_asked_about_again(db: Connection, docume
     assert invoices(document)[0]["supplier"]["decision"]["by"] == "ana"
 
 
+def test_a_covered_one_never_outlives_the_answer(db: Connection, document: UUID) -> None:
+    read(db, document, named("Acme Ltd", "Acme Ltd", "Acme Ltd"))
+    accept(document, *invoices(document))
+
+    # The first page, with the answer, has no invoice any more.
+    whole = named("Acme Ltd", "Acme Ltd", "Acme Ltd")
+    without_answer = whole.model_copy(update={"invoices": whole.invoices[1:]})
+    read(db, document, without_answer)
+
+    assert open_suppliers(document) == [0, 1]
+    [lost] = get(f"/documents/{document}/results")["lost_corrections"]
+    assert lost["field"] == "supplier"
+
+    # The answer comes back with its value, and so does what rests on it.
+    read(db, document, whole)
+    assert open_suppliers(document) == []
+    # Once the lost answer is dismissed, nothing brings the others back.
+    read(db, document, without_answer)
+    path = f"/corrections/{lost['id']}"
+    assert client.delete(path, headers=headers()).status_code == 204
+    read(db, document, whole)
+    assert open_suppliers(document) == [0, 1, 2]
+
+
 # --- What it saves ------------------------------------------------------------------------------
 
 
@@ -404,7 +458,9 @@ def test_the_mixed_files_ask_once_for_each_name(
         accept(document, *group_of_one_name)
     assert len(same) == names
     assert waiting(document) == after - names
-    # Every name that was settled is the one on the page.
-    assert summarize({name: score(file.label(), result)}).silent.part == 0
+    # With every answer in it, no wrong value looks right. Every settled name is the one printed.
+    settled = results.load(db, document)
+    assert all(one.supplier.status == "confirmed" for one in settled.invoices)
+    assert summarize({name: score(file.label(), settled)}).silent.part == 0
     right = [one.supplier for one in file.label().invoices]
     assert [one["supplier"]["value"] for one in invoices(document)] == right

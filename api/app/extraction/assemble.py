@@ -42,6 +42,7 @@ def parts_of(page: ReadPage) -> list[Part]:
             extras=one.extras,
             checks=(one.rows,),
             agreed=agreed,
+            repeats_supplier=one.repeats_supplier,
         )
         for copied, one, agreed in zip(settled.reply.invoices, found, settled.agreed, strict=True)
     ]

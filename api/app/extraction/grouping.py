@@ -50,6 +50,8 @@ class Part:
     checks: tuple[Check, ...] = ()
     # Whether two readings of the page agree on every number. None when there is only one.
     agreed: bool | None = None
+    # Whether the page shows the supplier's name exactly as it was read.
+    repeats_supplier: bool = False
 
 
 def group(parts: Sequence[Part], choices: Mapping[int, Choice] | None = None) -> list[Invoice]:
@@ -248,7 +250,7 @@ def _merged(parts: Sequence[Part], name: str) -> Any:
         if value.value != best.value and not (isinstance(best.value, str) and _alike(value, best))
     ]
     if not others:
-        return suppliers.on_every_page(best, printed[1:]) if name == "supplier" else best
+        return _exact_supplier(best, parts) if name == "supplier" else best
     other = others[0]
     check = Check(
         name="same_on_every_page",
@@ -258,6 +260,18 @@ def _merged(parts: Sequence[Part], name: str) -> Any:
         f"says {other.printed}",
     )
     return best.model_copy(update={"checks": (*best.checks, check)})
+
+
+def _exact_supplier(best: PrintedValue[Any], parts: Sequence[Part]) -> Any:
+    others = [part for part in parts if part.page != _page(best)]
+    return suppliers.on_every_page(
+        best,
+        all(
+            getattr(part.invoice.supplier, "value", best.value) == best.value
+            and (part.repeats_supplier or not isinstance(part.invoice.supplier, PrintedValue))
+            for part in others
+        ),
+    )
 
 
 def _page(value: PrintedValue[Any]) -> int | None:

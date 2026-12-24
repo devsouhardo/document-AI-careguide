@@ -92,7 +92,8 @@ function nameIn(files: StoredDocument[], { id, filename, created_at: at }: Store
   if (!files.some((other) => other.id !== id && other.filename === filename)) return filename;
   // With seconds, because the same file is often uploaded again right away.
   const when = new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" });
-  return `${filename}, uploaded ${when}`;
+  // The time comes first, because a phone cuts off the end of a long name.
+  return `${when}, ${filename}`;
 }
 
 /** Every file that has been read, newest first. The API sends them in parts. */
