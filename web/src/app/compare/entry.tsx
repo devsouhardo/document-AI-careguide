@@ -1,7 +1,9 @@
 "use client";
 
-import { type ReactNode, useId } from "react";
+import { cn } from "cn";
+import { type ReactNode, useId, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import {
   type ComparedInvoice,
   type Comparison,
@@ -11,13 +13,17 @@ import {
   placeName,
   type Row,
   rowsOf,
+  type Seen,
   type Side,
   supplierOf,
   titleOf,
 } from "@/lib/comparisons";
 import { count } from "@/lib/documents";
+import { empty } from "@/lib/results";
+import { amountOf } from "@/lib/search";
 
-import { Values } from "./values";
+import { ToCheck } from "../result/to-check";
+import { Opener, pagesOf, Source, Values } from "./values";
 
 /** One invoice of one file. Every invoice is in exactly one entry. */
 export interface Spot {
@@ -91,55 +97,73 @@ export function Entry({
       : "Show both sides";
   // Without anything that differs, the question isn't pressing, so it is folded away too.
   const quiet = shown.length === 0;
+  const side = one.left ? "left" : "right";
+  const isAlone = !one.left || !one.right;
+  const heading = (
+    <Heading
+      data-left={one.left?.position}
+      data-right={one.right?.position}
+      tabIndex={-1}
+      aria-describedby={`${id}said`}
+      className="m-0 min-w-0 text-[0.9375rem] font-semibold wrap-anywhere"
+    >
+      <span id={`${id}title`}>{title}</span>{" "}
+      {supplier && <span className="font-normal text-muted-foreground">{supplier}</span>}
+    </Heading>
+  );
   return (
-    <article className="entry" data-found={one.status} aria-labelledby={`${id}title`}>
-      <Heading
-        data-left={one.left?.position}
-        data-right={one.right?.position}
-        tabIndex={-1}
-        aria-describedby={`${id}said`}
-      >
-        <span id={`${id}title`}>{title}</span>{" "}
-        {supplier && <span className="quiet">{supplier}</span>}
-      </Heading>
+    <article
+      data-found={one.status}
+      aria-labelledby={`${id}title`}
+      className="grid gap-2 bg-card px-4 py-3 sm:px-5"
+    >
+      {isAlone ? (
+        <Alone of={one} within={within} side={side}>
+          {heading}
+        </Alone>
+      ) : (
+        heading
+      )}
       {one.lines_compared > 0 && (
-        <p className="quiet">{count(one.lines_compared, "line")} compared too</p>
+        <p className={QUIET}>{count(one.lines_compared, "line")} compared too</p>
       )}
       {one.notes.map((note) => (
-        <p key={note} className="quiet">
+        <p key={note} className={QUIET}>
           {note}
         </p>
       ))}
       {one.reasons.length > 0 && (
-        <ul className="reasons">
+        <ul className="m-0 grid list-none gap-1 p-0 text-sm text-muted-foreground">
           {one.reasons.map((reason) => (
             <li key={reason}>{reason}</li>
           ))}
         </ul>
       )}
-      {shown.length > 0 && table(shown)}
+      {shown.length > 0 && !isAlone && table(shown)}
       {folded.length > 0 && (
         <details>
-          <summary>{summary}</summary>
-          {table(folded, true)}
+          <summary className="w-fit cursor-pointer rounded text-sm text-muted-foreground hover:text-foreground">
+            {summary}
+          </summary>
+          <div className="mt-2">{table(folded, true)}</div>
           {quiet && question}
         </details>
       )}
       {!(quiet && folded.length > 0) && question}
-      <div id={`${id}said`}>
+      <div id={`${id}said`} className="grid gap-2 empty:hidden">
         {said.map((pair) => (
-          <div key={`${pair.left}-${pair.right}`} className="said">
+          <div key={`${pair.left}-${pair.right}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
             <span>{inWords(pair, one, within)}</span>
             {within.current && (
-              <button
-                type="button"
-                className="plain"
+              <Button
+                variant="outline"
+                size="sm"
                 aria-disabled={busy}
                 aria-label={`Undo what you said about ${named(within, "left", pair.left)} and ${named(within, "right", pair.right)}`}
                 onClick={() => deciding.decide(pair.left, pair.right, null)}
               >
                 Undo
-              </button>
+              </Button>
             )}
             {within.current && <Failed problem={problem} pair={pair} />}
           </div>
@@ -160,7 +184,7 @@ function isAbout(one: Pair, other: Pair): boolean {
 function Failed({ problem, pair }: { problem: Problem | null; pair: Pair }) {
   if (!problem || !isAbout(problem, pair)) return null;
   return (
-    <p role="alert" className="problem">
+    <p role="alert" className="m-0 text-sm text-destructive">
       {problem.text}
     </p>
   );
@@ -223,9 +247,9 @@ function Question({
   }
   const away = left ? "right" : "left";
   return (
-    <div className="candidates">
-      <p>Which one is it on the {away}?</p>
-      <ul>
+    <div className="mt-1 text-sm">
+      <p className="m-0 font-medium">Which one is it on the {away}?</p>
+      <ul className="m-0 list-none divide-y divide-border p-0">
         {pairs.map((pair) => {
           const other = find(within, away, pair[away]);
           const what = other ? described(other) : named(within, away, pair[away]);
@@ -269,17 +293,95 @@ function Ask({
 }) {
   const id = useId();
   return (
-    <div className="ask" role="group" aria-labelledby={id}>
-      <p id={id}>{what}</p>
-      <div className="answers">
-        <button type="button" className="plain" aria-disabled={busy} onClick={() => say(true)}>
+    <div
+      role="group"
+      aria-labelledby={id}
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2 text-sm"
+    >
+      <p id={id} className="m-0 min-w-0 wrap-anywhere">
+        {what}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" aria-disabled={busy} onClick={() => say(true)}>
           {yes}
-        </button>
-        <button type="button" className="plain" aria-disabled={busy} onClick={() => say(false)}>
+        </Button>
+        <Button variant="outline" size="sm" aria-disabled={busy} onClick={() => say(false)}>
           {no}
-        </button>
+        </Button>
       </div>
       {children}
     </div>
+  );
+}
+
+const QUIET = "m-0 text-sm text-muted-foreground";
+
+/** An invoice of one file only, in one line. An empty second side would say nothing. */
+function Alone({
+  of: one,
+  within,
+  side,
+  children,
+}: {
+  of: ComparedInvoice;
+  within: Comparison;
+  side: Side;
+  children: ReactNode;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const id = useId();
+  const seen = one[side];
+  if (!seen) return children;
+  const { invoice_date: day, total } = seen;
+  const shown = total.place ? total : (IDENTITY.map((name) => seen[name]).find((value) => value.place) ?? total);
+  return (
+    <>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1 sm:grid-cols-[minmax(0,1fr)_7rem_9rem_7rem]">
+        {children}
+        <Fact name="Date" of={day} className="max-sm:row-start-2" />
+        <Fact name="Total" of={total} text={amountOf({ value: total.value, printed: total.printed ?? null })} className="text-right font-semibold" />
+        <div className="justify-self-end max-sm:row-start-2">
+          {(shown.place !== null || pagesOf(seen).length > 0) && (
+            <Opener
+              isOpen={isOpen}
+              panel={id}
+              place={shown.place}
+              onPress={() => setIsOpen(!isOpen)}
+            />
+          )}
+        </div>
+      </div>
+      {isOpen && (
+        <div className="sources">
+          <Source id={id} seen={shown} side={side} of={one} within={within} />
+        </div>
+      )}
+    </>
+  );
+}
+
+const IDENTITY = ["invoice_number", "supplier", "invoice_date"] as const;
+
+function Fact({
+  name,
+  of: seen,
+  text = seen.value,
+  className,
+}: {
+  name: string;
+  of: Seen;
+  text?: string | null;
+  className?: string;
+}) {
+  return (
+    <p className={cn("m-0 text-sm tabular-nums", className)}>
+      <span className="sr-only">{name}: </span>
+      {text ?? (
+        <span className="font-normal text-muted-foreground">
+          {name}: {empty(seen).toLowerCase()}
+        </span>
+      )}
+      {seen.status === "needs_review" && <ToCheck />}
+    </p>
   );
 }

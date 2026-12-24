@@ -81,7 +81,9 @@ Each decision is a row in `match_decisions` with who and when, also after it was
 
 `/compare` asks for two files, and `/compare?id=…` shows an answer. The parts are in [`web/src/app/compare/`](../web/src/app/compare/).
 
-- **Order:** different, in one file only, unsure, and what is the same folded away. The number compared is always at the top.
+- **What it is for** is said above the two files: checking a supplier's invoices against one's own list, for example.
+- **Order:** different, in one file only, unsure, and what is the same folded away. The number compared is always at the top, with how many ended each way.
+- **An invoice in one file only is one line**, under the name of its file, and opens to show its values. So a long list of them doesn't hide the differences.
 - **Unsure ones are grouped by why:** a value that looks different, several that fit, found in one file only, and last those where nothing looks different. The page says what unsure means, and links to the [review](review.md) of each file that has unconfirmed values.
 - **"Everything matches"** is only said when every invoice is matched, every part of both files was read, no column was left out and the answer is current.
 - **Each value opens its source** below it, with the same [picture or row](review.md) as the review. In an outdated answer a cell is shown without the rest of its row, which may have changed.
