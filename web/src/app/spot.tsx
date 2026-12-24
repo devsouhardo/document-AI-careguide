@@ -1,6 +1,9 @@
 "use client";
 
+import { ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+
+import { Button } from "@/components/ui/button";
 
 import {
   type Box,
@@ -21,32 +24,57 @@ export interface Spotted {
   /** Null when nothing was found on the page. */
   place: Place | null;
   pages: number[];
+  /** The part of the page to look in, when there is no spot. */
+  area?: Place | null;
   /** Gives the rest of the row in a spreadsheet. Without it, only the value's own cell is shown. */
   invoice?: Invoice;
   value?: Printed;
 }
 
 /** A value as it is in the file: the page with the spot marked, or the row with its cell. */
-export function Spot({ of: item, documentId }: { of: Spotted; documentId: string }) {
+export function Spot({
+  of: item,
+  documentId,
+  canZoom = false,
+}: {
+  of: Spotted;
+  documentId: string;
+  canZoom?: boolean;
+}) {
   if (item.place?.kind === "cell") return <Cells item={item} place={item.place} />;
   if (item.pages.length === 0) {
     return <p className="quiet">This value isn’t in the spreadsheet, so there is no cell to show.</p>;
   }
   // A new page starts at the value's own page again.
-  return <Pages key={item.key} item={item} documentId={documentId} />;
+  return <Pages key={item.key} item={item} documentId={documentId} canZoom={canZoom} />;
 }
 
-function Pages({ item, documentId }: { item: Spotted; documentId: string }) {
+const ZOOMS = [1, 1.5, 2, 3];
+
+function Pages({
+  item,
+  documentId,
+  canZoom,
+}: {
+  item: Spotted;
+  documentId: string;
+  canZoom: boolean;
+}) {
   const place = item.place?.kind === "page" ? item.place : null;
   const own = place?.page ?? item.pages[0] ?? 1;
   const [page, setPage] = useState(own);
   const box = page === own ? (place?.box ?? null) : null;
+  const area = page === own && item.area?.kind === "page" ? item.area.box : null;
+  const [zoom, setZoom] = useState(0);
   return (
     <figure className="spot">
       <figcaption>
         <span>
           Page {page}
-          {!place?.box && ". There is no exact spot for this, so here is the whole page"}
+          {!place?.box &&
+            (area
+              ? ". There is no exact spot for this. This invoice is framed"
+              : ". There is no exact spot for this, so here is the whole page")}
         </span>
         {item.pages.length > 1 &&
           item.pages.map((other) => (
@@ -60,13 +88,47 @@ function Pages({ item, documentId }: { item: Spotted; documentId: string }) {
               {other}
             </button>
           ))}
+        {canZoom && (
+          <span className="ml-auto flex gap-1">
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label="Make the page smaller"
+              disabled={zoom === 0}
+              onClick={() => setZoom(zoom - 1)}
+            >
+              <ZoomOut aria-hidden="true" className="size-4" />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label="Make the page larger"
+              disabled={zoom === ZOOMS.length - 1}
+              onClick={() => setZoom(zoom + 1)}
+            >
+              <ZoomIn aria-hidden="true" className="size-4" />
+            </Button>
+          </span>
+        )}
       </figcaption>
-      <Picture documentId={documentId} page={page} box={box} />
+      <Picture documentId={documentId} page={page} box={box} area={area} zoom={ZOOMS[zoom] ?? 1} />
     </figure>
   );
 }
 
-function Picture({ documentId, page, box }: { documentId: string; page: number; box: Box | null }) {
+function Picture({
+  documentId,
+  page,
+  box,
+  area,
+  zoom,
+}: {
+  documentId: string;
+  page: number;
+  box: Box | null;
+  area: Box | null;
+  zoom: number;
+}) {
   const { picture, problem, broken } = usePicture(documentId, page);
   const frame = useRef<HTMLDivElement>(null);
   const mark = useRef<HTMLDivElement>(null);
@@ -76,9 +138,10 @@ function Picture({ documentId, page, box }: { documentId: string; page: number; 
     // Only this frame moves, never the whole window.
     frame.current.scrollTo({
       left: offsetLeft + offsetWidth / 2 - frame.current.clientWidth / 2,
-      top: offsetTop + offsetHeight / 2 - frame.current.clientHeight / 2,
+      // An invoice is read from its top.
+      top: box ? offsetTop + offsetHeight / 2 - frame.current.clientHeight / 2 : offsetTop - 24,
     });
-  }, [box, picture]);
+  }, [box, area, zoom, picture]);
 
   if (problem) return <p role="alert">{problem}</p>;
   if (!picture) {
@@ -89,7 +152,6 @@ function Picture({ documentId, page, box }: { documentId: string; page: number; 
       </div>
     );
   }
-  const percent = (part: number) => `${part * 100}%`;
   return (
     <div
       ref={frame}
@@ -99,10 +161,18 @@ function Picture({ documentId, page, box }: { documentId: string; page: number; 
       role="region"
       aria-label="The page. Scroll to see more"
     >
-      <div style={{ aspectRatio: `${picture.width} / ${picture.height}` }}>
+      <div
+        style={
+          {
+            aspectRatio: `${picture.width} / ${picture.height}`,
+            "--zoom": zoom,
+          } as React.CSSProperties
+        }
+      >
         {/* The link changes every time, so there is nothing for Next.js to optimize. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={picture.url} alt={`Page ${page} of the file`} onError={broken} />
+        <img src={picture.url} alt={`Page ${page} of the file`} onError={broken} className="dark:brightness-90" />
+        {!box && area && <div ref={mark} className="area" data-testid="area" style={at(area)} />}
         {box && (
           <div
             // Drawn again for every question, also on the same page.
@@ -110,17 +180,22 @@ function Picture({ documentId, page, box }: { documentId: string; page: number; 
             ref={mark}
             className="mark"
             data-testid="mark"
-            style={{
-              left: percent(box.left),
-              top: percent(box.top),
-              width: percent(box.right - box.left),
-              height: percent(box.bottom - box.top),
-            }}
+            style={at(box)}
           />
         )}
       </div>
     </div>
   );
+}
+
+function at({ left, top, right, bottom }: Box) {
+  const percent = (part: number) => `${part * 100}%`;
+  return {
+    left: percent(left),
+    top: percent(top),
+    width: percent(right - left),
+    height: percent(bottom - top),
+  };
 }
 
 /** The row the value is in, with its cell marked. */

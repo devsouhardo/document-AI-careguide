@@ -30,7 +30,7 @@ test("a visitor gets from the start to a flagged value, and puts the demo back",
   await expect(question(page)).toBeFocused();
   await expect(page.getByRole("img", { name: /^Page \d+ of the file$/ })).toBeVisible();
   const before = await left(page).textContent();
-  await page.keyboard.press("a");
+  await page.keyboard.press("y");
   await expect(left(page)).not.toHaveText(before ?? "");
   await page.goto("/");
   await expect(start).toBeVisible();

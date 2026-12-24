@@ -1,21 +1,24 @@
 "use client";
 
+import { cn } from "cn";
 import Link from "next/link";
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { QUESTIONS_WAIT } from "@/lib/documents";
 import { COLUMNS, empty, entries, type Suggestion } from "@/lib/results";
 
 import type { Item } from "./questions";
-import { whichOne, wordingOf } from "./wording";
+import { HOW, thingOf, whichOne, wordingOf } from "./wording";
 
 export interface Answers {
   accept: () => void;
   /** Null says that nothing is printed. */
   fix: (value: string | null) => void;
   skip: () => void;
-  /** Look at one value of a joint question on its own. */
+  /** Go back to the one before. Null when there is none. */
+  previous: (() => void) | null;
+  /** Ask about one value of a joint question on its own. */
   choose: (item: Item) => void;
   /** Put an agent's value in place of this one. */
   take: (suggestion: Suggestion) => void;
@@ -24,7 +27,7 @@ export interface Answers {
 
 /**
  * One question with its reason. It takes the focus when it appears, so that a screen reader reads
- * it, and the keys A, F and S work. The buttons do the same.
+ * it, and the keys Y, E, S and P work. The buttons do the same, and stay at the same place.
  */
 export function Question({
   item,
@@ -34,10 +37,24 @@ export function Question({
   accept,
   fix,
   skip,
+  previous,
+  isInside,
+  looked,
+  look: show,
   choose,
   take,
   dismiss,
-}: { item: Item; documentId: string; busy: boolean; problem: string | null } & Answers) {
+}: {
+  item: Item;
+  documentId: string;
+  busy: boolean;
+  problem: string | null;
+  /** Whether `previous` leads back to the joint question that this value is part of. */
+  isInside: boolean;
+  /** The invoice of a joint question whose page is shown. */
+  looked: Item | null;
+  look: (item: Item) => void;
+} & Answers) {
   const id = useId();
   const group = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -46,6 +63,8 @@ export function Question({
   const { field, value } = item;
   const wording = item.open ? wordingOf(item) : null;
   const canFix = Boolean(value) && field !== "line_items";
+  // What is shown then says how many there are, and the values are below.
+  const isLines = item.together !== undefined && item.together[0]?.field !== "supplier";
   const which = whichOne(item);
   const suggestions = item.suggestions ?? [];
   // Values that this answer covers, but for which an agent suggests something else.
@@ -56,7 +75,7 @@ export function Question({
     if (document.activeElement?.closest(".everything")) return;
     group.current?.focus({ preventScroll: true });
     // The place in the file is shown together with its question, so both have to be in sight.
-    const both = group.current?.parentElement;
+    const both = group.current?.closest(".review");
     const top = both?.getBoundingClientRect().top ?? 0;
     if (top < 0 || top > window.innerHeight / 2) both?.scrollIntoView();
   }, []);
@@ -74,7 +93,11 @@ export function Question({
     setFixing(false);
     group.current?.focus();
   };
+  const isNothing = value?.kind === "empty" && value.reason === "not_printed";
+  // Also works after the page was scrolled or another one was chosen, but not in the list below.
   const keys = (event: KeyboardEvent) => {
+    const at = event.target instanceof Element ? event.target : null;
+    if (at !== document.body && !group.current?.closest(".review")?.contains(at)) return;
     if (fixing) {
       if (event.key === "Escape") stop();
       return;
@@ -83,11 +106,22 @@ export function Question({
     if (event.repeat) return event.preventDefault();
     if (event.ctrlKey || event.metaKey || event.altKey || busy) return;
     const key = event.key.toLowerCase();
-    const act = { a: item.open ? accept : undefined, f: canFix ? begin : undefined, s: skip }[key];
+    const act = {
+      y: item.open ? accept : undefined,
+      e: canFix ? begin : looked ? () => choose(looked) : undefined,
+      s: skip,
+      p: previous ?? undefined,
+      // Never an answer, only a way on. A button takes it for itself.
+      enter: item.open || at?.closest("button, a, summary") ? undefined : skip,
+    }[key];
     if (!act) return;
     event.preventDefault();
     act();
   };
+  useEffect(() => {
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  });
 
   const isTyping = wording?.isTyping;
   const keep = wording && (
@@ -95,11 +129,11 @@ export function Question({
       key="keep"
       type="button"
       className={isTyping ? "plain" : undefined}
-      aria-keyshortcuts="A"
+      aria-keyshortcuts="Y"
       disabled={busy}
       onClick={accept}
     >
-      {wording.yes} <kbd>A</kbd>
+      {wording.yes} <kbd>Y</kbd>
     </button>
   );
   const type = canFix && (
@@ -107,11 +141,23 @@ export function Question({
       key="type"
       type="button"
       className={isTyping ? undefined : "plain"}
-      aria-keyshortcuts="F"
+      aria-keyshortcuts="E"
       disabled={busy}
       onClick={begin}
     >
-      {wording?.no ?? "Change it"} <kbd>F</kbd>
+      {wording?.no ?? "Change it"} <kbd>E</kbd>
+    </button>
+  );
+  const one = looked && (
+    <button
+      key="one"
+      type="button"
+      className="plain"
+      aria-keyshortcuts="E"
+      disabled={busy}
+      onClick={() => choose(looked)}
+    >
+      No, not for {looked.where.toLowerCase()} <kbd>E</kbd>
     </button>
   );
 
@@ -123,40 +169,46 @@ export function Question({
       tabIndex={-1}
       aria-labelledby={`${id}name ${id}value`}
       aria-describedby={`${id}look ${id}why`}
-      onKeyDown={keys}
     >
       {which && <p className="which">{which}</p>}
-      <h2 id={`${id}name`}>{wording?.question ?? item.name}</h2>
+      <h2 id={`${id}name`}>
+        {fixing ? `What is the ${thingOf(item)}?` : (wording?.question ?? item.name)}
+      </h2>
       {fixing ? (
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            if (!busy) fix(text);
+            if (!busy && text.trim()) fix(text);
           }}
         >
-          <label htmlFor={`${id}fix`}>The right value</label>
+          <label htmlFor={`${id}fix`}>The right {thingOf(item)}</label>
           <input
             ref={input}
             id={`${id}fix`}
             value={text}
             autoComplete="off"
-            aria-describedby={problem ? `${id}problem` : undefined}
+            aria-describedby={`${id}how ${problem ? `${id}problem` : ""}`}
             onChange={(event) => setText(event.target.value)}
           />
-          <div className="answers">
-            <button type="submit" disabled={busy}>
+          <p id={`${id}how`} className="how">
+            {HOW[field ?? ""]}
+          </p>
+          <div className="answers bar">
+            <button type="submit" disabled={busy || !text.trim()}>
               Save <kbd>Enter</kbd>
             </button>
-            <button type="button" className="plain" disabled={busy} onClick={() => fix(null)}>
-              Nothing is printed
-            </button>
-            <button type="button" className="plain" onClick={stop}>
+            {!isNothing && (
+              <button type="button" className="plain" disabled={busy} onClick={() => fix(null)}>
+                Nothing is printed
+              </button>
+            )}
+            <button type="button" className="aside" onClick={stop}>
               Cancel <kbd>Esc</kbd>
             </button>
           </div>
         </form>
       ) : (
-        <p id={`${id}value`} className={value?.kind === "empty" ? "value quiet" : "value"}>
+        <p id={`${id}value`} className={cn("value", value?.kind === "empty" && "quiet", isLines && "sum")}>
           {item.shown}
         </p>
       )}
@@ -180,7 +232,7 @@ export function Question({
       )}
       {item.together &&
         (item.together[0]?.field === "supplier" ? (
-          <Invoices items={item.together} choose={choose} />
+          <Invoices items={item.together} looked={looked} look={show} />
         ) : (
           <Lines item={item} choose={choose} />
         ))}
@@ -197,7 +249,7 @@ export function Question({
         ) : (
           <p>Not confirmed yet. {QUESTIONS_WAIT}</p>
         )}
-        {suggestions.length > 0 && <p>An agent suggests something else. It is below the answers</p>}
+        {suggestions.length > 0 && <p>An agent suggests something else. Its reason is with it</p>}
       </div>
       {others.length > 0 && (
         <div className="suggested">
@@ -219,17 +271,29 @@ export function Question({
         </p>
       )}
       {!fixing && (
-        <div className="answers">
-          {isTyping ? [type, keep] : [keep, type]}
+        <div className="answers bar">
+          {item.open && (isTyping ? [type, keep] : [keep, type, one])}
           <button
             type="button"
-            className="plain"
-            aria-keyshortcuts="S"
+            className={item.open ? "aside" : undefined}
+            aria-keyshortcuts={item.open ? "S" : "Enter"}
             disabled={busy}
             onClick={skip}
           >
-            {item.open ? "Skip" : "Go on"} <kbd>S</kbd>
+            {item.open ? "Skip for now" : "Go on"} <kbd>{item.open ? "S" : "Enter"}</kbd>
           </button>
+          {!item.open && type}
+          {previous && (
+            <button
+              type="button"
+              className="aside previous"
+              aria-keyshortcuts="P"
+              disabled={busy}
+              onClick={previous}
+            >
+              {isInside ? "Back to all" : "Previous"} <kbd>P</kbd>
+            </button>
+          )}
         </div>
       )}
       {!fixing &&
@@ -320,13 +384,26 @@ function Suggested({
   );
 }
 
-/** The invoices that the answer covers. Each is a button, to look at it or fix it alone. */
-function Invoices({ items, choose }: { items: Item[]; choose: (item: Item) => void }) {
+/** The invoices that the answer covers. Each is a button that shows its page, with the spot marked. */
+function Invoices({
+  items,
+  looked,
+  look,
+}: {
+  items: Item[];
+  looked: Item | null;
+  look: (item: Item) => void;
+}) {
   return (
     <ul className="covers" aria-label="Your answer covers">
       {items.map((item) => (
         <li key={item.key}>
-          <button type="button" className="plain" onClick={() => choose(item)}>
+          <button
+            type="button"
+            className="plain"
+            aria-pressed={item.key === looked?.key}
+            onClick={() => look(item)}
+          >
             {item.where}
             {item.place?.kind === "page" && `, page ${item.place.page}`}
           </button>

@@ -107,7 +107,7 @@ export async function clear(page: Page) {
     const before = await left(page).textContent();
     const [open] = before?.match(/\d+/) ?? ["0"];
     await expect(question(page)).toBeFocused();
-    await page.keyboard.press("a");
+    await page.keyboard.press("y");
     if (open === "1") break;
     await expect(left(page)).not.toHaveText(before ?? "");
   }

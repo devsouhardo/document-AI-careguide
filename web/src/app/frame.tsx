@@ -22,7 +22,7 @@ const WIDTHS = { text: "max-w-3xl", list: "max-w-6xl", wide: "max-w-7xl", full: 
  * The head of every page, and its content once the person is signed in.
  *
  * The links are at the top on a computer, and in reach of the thumb on a phone. While questions are
- * answered there, that place belongs to the answers, and the links are signs in the head.
+ * answered there, the whole screen belongs to them, and the way back is above the question.
  */
 export function Frame({
   children,
@@ -36,7 +36,7 @@ export function Frame({
   const isAnswering = here === "/review";
   return (
     <>
-      <header className="flex h-16 items-center justify-between px-4 sm:px-6 lg:sticky lg:top-0 lg:z-20 lg:h-14 lg:gap-8 lg:border-b lg:border-border lg:bg-background/85 lg:backdrop-blur-md">
+      <header className={cn(isAnswering && "max-sm:hidden", "flex h-16 items-center justify-between px-4 sm:px-6 lg:sticky lg:top-0 lg:z-20 lg:h-14 lg:gap-8 lg:border-b lg:border-border lg:bg-background/85 lg:backdrop-blur-md")}>
         <Link
           href="/"
           className="flex items-center gap-2.5 rounded-lg font-semibold tracking-tight text-foreground no-underline"

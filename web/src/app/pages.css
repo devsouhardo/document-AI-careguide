@@ -134,18 +134,35 @@ main h1 {
 
 .review {
   display: grid;
-  gap: 1rem;
+  gap: 0.75rem;
+}
+
+.panel {
+  min-width: 0;
+  background: var(--card);
+  border-radius: 1.25rem;
+  box-shadow: var(--sheet);
 }
 
 .how-far {
+  padding: 1rem 1.25rem 0;
+}
+
+.how-far p {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.how-far > div {
   height: 0.25rem;
-  margin-bottom: 1rem;
   overflow: hidden;
   background: var(--soft);
   border-radius: 1rem;
 }
 
-.how-far > div {
+.how-far > div > div {
   height: 100%;
   background: var(--ink);
   border-radius: inherit;
@@ -153,49 +170,87 @@ main h1 {
   transition: transform 400ms var(--ease-out);
 }
 
-/* On a phone the page is above the question, and the answers stay in reach of the thumb. */
-@media (max-width: 59.99rem) {
-  .review .spot {
-    order: -1;
-  }
+/* The page and the question fill the window, and only the text of the question scrolls. So the
+   answers are always at the same place. The question comes first for a screen reader. */
+.review {
+  display: flex;
+  flex-direction: column;
+  /* What is above it: the way back, and the head where there is one. */
+  height: max(30rem, 100dvh - 4.5rem);
+}
 
-  .review .question {
-    position: sticky;
-    bottom: max(0.75rem, env(safe-area-inset-bottom));
-    z-index: 10;
-  }
-
-  /* This one is so high that it would cover the lines it asks about. */
-  .review .question:has(.lines) {
-    position: static;
-  }
-
-  .question > .answers button {
-    flex: 1 1 auto;
-    min-height: 3rem;
+@media (min-width: 40rem) {
+  .review {
+    height: max(30rem, 100dvh - 8.5rem);
   }
 }
 
-/* The question comes first for a screen reader. On a wide screen the page is to its left. */
+.panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.panel .question {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* On a wide screen the page is to the left. */
 @media (min-width: 60rem) {
   .review {
-    grid-template-columns: minmax(0, 1fr) 24rem;
-    gap: 2rem;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) clamp(24rem, 28%, 32rem);
+    gap: 1.25rem;
+    height: max(32rem, 100dvh - 12rem);
   }
 
-  .review .question {
+  .panel {
     grid-row: 1;
     grid-column: 2;
-    align-self: start;
+  }
+
+  .review .spot {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .review .paper,
+  .review .paper[data-whole="true"] {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+    overflow: auto;
+    aspect-ratio: auto;
+  }
+
+  .review .paper > div,
+  .review .paper[data-whole="true"] > div {
+    width: calc(clamp(48rem, 100%, 72rem) * var(--zoom, 1));
+    margin: 0 auto;
   }
 }
 
 .question {
-  padding: 1.25rem;
-  background: var(--card);
-  border-radius: 1.25rem;
-  box-shadow: var(--sheet);
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 1.25rem 0;
+}
+
+/* Only what is new moves. The answers stay where they are. */
+.question > :not(.bar, form) {
+  flex: none;
   animation: enter 300ms var(--ease-out) backwards;
+}
+
+/* What is typed takes the place of the value, and the reasons stay in sight. */
+.question form {
+  display: contents;
 }
 
 .question:focus {
@@ -207,9 +262,9 @@ main h1 {
 }
 
 .question h2 {
-  margin: 0.125rem 0 0.5rem;
-  font-size: 1.125rem;
-  line-height: 1.35;
+  margin: 0.125rem 0 0.75rem;
+  font-size: 1.25rem;
+  line-height: 1.3;
 }
 
 .question .which {
@@ -219,20 +274,26 @@ main h1 {
 }
 
 .question .value {
-  font-size: 1.625rem;
+  font-size: 2rem;
+  line-height: 1.2;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 
+.question .value.sum {
+  font-size: 1.125rem;
+}
+
 .question .look {
-  margin-top: 0.375rem;
+  margin-top: 0.5rem;
   font-size: 0.9375rem;
 }
 
 .question .why {
-  margin: 0.875rem 0 1.125rem;
+  margin: 0.875rem 0 1rem;
   padding-top: 0.75rem;
+  font-size: 0.875rem;
   color: var(--quiet);
   border-top: 1px solid var(--line);
 }
@@ -295,18 +356,36 @@ main h1 {
   min-height: 2.75rem;
 }
 
+.covers [aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+@media (pointer: fine) {
+  .covers button {
+    min-height: 2.25rem;
+    padding-block: 0.25rem;
+  }
+}
+
 .covered {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
 .covered:not(:empty) {
-  margin-bottom: 1rem;
+  margin: 0.75rem 1.25rem 0;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  background: var(--soft);
+  border-radius: 0.5rem;
 }
 
 /* What an agent says. Its text stays inside, whatever marks are stacked on its letters. */
 .suggested {
-  margin: 1rem 0;
+  /* It is seen with the question, although Tab reaches it after the person's own answers. */
+  order: 1;
+  margin: 0 0 1rem;
   padding: 0.75rem;
   overflow: hidden;
   overflow-wrap: anywhere;
@@ -350,10 +429,6 @@ main h1 {
   padding-inline: 0.5rem;
 }
 
-.suggested:last-child {
-  margin-bottom: 0;
-}
-
 .suggested .covers {
   margin-bottom: 0;
 }
@@ -375,6 +450,16 @@ main h1 {
   border-radius: 0.5rem;
 }
 
+.question .how {
+  margin-top: -0.375rem;
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.question .how:empty {
+  display: none;
+}
+
 .answers {
   display: flex;
   flex-wrap: wrap;
@@ -385,22 +470,98 @@ main h1 {
   min-height: 2.75rem;
 }
 
-.question > .answers button {
-  padding-inline: 0.75rem;
-  white-space: nowrap;
-}
-
 .answers .plain {
   color: var(--ink);
   background: var(--card);
   border: 1px solid var(--line);
 }
 
+/* The answers to a question. The first is the usual one, always as wide and at the same place. */
+.answers.bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: 3rem 3rem 2.75rem;
+  grid-template-columns: 1fr 1fr;
+  order: 2;
+  margin: auto -1.25rem 0;
+  padding: 0.875rem 1.25rem;
+  background: var(--card);
+  border-top: 1px solid var(--line);
+}
+
+/* Text that goes on below the answers fades out. */
+.answers.bar::before {
+  position: absolute;
+  inset: auto 0 100%;
+  height: 1.5rem;
+  content: "";
+  background: linear-gradient(transparent, var(--card));
+  pointer-events: none;
+}
+
+.answers.bar button {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 0.5rem;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+
+.answers.bar .aside {
+  grid-row: 3;
+  grid-column: 2;
+  font-size: 0.875rem;
+  color: var(--quiet);
+  background: none;
+}
+
+.answers.bar .aside:hover {
+  color: var(--ink);
+  background: var(--soft);
+}
+
+.answers.bar .previous {
+  grid-column: 1;
+}
+
+/* Beside each other, so that more of the page and the question stays in sight. */
+@media (max-width: 59.99rem) {
+  .answers.bar {
+    grid-template-rows: 3rem 2.75rem;
+    gap: 0.25rem 0.5rem;
+    padding-block: 0.75rem max(0.25rem, env(safe-area-inset-bottom));
+  }
+
+  .answers.bar button:not(.aside) {
+    grid-row: 1;
+    grid-column: auto;
+  }
+
+  .answers.bar button:not(.aside):only-of-type,
+  .answers.bar:not(:has(.plain)) button:not(.aside) {
+    grid-column: 1 / -1;
+  }
+
+  .answers.bar .aside {
+    grid-row: 2;
+  }
+}
+
 kbd {
-  margin-left: 0.25rem;
+  min-width: 1.375rem;
+  padding: 0 0.375rem;
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 400;
+  line-height: 1.375rem;
+  text-align: center;
+  border: 1px solid color-mix(in srgb, currentcolor 35%, transparent);
+  border-radius: 0.25rem;
 }
 
 /* A phone has no such keys. */
@@ -452,7 +613,7 @@ kbd {
 .paper > div {
   position: relative;
   /* Large enough to read on a phone too, where it scrolls to the spot. */
-  width: max(100%, 48rem);
+  width: calc(max(100%, 48rem) * var(--zoom, 1));
 }
 
 /* Room for a page of paper, upright or on its side. Only a longer one, such as a till receipt,
@@ -466,13 +627,21 @@ kbd {
 }
 
 .paper[data-whole="true"] > div {
-  width: 100%;
+  width: calc(100% * var(--zoom, 1));
 }
 
 .paper img {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* One of several invoices on a page. It says where to look, not what was found. */
+.area {
+  position: absolute;
+  outline: 2px solid #7a5a00b3;
+  outline-offset: 0.75rem;
+  border-radius: 0.25rem;
 }
 
 /* A stroke of a highlighter. The page is always white, so these colors don't change in the dark. */
@@ -530,16 +699,74 @@ kbd {
   outline-offset: -2px;
 }
 
-.end h2:focus {
-  outline: none;
+/* On a phone the page is above the question, and the answers stay in reach of the thumb. */
+@media (max-width: 59.99rem) {
+  .review .spot {
+    order: -1;
+  }
+
+  /* Leaves room for the question and its value above the answers. */
+  .review .paper {
+    height: 28dvh;
+  }
+
+  .review .paper[data-whole="true"] {
+    height: 34dvh;
+    overflow: auto;
+    aspect-ratio: auto;
+  }
+
+  .how-far {
+    padding-top: 0.75rem;
+  }
+
+  .question {
+    padding-top: 0.625rem;
+  }
+
+  .question h2 {
+    margin-bottom: 0.375rem;
+    font-size: 1.125rem;
+  }
+
+  .question .look {
+    margin-top: 0.25rem;
+  }
+
+  .covered:not(:empty) {
+    margin-top: 0.5rem;
+    padding: 0;
+    font-size: 0.8125rem;
+    background: none;
+  }
+
+  .review .covers {
+    margin: 0.5rem 0;
+  }
+
+  .lines {
+    margin-block: 0.25rem;
+  }
+
+  .spot figcaption {
+    font-size: 0.8125rem;
+  }
+
+  .question .value {
+    font-size: 1.5rem;
+  }
 }
 
 .everything {
-  margin-top: 1.5rem;
+  margin-top: 0.875rem;
 }
 
 .everything summary {
-  color: var(--accent);
+  width: fit-content;
+  padding: 0.375rem 0.75rem;
+  font-size: 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
   cursor: pointer;
 }
 

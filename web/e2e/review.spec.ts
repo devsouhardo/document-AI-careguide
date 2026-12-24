@@ -21,14 +21,14 @@ test("the 5-page file is cleared with the keyboard alone", async ({ person, page
   await page.keyboard.press("s");
   await expect(question(page)).toBeFocused();
   // Escape leaves the value as it was.
-  await page.keyboard.press("f");
-  await expect(page.getByLabel("The right value")).toBeFocused();
+  await page.keyboard.press("e");
+  await expect(page.getByLabel(/^The right /)).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(question(page)).toBeFocused();
 
   for (;;) {
     const before = await left(page).textContent();
-    await page.keyboard.press("a");
+    await page.keyboard.press("y");
     await expect(page.getByRole("status")).not.toHaveText(before ?? "");
     if (await page.getByRole("heading", { name: /You skipped/ }).isVisible()) break;
     await expect(question(page)).toBeFocused();
@@ -96,7 +96,7 @@ test("lines without headings are one question, and one value of it can be fixed"
   await page.keyboard.press("Enter");
   await expect(question(page).getByRole("heading", { level: 2 })).toHaveText("Is this the right quantity?");
   await expect(question(page)).toBeFocused();
-  await page.keyboard.press("f");
+  await page.keyboard.press("e");
   await page.keyboard.type("8");
   await page.keyboard.press("Enter");
   await expect(joint).toBeVisible();
@@ -104,7 +104,7 @@ test("lines without headings are one question, and one value of it can be fixed"
   await expect(question(page)).toContainText("5 values in 2 lines");
   await expect(left(page)).toHaveText(total ?? "");
 
-  await page.keyboard.press("a");
+  await page.keyboard.press("y");
   await expect(left(page)).not.toHaveText(total ?? "");
   await page.reload();
   await page.getByText("All values").click();
@@ -253,6 +253,9 @@ test("the same supplier is asked about once, and says which invoices the answer 
   // One of them can be looked at alone, and skipping it goes back to the question.
   await covers.nth(2).focus();
   await page.keyboard.press("Enter");
+  await expect(page.getByText("Page 9", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("mark")).toBeInViewport();
+  await page.keyboard.press("e");
   await expect(question(page)).toContainText("Invoices 1, 2 and 9 have the same name");
   await expect(page.getByText("Page 9", { exact: true })).toBeVisible();
   await person.step("one of them alone", async () => {});
@@ -261,7 +264,7 @@ test("the same supplier is asked about once, and says which invoices the answer 
   await expect(question(page)).toBeFocused();
 
   const before = Number((await left(page).textContent())?.match(/\d+/)?.[0]);
-  await page.keyboard.press("a");
+  await page.keyboard.press("y");
   await person.step("after the answer", async () => {
     await expect(page.getByText("Invoices 1, 2, 7 and 9: “Alder Stationery Ltd” is settled")).toBeVisible();
     await expect(left(page)).toHaveText(`${before - 1} questions left`);
@@ -282,8 +285,8 @@ test("the same supplier is asked about once, and says which invoices the answer 
   // Another answer about the first asks about the others again.
   await row(1).click();
   await expect(question(page)).toContainText("Your answer also settled invoices 2, 7 and 9");
-  await page.keyboard.press("f");
-  await expect(page.getByLabel("The right value")).toBeFocused();
+  await page.keyboard.press("e");
+  await expect(page.getByLabel(/^The right /)).toBeFocused();
   await page.keyboard.type("Alder Paper");
   await page.keyboard.press("Enter");
   await expect(left(page)).toHaveText(`${before} questions left`);
