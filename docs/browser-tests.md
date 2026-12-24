@@ -26,4 +26,4 @@ Everything is the real thing (website, API, database, storage, queue and worker)
 | [`demo.spec.ts`](../web/e2e/demo.spec.ts) | Getting from the first screen of the demo to a flagged value, putting the demo back, uploading a sample, and in light and dark |
 | [`agent.spec.ts`](../web/e2e/agent.spec.ts) | An agent uploads and suggests with a full key, and the person accepts or dismisses by keyboard |
 
-The saved replies prove that the parts fit together, not that Google still answers the same. The [live check](deploy.md) after each deployment covers that.
+The saved replies prove that the parts fit together, not that Google still answers the same. The [live check](deploy.md#the-check-after-each-deployment) after each deployment covers that.

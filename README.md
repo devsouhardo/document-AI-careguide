@@ -34,6 +34,7 @@ The website is at <http://localhost:3000> and the API at <http://localhost:8000/
 | `make typecheck` | Check types |
 | `make test` | Run the tests (starts the database) |
 | `make e2e` | Test the main paths in a real browser, see [`docs/browser-tests.md`](docs/browser-tests.md) |
+| `make live-check` | Upload one scan to the live site and check [what it reads](docs/deploy.md#the-check-after-each-deployment) |
 | `make build` | Build the static website into `web/out` |
 | `make planted` | Plant mistakes and count what the checks notice |
 | `make grouping` | Count how the pages of mixed files are grouped |

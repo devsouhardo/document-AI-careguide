@@ -11,7 +11,21 @@ A push to `main` runs every check, then deploys. If any check fails, the deploy 
 | Files | A private Cloud Storage bucket | [`infra/setup.sh`](../infra/setup.sh) |
 | Database | Neon, Postgres 17, in the same area as the API | Neon console |
 
-The order is: build one image, update the job, migrate the database, read one drawn page with Document AI, deploy the API, put [the demo](demo.md) back as it was, ask `/ready` whether the database and bucket answer, then deploy the website. A failed migration stops everything after it, and the old API keeps running. A migration must therefore also work with the API version before it.
+The order is: build one image, update the job, migrate the database, read one drawn page with Document AI, deploy the API, put [the demo](demo.md) back as it was, ask `/ready` whether the database and bucket answer, then deploy the website and [check it](#the-check-after-each-deployment). A failed migration stops everything after it, and the old API keeps running. A migration must therefore also work with the API version before it.
+
+## The check after each deployment
+
+Saved replies can't show that a real key, bucket or service has stopped working. So the last job, "Read a new scan on the live site", does what a person does: it signs in, uploads one page, waits for the result and compares the total with the printed one. [`check.spec.ts`](../web/e2e/live/check.spec.ts) draws the page with another total each time, so no saved answer can pass for a new one. Then it deletes the file. It has a Clerk [test account](demo.md#everyone-shares-one-account) of its own.
+
+| What happened | "Read a new scan" | "The live site works" |
+| --- | --- | --- |
+| The right total was read | Passed | Passed |
+| Anything is broken, such as a key that Google refuses | Failed, and so is the deployment | Skipped |
+| A limit of the day or month is used up | Passed, with the warning "The live site was not checked" | Skipped, so nothing claims that the site works |
+
+A deployment reads two pages with Document AI, one here and one before the API is deployed. Both count towards the 900 a month. If Document AI fails, the first one stops the deployment, so the second isn't tried again and again.
+
+`make live-check` runs it by hand, and `SITE_ORIGIN=http://localhost:3000 make live-check` against your own machine.
 
 ## Limits on cost
 
