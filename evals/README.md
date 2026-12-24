@@ -54,7 +54,7 @@ Upload a file from `fixtures/` that has an `.answers.json`, wait until it is don
 doppler run --config prd -- make live-report DOCUMENT=the-id
 ```
 
-It only reads the live database, and saves when the first and last task of each stage was done, the AI requests, every page's outcome and every mistake in `runs/`. The first one is [15 pages on 23 December 2026](runs/live-2026-12-23-mixed-15.md). The same file was read [twice more](runs/live-2026-12-23-again.md) after changes.
+It only reads the live database, and saves when the first and last task of each stage was done, the AI requests, every page's outcome and every mistake in `runs/`. The first one is [15 pages on 23 December 2026](runs/live-2026-12-23-mixed-15.md). The same file was read [twice more](runs/live-2026-12-23-again.md) after changes, and [twice again](runs/live-2026-12-24-limits.md) after the wait for Google's limit got shorter.
 
 ## One question, answered
 
