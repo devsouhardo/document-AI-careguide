@@ -17,12 +17,22 @@ import { type Item, itemsOf, nextOpen } from "./questions";
 const newsIn = (data: DocumentStatus) => nextLook([data]);
 
 export function ReviewView() {
-  const id = useSearchParams().get("id");
+  const params = useSearchParams();
+  const id = params.get("id");
   if (!id) return <p role="alert">This address names no file.</p>;
-  return <Review key={id} id={id} />;
+  const [invoice, field] = [params.get("invoice"), params.get("field")];
+  const line = Number(params.get("line")) || undefined;
+  const isStart = (item: Item) =>
+    item.invoice?.id === invoice && item.field === field && item.line === line;
+  return <Review key={`${params}`} id={id} isStart={isStart} />;
 }
 
-function Review({ id }: { id: string }) {
+/** `isStart` finds the value that the address names, such as one that was searched for. */
+interface Start {
+  isStart: (item: Item) => boolean;
+}
+
+function Review({ id, isStart }: { id: string } & Start) {
   const file = usePolled<DocumentStatus>(`/documents/${encodeURIComponent(id)}/status`, newsIn);
   if (file.problem) return <p role="alert">{noSuchFile(file.problem)}</p>;
   if (!file.data) {
@@ -32,21 +42,29 @@ function Review({ id }: { id: string }) {
       </p>
     );
   }
-  return <Questions file={file.data} reconnecting={file.reconnecting} />;
+  return <Questions file={file.data} reconnecting={file.reconnecting} isStart={isStart} />;
 }
 
-function Questions({ file, reconnecting }: { file: DocumentStatus; reconnecting: boolean }) {
+function Questions({
+  file,
+  reconnecting,
+  isStart,
+}: { file: DocumentStatus; reconnecting: boolean } & Start) {
   const api = useApi();
   const done = file.pages.filter((page) => page.state === "done").length;
   const results = useResults(file.id, `${file.status} ${done}`);
   const items = useMemo(() => (results.data ? itemsOf(results.data) : []), [results.data]);
   const [chosen, setChosen] = useState<string | null>(null);
+  const [started, setStarted] = useState(false);
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   // Without a choice, or when the chosen one is gone, the first open question.
-  const item = items.find((one) => one.key === chosen) ?? nextOpen(items, null, skipped);
+  const item =
+    items.find((one) => (started ? one.key === chosen : isStart(one))) ??
+    nextOpen(items, null, skipped);
+  if (item && !started) setStarted(true);
   const open = items.filter((one) => one.open && !one.askedIn).length;
   // Remembered, so that the question stays when another one before it opens.
   if (item && item.key !== chosen) setChosen(item.key);

@@ -37,6 +37,7 @@ CASES = {
     extraction.CHECK_AGAIN: Case("pages"),
     extraction.REREAD_HARD: Case("pages", pays=True),
     files.BUILD: Case("pages"),
+    queue.EMBED: Case("pages", pays=True),
 }
 PAYING = [kind for kind, case in CASES.items() if case.pays]
 STOPS = [
@@ -67,6 +68,9 @@ def test_the_uninterrupted_run_is_a_good_one(uninterrupted: Callable[[str], Whol
     sheet = uninterrupted("sheet").seen
     assert (sheet["GET"]["status"], sheet["GET"]["error"]) == ("done", None)
     assert [one["total"]["value"] for one in sheet["GET/results"]["invoices"]] == ["12.50", "8.00"]
+    # The last two pages have only numbers on them.
+    assert seen["vectors"] == ["its own"] * 2 + ["nothing to go by"] * 2
+    assert sheet["vectors"] == ["its own"] * 2
 
 
 @pytest.mark.parametrize(("kind", "point"), STOPS)
@@ -134,7 +138,7 @@ _corrected: dict[str, object] = {}
 
 
 @pytest.mark.parametrize("point", [Point.WORKED, Point.SAVED])
-@pytest.mark.parametrize("kind", [*queue.IN_TURN, files.SHEETS])
+@pytest.mark.parametrize("kind", [*queue.IN_TURN, files.SHEETS, queue.EMBED])
 def test_a_correction_during_a_step_is_kept(
     db: Connection, stage: Stage, monkeypatch: pytest.MonkeyPatch, kind: str, point: Point
 ) -> None:
@@ -149,6 +153,8 @@ def test_a_correction_during_a_step_is_kept(
 
 def _correct_during(db: Connection, stage: Stage, kind: str, stop: Point | None) -> object:
     """A person changes a value after the step has read everything and before it saves."""
+    # Vectors are saved one by one, right after each reply.
+    moment = Point.REPLY if kind == queue.EMBED else Point.WORKED
     document = add_file(db, CASES[kind].file)
     if kind == files.SHEETS:
         # A spreadsheet has nothing to correct until it is read for a second time.
@@ -160,7 +166,7 @@ def _correct_during(db: Connection, stage: Stage, kind: str, stop: Point | None)
     corrected: list[bool] = []
 
     def happens(point: Point, job: queue.Job) -> None:
-        if (job.kind, point) == (kind, Point.WORKED) and not corrected:
+        if (job.kind, point) == (kind, moment) and not corrected:
             decide(invoices(document)[0], "supplier", value="Somebody Else Ltd")
             corrected.append(True)
         stops(point, job)
@@ -175,4 +181,7 @@ def _correct_during(db: Connection, stage: Stage, kind: str, stop: Point | None)
     assert first["decision"]["by"] == "ana"
     rows = db.execute("SELECT placed, invoice_id IS NULL AS lost FROM corrections").fetchall()
     assert rows == [{"placed": True, "lost": False}]
-    return look(db, document)
+    seen = look(db, document)
+    assert seen["vectors"][0] == "its own"
+    assert set(seen["vectors"]) <= {"its own", "nothing to go by"}
+    return seen

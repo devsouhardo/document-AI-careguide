@@ -20,11 +20,14 @@ LAST = "build_result"
 IN_TURN = ("check_result", "check_again", LAST)
 # These can only improve a result. Without them the file is still complete.
 OPTIONAL = ["check_result", "check_again", "reread_page", "reread_hard_page"]
+# This one isn't part of reading a file. Nothing waits for it, and the file's status ignores it.
+EMBED = "embed_invoices"
 _order = "ARRAY[" + ", ".join(f"'{kind}'" for kind in IN_TURN) + "]"
 # Any other kind has no position, so it counts as earlier than all of these.
 READY = f"""
     (array_position({_order}, kind) IS NULL OR NOT EXISTS (
         SELECT 1 FROM jobs other WHERE other.document_id = jobs.document_id
+            AND other.kind <> '{EMBED}'
             AND other.status IN ('waiting', 'running')
             AND coalesce(array_position({_order}, other.kind), 0)
                 < array_position({_order}, jobs.kind)))
@@ -94,7 +97,9 @@ def claim(skip: Iterable[str] = (), *, beside: bool = False) -> Job | None:
     take the same one.
 
     A task whose worker died comes first. To run `beside` others it is refused, and so is every
-    task after it, or its turn alone would never come."""
+    task after it, or its turn alone would never come.
+
+    The search can wait, so its tasks come after all others, also those whose worker died."""
     with connect() as db:
         row = db.execute(
             f"""
@@ -103,14 +108,15 @@ def claim(skip: Iterable[str] = (), *, beside: bool = False) -> Job | None:
                 WHERE ((status = 'waiting' AND run_after <= now())
                     OR (status = 'running' AND claimed_until < now()))
                     AND kind <> ALL(%(skip)s) AND {READY}
-                ORDER BY status = 'running' DESC, run_after, page_number NULLS FIRST
+                ORDER BY kind = '{EMBED}', status = 'running' DESC, run_after,
+                    page_number NULLS FIRST
                 LIMIT 1 FOR UPDATE SKIP LOCKED
             )
             UPDATE jobs SET status = 'running', attempts = attempts + 1,
                 claim_id = %(claim)s, claimed_until = now() + %(lasts)s
             FROM next WHERE id = next_id AND NOT (died AND %(beside)s)
             RETURNING id, claim_id, owner_id, document_id, page_number, kind, attempts, died
-            """,  # noqa: S608 - READY is the fixed text above
+            """,  # noqa: S608 - READY and EMBED are the fixed texts above
             {"claim": uuid4(), "lasts": CLAIM, "skip": [*skip], "beside": beside},
         ).fetchone()
     return Job(**row) if row else None
@@ -185,6 +191,7 @@ def pause(job: Job, reason: Paused) -> bool:
         )
         if wait > SHORT:
             record(db, job, "paused", str(reason))
+        if wait > SHORT and job.kind != EMBED:
             # In the same transaction, or a stop right after it would leave the file waiting
             # without a word.
             db.execute(
@@ -195,7 +202,7 @@ def pause(job: Job, reason: Paused) -> bool:
     # The same task for other pages would only find the same limit. Their files are told first: if
     # the worker stops in between, those tasks are still due and find the limit themselves.
     others = {"kind": job.kind, "owner": job.owner_id if reason.owner_only else None}
-    if wait > SHORT:
+    if wait > SHORT and job.kind != EMBED:
         # A file that is just saving a page is waited for, or nobody would be told that it pauses.
         # No task is locked here, and files always in the same order, so this can't deadlock.
         with connect() as db:
@@ -242,6 +249,8 @@ def _still_ours(db: Connection, job: Job) -> bool:
 
 def _close_document(db: Connection, job: Job) -> None:
     """When no task is left, say how the file ended. Failed pages are named, never hidden."""
+    if job.kind == EMBED:
+        return
     db.execute(
         """
         WITH tasks AS (
@@ -250,7 +259,7 @@ def _close_document(db: Connection, job: Job) -> None:
                     FILTER (WHERE status = 'failed' AND page_number IS NOT NULL) AS failed_pages,
                 count(DISTINCT page_number) AS pages,
                 min(error) FILTER (WHERE status = 'failed' AND page_number IS NULL) AS file_error
-            FROM jobs WHERE document_id = %(document)s
+            FROM jobs WHERE document_id = %(document)s AND kind <> %(embed)s
                 AND NOT (status = 'failed' AND kind = ANY(%(optional)s))
         )
         UPDATE documents SET finished_at = now(), paused_until = NULL, paused_why = NULL,
@@ -266,5 +275,5 @@ def _close_document(db: Connection, job: Job) -> None:
                     CASE WHEN cardinality(failed_pages) > 10 THEN ' and more' ELSE '' END) END
         FROM tasks WHERE id = %(document)s AND left_to_do = 0
         """,
-        {"document": job.document_id, "optional": OPTIONAL},
+        {"document": job.document_id, "optional": OPTIONAL, "embed": EMBED},
     )

@@ -29,6 +29,7 @@ from app.extraction.headings import HeadingReply
 from app.files import apart, ocr, pdf, route, steps
 from app.files.sheets import CSV
 from app.jobs import Job, Save, Step, queue
+from app.search import embeddings
 from app.settings import ROOT, get_settings
 from tests.test_database import add_document
 from tests.test_extraction import body, said
@@ -164,6 +165,12 @@ def _ai_says(request: dict[str, Any], model: str, shape: Any) -> gemini.Answer:
             return seen("$5,000.00")
 
 
+def vector_of(request: dict[str, Any]) -> list[float]:
+    """Another one for every text, so that a vector shows which text it was made from."""
+    digest = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).digest()
+    return [(one - 127.5) / 128 for one in digest * (embeddings.SIZE // len(digest))]
+
+
 def _ocr_says(image: bytes) -> dict[str, Any]:
     return ocr_says("840.00" if pages_file()[1][_digest(image)] == 3 else "$5,000.00")
 
@@ -208,6 +215,15 @@ class Stage:
             answer: gemini.Answer = self._answer(model, lambda: _ai_says(request, model, shape))
             return answer
 
+        def embed(request: dict[str, Any], timeout: float = 0) -> gemini.Answer:
+            body = {"embedding": {"values": vector_of(request)}}
+            answer: gemini.Answer = self._answer(
+                embeddings.MODEL, lambda: embeddings.understand(body)
+            )
+            return answer
+
+        monkeypatch.setattr(embeddings, "ask", embed)
+        monkeypatch.setattr(get_settings(), "gemini_api_key", "a key")
         monkeypatch.setattr("app.db.psycopg", SimpleNamespace(connect=_connect))
         monkeypatch.setattr(
             apart, "run", lambda work, path, *more: _opened(work, path.read_bytes(), *more)

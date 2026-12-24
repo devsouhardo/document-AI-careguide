@@ -8,7 +8,8 @@ import { ReviewView } from "./review-view";
 
 const auth = vi.hoisted(() => ({ getToken: async () => "their-token" }));
 vi.mock("@clerk/react", () => ({ useAuth: () => auth }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("id=a") }));
+const address = vi.hoisted(() => ({ query: "id=a" }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(address.query) }));
 
 const box = { left: 0.1, top: 0.2, right: 0.3, bottom: 0.4 };
 const good = (value: string): Value => ({
@@ -53,6 +54,7 @@ let reply: (body: Record<string, unknown>) => Response;
 const sent: [method: string, path: string, body: unknown][] = [];
 
 beforeEach(() => {
+  address.query = "id=a";
   sent.length = 0;
   found = { invoices: [invoice] };
   // Accepts, as the API does: the value is confirmed and the revision goes up.
@@ -288,4 +290,18 @@ test("a line value with a fault is asked about alone", () => {
     "A line without column headings",
     "Quantity",
   ]);
+});
+
+test("opens at the value that the address names, also a confirmed one, then goes on as usual", async () => {
+  address.query = "id=a&invoice=i&field=description&line=1";
+  render(<ReviewView />);
+  expect(await screen.findByRole("heading", { name: "Description" })).toBeDefined();
+  await press("s");
+  expect(screen.getByRole("heading", { name: "Tax" })).toBeDefined();
+});
+
+test("a value that is gone from the file leads to the first open one", async () => {
+  address.query = "id=a&invoice=old&field=supplier";
+  render(<ReviewView />);
+  expect(await screen.findByRole("heading", { name: "Tax" })).toBeDefined();
 });

@@ -12,6 +12,7 @@ from app.comparisons import router as comparisons
 from app.corrections import router as corrections
 from app.db import connect
 from app.documents import router as documents
+from app.search import router as search
 from app.settings import get_settings
 from app.storage import bucket
 
@@ -42,6 +43,7 @@ private = APIRouter(dependencies=[Depends(owner)])
 private.include_router(documents)
 private.include_router(corrections)
 private.include_router(comparisons)
+private.include_router(search)
 
 
 @private.get("/ready")

@@ -14,6 +14,7 @@ from app.corrections import decide, store
 from app.corrections.spots import value_at
 from app.db import Connection, connect
 from app.schema.result import HEADER, LINE, Invoice
+from app.search import index
 
 router = APIRouter(tags=["corrections"])
 
@@ -80,7 +81,12 @@ def decide_value(invoice_id: UUID, change: Change, owner: Owner) -> InvoiceFound
             text = _understood(change)
         new = store.add(db, row, invoice, line, change.field, text, owner)
         results.replace(db, owner, invoice_id, new)
-        return found(db, document, invoice_id)[0]
+        reworded = change.action == "change" and change.field in index.MEANING
+        work = reworded and index.renew(db, owner, document, invoice_id)
+        answer = found(db, document, invoice_id)[0]
+    if work:
+        index.wake()
+    return answer
 
 
 @router.post("/invoices/{invoice_id}/accept")

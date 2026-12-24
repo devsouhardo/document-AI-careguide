@@ -1,0 +1,288 @@
+[
+ {
+  "kind": "words",
+  "q": "NW-1042",
+  "right": 1,
+  "found": 1,
+  "found_by_words_alone": 1,
+  "others": 0,
+  "right_first": true,
+  "results": [
+   "sample.pdf 1"
+  ]
+ },
+ {
+  "kind": "words",
+  "q": "1042",
+  "right": 1,
+  "found": 1,
+  "found_by_words_alone": 1,
+  "others": 0,
+  "right_first": true,
+  "results": [
+   "sample.pdf 1"
+  ]
+ },
+ {
+  "kind": "words",
+  "q": "Bluepeak",
+  "right": 1,
+  "found": 1,
+  "found_by_words_alone": 1,
+  "others": 0,
+  "right_first": true,
+  "results": [
+   "sample.pdf 2"
+  ]
+ },
+ {
+  "kind": "words",
+  "q": "banana bread",
+  "right": 1,
+  "found": 1,
+  "found_by_words_alone": 1,
+  "others": 0,
+  "right_first": true,
+  "results": [
+   "sample.pdf 4"
+  ]
+ },
+ {
+  "kind": "words",
+  "q": "toner cartridge alder",
+  "right": 2,
+  "found": 2,
+  "found_by_words_alone": 2,
+  "others": 0,
+  "right_first": true,
+  "results": [
+   "mixed-10.pdf 7",
+   "mixed-15.pdf 1"
+  ]
+ },
+ {
+  "kind": "meaning",
+  "q": "coffee and cake",
+  "right": 1,
+  "found": 1,
+  "found_by_words_alone": 0,
+  "others": 0,
+  "right_first": true,
+  "results": [
+   "sample.pdf 4"
+  ]
+ },
+ {
+  "kind": "meaning",
+  "q": "fixing a leaking sink",
+  "right": 1,
+  "found": 1,
+  "found_by_words_alone": 0,
+  "others": 0,
+  "right_first": true,
+  "results": [
+   "sample.pdf 3"
+  ]
+ },
+ {
+  "kind": "meaning",
+  "q": "equipment for a laboratory",
+  "right": 1,
+  "found": 1,
+  "found_by_words_alone": 0,
+  "others": 0,
+  "right_first": true,
+  "results": [
+   "sample.pdf 2"
+  ]
+ },
+ {
+  "kind": "meaning",
+  "q": "fontanero",
+  "note": "Spanish for plumber",
+  "right": 1,
+  "found": 1,
+  "found_by_words_alone": 0,
+  "others": 0,
+  "right_first": true,
+  "results": [
+   "sample.pdf 3"
+  ]
+ },
+ {
+  "kind": "meaning",
+  "q": "food delivered for a meeting",
+  "note": "The caterer",
+  "right": 4,
+  "found": 4,
+  "found_by_words_alone": 0,
+  "others": 2,
+  "right_first": false,
+  "results": [
+   "mixed-15.pdf 10",
+   "mixed-10.pdf 4",
+   "mixed-10.pdf 3",
+   "mixed-10.pdf 2",
+   "mixed-15.pdf 6",
+   "mixed-10.pdf 9"
+  ]
+ },
+ {
+  "kind": "meaning",
+  "q": "car insurance",
+  "note": "There is none, so nothing should be found",
+  "right": 0,
+  "found": 0,
+  "found_by_words_alone": 0,
+  "others": 0,
+  "right_first": true,
+  "results": []
+ },
+ {
+  "kind": "filters",
+  "supplier": "alder",
+  "currency": "EUR",
+  "right": 2,
+  "found": 2,
+  "found_by_words_alone": 2,
+  "others": 0,
+  "right_first": true,
+  "results": [
+   "mixed-15.pdf 7",
+   "mixed-15.pdf 2"
+  ]
+ },
+ {
+  "kind": "filters",
+  "date_from": "2026-03-01",
+  "date_to": "2026-03-31",
+  "amount_min": "1000.00",
+  "right": 3,
+  "found": 3,
+  "found_by_words_alone": 3,
+  "others": 0,
+  "right_first": true,
+  "results": [
+   "mixed-10.pdf 2",
+   "mixed-15.pdf 8",
+   "mixed-15.pdf 4"
+  ]
+ },
+ {
+  "kind": "filters",
+  "q": "desk lamp",
+  "currency": "EUR",
+  "amount_max": "820.80",
+  "right": 2,
+  "found": 2,
+  "found_by_words_alone": 2,
+  "others": 0,
+  "right_first": true,
+  "results": [
+   "mixed-15.pdf 7",
+   "mixed-15.pdf 2"
+  ]
+ },
+ {
+  "kind": "filters",
+  "q": "someone to look after the hedges",
+  "supplier": "fernhill",
+  "note": "By meaning, with a filter",
+  "right": 1,
+  "found": 1,
+  "found_by_words_alone": 0,
+  "others": 0,
+  "right_first": true,
+  "results": [
+   "mixed-10.pdf 1"
+  ]
+ },
+ {
+  "kind": "meaning, new",
+  "q": "plumber",
+  "right": 1,
+  "found": 1,
+  "found_by_words_alone": 0,
+  "others": 0,
+  "right_first": true,
+  "results": [
+   "sample.pdf 3"
+  ]
+ },
+ {
+  "kind": "meaning, new",
+  "q": "courier service",
+  "right": 4,
+  "found": 4,
+  "found_by_words_alone": 4,
+  "others": 0,
+  "right_first": true,
+  "results": [
+   "mixed-15.pdf 5",
+   "mixed-15.pdf 6",
+   "mixed-15.pdf 3",
+   "mixed-10.pdf 3"
+  ]
+ },
+ {
+  "kind": "meaning, new",
+  "q": "print shop",
+  "right": 4,
+  "found": 4,
+  "found_by_words_alone": 4,
+  "others": 2,
+  "right_first": true,
+  "results": [
+   "mixed-15.pdf 11",
+   "mixed-15.pdf 4",
+   "mixed-15.pdf 8",
+   "mixed-10.pdf 8",
+   "sample.pdf 1",
+   "mixed-10.pdf 9"
+  ]
+ },
+ {
+  "kind": "meaning, new",
+  "q": "gardener",
+  "right": 1,
+  "found": 1,
+  "found_by_words_alone": 0,
+  "others": 8,
+  "right_first": true,
+  "results": [
+   "mixed-10.pdf 1",
+   "mixed-10.pdf 5",
+   "mixed-10.pdf 6",
+   "mixed-10.pdf 8",
+   "mixed-10.pdf 7",
+   "mixed-15.pdf 3",
+   "mixed-15.pdf 8",
+   "mixed-10.pdf 9",
+   "mixed-10.pdf 2"
+  ]
+ },
+ {
+  "kind": "meaning, new",
+  "q": "breakfast",
+  "right": 1,
+  "found": 1,
+  "found_by_words_alone": 0,
+  "others": 0,
+  "right_first": true,
+  "results": [
+   "sample.pdf 4"
+  ]
+ },
+ {
+  "kind": "meaning, new",
+  "q": "hotel stay",
+  "right": 0,
+  "found": 0,
+  "found_by_words_alone": 0,
+  "others": 1,
+  "right_first": true,
+  "results": [
+   "sample.pdf 4"
+  ]
+ }
+]

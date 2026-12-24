@@ -10,7 +10,7 @@ from app import results
 from app.db import Connection
 from app.files.steps import CHECK, OPEN
 from app.jobs import LAST, add, redo
-from app.jobs.queue import OPTIONAL
+from app.jobs.queue import EMBED, OPTIONAL
 
 type What = Literal["failed", "all"]
 
@@ -53,7 +53,7 @@ def _only_failed(db: Connection, owner: str, file: UUID) -> None:
     failed = db.execute(
         "SELECT kind, page_number FROM jobs WHERE document_id = %s AND status = 'failed' "
         "AND kind <> ALL(%s)",
-        [file, OPTIONAL],
+        [file, [*OPTIONAL, EMBED]],
     ).fetchall()
     if not failed:
         raise HTTPException(409, "Nothing in this file failed")
