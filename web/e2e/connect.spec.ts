@@ -57,10 +57,15 @@ for (const colorScheme of ["light", "dark"] as const) {
   test(`connecting can be used by everyone, ${colorScheme}`, async ({ person, page }) => {
     await page.emulateMedia({ colorScheme });
     await page.goto("/connect");
-    await page.getByLabel("Name of the key").fill("Laptop ".repeat(8));
+    // As long as a name can be, and with nowhere to break it.
+    const name = "W".repeat(60);
+    await page.getByLabel("Name of the key").fill(name);
     await page.getByRole("button", { name: "Make a key" }).click();
     await expect(page.getByText(/^cgk_/)).toBeVisible();
     await person.step("a new key", () => isUsable(page));
     await page.screenshot({ path: test.info().outputPath("whole.png"), fullPage: true });
+    await page.getByRole("button", { name: `Cancel key “${name}”` }).click();
+    await expect(page.getByRole("status").filter({ hasText: "no longer works" })).toBeVisible();
+    await person.step("a cancelled key", () => isUsable(page));
   });
 }

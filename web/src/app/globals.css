@@ -1108,6 +1108,11 @@ kbd {
   font-size: 1.25rem;
 }
 
+/* A key's name may have nowhere to break. */
+.connect :is(h2, [role="status"]) {
+  overflow-wrap: anywhere;
+}
+
 /* They only take the focus so that a screen reader goes on from there. */
 .connect h2:focus {
   outline: none;
