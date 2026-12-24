@@ -92,6 +92,9 @@ class Document(BaseModel):
         description="How far a file with pages has got. Null unless it is being read, and until "
         "it has been opened"
     )
+    invoices: int | None = Field(
+        description="How many invoices were found. Null until the whole file has been read"
+    )
     to_review: int = Field(
         description="How many questions a person should still answer. While a file is read, "
         "only corrections that no longer fit: values are asked about when it is finished"
@@ -126,10 +129,12 @@ def list_documents(
 def _shown(db: Connection, rows: Sequence[dict[str, Any]]) -> list[Document]:
     ids = [row["id"] for row in rows]
     counts, reading = progress.to_review(db, ids), progress.under_way(db, ids)
+    invoices = progress.invoices(db, ids)
     now, kept = datetime.now(UTC), timedelta(days=get_settings().files_kept_days)
     shown = []
     for row in rows:
         more = {
+            "invoices": invoices.get(row["id"]),
             "to_review": counts[row["id"]],
             "reading": reading.get(row["id"]),
             "kept_until": row["created_at"] + kept,

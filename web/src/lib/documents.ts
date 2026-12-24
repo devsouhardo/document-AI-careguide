@@ -19,6 +19,8 @@ export interface StoredDocument {
     /** An estimate from the pages so far. Null while nothing tells. */
     seconds_left: number | null;
   } | null;
+  /** How many were found. Null until the whole file has been read. */
+  invoices?: number | null;
   to_review: number;
   /** Within a day after this it is deleted. */
   kept_until: string;

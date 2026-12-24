@@ -1,12 +1,12 @@
 "use client";
 
+import { Popover } from "@base-ui/react/popover";
 import { SignOutButton, useSignIn, useUser } from "@clerk/react";
-import { cn } from "cn";
-import { LogOut } from "lucide-react";
+import { Info, LogOut } from "lucide-react";
 import { useState } from "react";
 
 import { Morph } from "@/components/morph";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { sayWhy, useApi } from "@/lib/api";
 
 /** The account that anyone may open. Without it there is no demo. See docs/demo.md. */
@@ -56,8 +56,8 @@ export function OpenDemo() {
   );
 }
 
-/** Above every page of the demo: that others see it too, and the way back to the samples. */
-export function DemoNote({ className }: { className?: string }) {
+/** At the top of every page of the demo. Behind it: that others see it too, and the way to put it back. */
+export function DemoLabel({ className }: { className?: string }) {
   const api = useApi();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -75,21 +75,34 @@ export function DemoNote({ className }: { className?: string }) {
     }
   };
   return (
-    <aside
-      aria-label="Demo"
-      className={cn(
-        "mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-muted py-2 pr-2 pl-4 text-sm",
-        className,
-      )}
-    >
-      <p className="m-0 flex-[1_1_18rem]">
-        This is a demo that everyone shares. Others see what you upload, and it starts over every day.
-      </p>
-      <Button variant="outline" size="sm" onClick={reset} disabled={busy}>
-        <Morph>{busy ? "Starting over…" : "Start the demo over"}</Morph>
-      </Button>
-      {problem && <p role="alert">{problem}</p>}
-    </aside>
+    <Popover.Root>
+      <Popover.Trigger
+        className={buttonVariants({ variant: "ghost", size: "sm", className })}
+      >
+        <Info aria-hidden="true" className="size-4 max-sm:hidden" />
+        Shared demo
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner align="end" sideOffset={6} className="z-30">
+          <Popover.Popup
+            aria-label="Demo"
+            className="w-72 rounded-xl bg-card p-4 text-sm text-foreground shadow-sheet outline-none"
+          >
+            <p className="mt-0 mb-3">
+              Everyone shares this demo. Others see what you upload, and it starts over every day.
+            </p>
+            <Button variant="outline" onClick={reset} disabled={busy} className="w-full">
+              <Morph>{busy ? "Starting over…" : "Start the demo over"}</Morph>
+            </Button>
+            {problem && (
+              <p role="alert" className="mt-3 mb-0 text-destructive">
+                {problem}
+              </p>
+            )}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 

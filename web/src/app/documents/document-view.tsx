@@ -67,7 +67,7 @@ function File({
   const found = results.data?.invoices.length ?? 0;
   const invoices = results.data?.complete ? found : 0;
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <Link href="/" className={buttonVariants({ variant: "outline", className: "pl-2.5" })}>
           <ChevronLeft aria-hidden="true" className="size-4" />

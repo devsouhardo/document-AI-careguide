@@ -41,6 +41,13 @@ export class Person {
     if (!response.ok()) throw new Error(`The orders were refused: ${response.status()}`);
   }
 
+  /** Everything about uploading is behind a button, or in sight when there are no files. */
+  async openUpload() {
+    const button = this.page.getByRole("button", { name: "Upload", exact: true });
+    await expect(button.or(this.page.getByLabel("Choose files"))).toBeVisible();
+    if (await button.isVisible()) await button.click();
+  }
+
   /** Chooses files as a person would, on the page that is open. */
   async upload(...names: string[]) {
     const files = names.map((name) => ({
@@ -48,6 +55,7 @@ export class Person {
       mimeType: TYPES[path.extname(name)] ?? "",
       buffer: readFileSync(path.join(FILES, name)),
     }));
+    await this.openUpload();
     await this.page.getByLabel("Choose files").setInputFiles(files);
   }
 

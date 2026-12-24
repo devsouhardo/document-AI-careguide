@@ -5,7 +5,7 @@ import { Frame } from "./frame";
 
 export default function Home() {
   return (
-    <Frame width="list">
+    <Frame width="full">
       <Suspense>
         <DocumentList />
       </Suspense>
