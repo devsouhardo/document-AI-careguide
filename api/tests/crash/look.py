@@ -20,6 +20,7 @@ IDS = {"id", "document_id", "invoice_id", "line_item_id", "evidence_id", "correc
 }
 TIMES = {"created_at", "finished_at", "run_after", "claimed_until", "paused_until", "at"} | {
     "fresh_since",
+    "kept_until",
     "replaced_at",
     "dismissed_at",
 }

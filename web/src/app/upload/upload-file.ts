@@ -4,6 +4,7 @@ import type { StoredDocument } from "@/lib/documents";
 interface Begun {
   filename: string;
   id: string | null;
+  /** Null with an `id` when an earlier try has brought the file already. */
   upload: { url: string; headers: Record<string, string> } | null;
   error: string | null;
   duplicate_of: string | null;
@@ -33,15 +34,17 @@ export async function uploadFile(
       body: JSON.stringify({ files: [{ filename: file.name, size_bytes: file.size, sha256 }] }),
       signal,
     });
-    if (!begun?.upload || !begun.id) {
+    if (!begun?.id) {
       const message = begun?.error ?? "Something went wrong. Try again";
       const earlier = begun?.duplicate_of ?? undefined;
       return report({ step: "failed", message, canRetry: !begun?.error, earlier });
     }
 
-    report({ step: "sending", sent: 0 });
-    await send(file, begun.upload, (sent) => report({ step: "sending", sent }), signal);
-    report({ step: "checking" });
+    if (begun.upload) {
+      report({ step: "sending", sent: 0 });
+      await send(file, begun.upload, (sent) => report({ step: "sending", sent }), signal);
+      report({ step: "checking" });
+    }
     const document = await api<StoredDocument>(`/documents/${begun.id}/complete`, {
       method: "POST",
       signal,

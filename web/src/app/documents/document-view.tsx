@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 
 import {
   count,
+  day,
   describe,
   type DocumentStatus,
   isBeingRead,
@@ -17,6 +18,7 @@ import { RECONNECTING, usePolled } from "@/lib/use-polled";
 
 import { Result } from "../result/result";
 import { Sheets } from "../result/sheets";
+import { DeleteFile } from "./delete-file";
 import { Pages } from "./pages";
 import { ReadAgain } from "./read-again";
 
@@ -74,6 +76,11 @@ function OneDocument({ id }: { id: string }) {
       </p>
       <Pages pages={pages} />
       <ReadAgain file={data} onStarted={reload} />
+      <p className="quiet">
+        Kept until {day(data.kept_until)}. Then the file is deleted for good, with everything read
+        from it.
+      </p>
+      <DeleteFile file={data} />
       <Result
         documentId={id}
         pages={pages}

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { sayWhy, useApi } from "@/lib/api";
-import { count, describe, nextLook, type StoredDocument } from "@/lib/documents";
+import { count, day, describe, nextLook, type StoredDocument } from "@/lib/documents";
 import { RECONNECTING, usePolled } from "@/lib/use-polled";
 
 import { Uploader } from "../upload/uploader";
@@ -12,6 +12,8 @@ import { Uploader } from "../upload/uploader";
 interface Documents {
   documents: StoredDocument[];
   next: string | null;
+  /** How many days after its upload a file is deleted. */
+  kept_days: number;
 }
 
 const newsIn = (data: Documents) => nextLook(data.documents);
@@ -28,7 +30,7 @@ export function DocumentList() {
 
   return (
     <>
-      <Uploader onUploaded={reload} />
+      <Uploader onUploaded={reload} keptDays={data?.kept_days} />
       {problem && <p role="alert">{problem}</p>}
       <p role="status" className="quiet">
         {reconnecting && RECONNECTING}
@@ -63,6 +65,7 @@ function Row({ document }: { document: StoredDocument }) {
       <span className="state">{describe(document)}</span>
       {left > 0 && <span className="left">{count(left, "question")}</span>}
       {left === 0 && status === "done" && <span className="left quiet">Nothing to check</span>}
+      <span className="kept">Kept until {day(document.kept_until)}</span>
     </li>
   );
 }

@@ -385,6 +385,39 @@ main h1 {
   margin-bottom: 0.75rem;
 }
 
+.files .kept {
+  grid-row: 3;
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.delete {
+  margin: 1rem 0;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+  background: var(--card);
+  border: 1px solid var(--bad);
+  border-radius: 0.75rem;
+}
+
+.delete p {
+  margin: 0;
+}
+
+.delete .answers {
+  margin-top: 1rem;
+}
+
+.delete [role="alert"] {
+  margin-top: 1rem;
+  color: var(--bad);
+}
+
+.danger {
+  color: light-dark(#fff, #2a0f0c);
+  background: var(--bad);
+}
+
 /* --- Search --------------------------------------------------------------------------------- */
 
 .search {

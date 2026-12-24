@@ -19,7 +19,7 @@ from app.files.steps import OPEN
 from app.jobs import add
 from app.main import app
 from app.schema.result import DocumentResult
-from app.settings import ROOT
+from app.settings import ROOT, get_settings
 from tests.auth import headers, token
 from tests.test_database import add_document
 
@@ -103,9 +103,10 @@ PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
     ("GET", "/ready"): None,
     ("GET", "/documents"): None,
     # Its own tests are in test_search.py.
-    ("GET", "/search"): None,
+    ("POST", "/search"): None,
     ("POST", "/documents"): None,
     ("GET", "/documents/{document_id}"): add_document,
+    ("DELETE", "/documents/{document_id}"): add_document,
     ("POST", "/documents/{document_id}/complete"): add_finished_document,
     ("GET", "/documents/{document_id}/status"): add_document,
     ("GET", "/documents/{document_id}/results"): add_document,
@@ -218,6 +219,28 @@ def test_a_second_person_finds_nothing(db: Connection, endpoint: tuple[str, str]
     assert client.request(method, mine, headers=headers("ana"), json=body).status_code < 300
 
 
+def test_one_person_can_only_send_so_many_requests_a_minute(
+    db: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "requests_a_minute_each", 2)
+    clock = [600.0]
+    monkeypatch.setattr("app.auth.token.monotonic", lambda: clock[0])
+
+    def ask(person: str) -> int:
+        return client.get("/documents", headers=headers(person)).status_code
+
+    site = {"Origin": get_settings().site_origin}
+    assert [ask("ana") for _ in range(3)] == [200, 200, 429]
+    assert ask("ben") == 200
+    clock[0] += 45.5
+    refused = client.get("/documents", headers=headers() | site)
+    assert (refused.status_code, refused.headers["Retry-After"]) == (429, "15")
+    # A browser only shows it to the website when it is named here.
+    assert "Retry-After" in refused.headers["access-control-expose-headers"]
+    clock[0] += 15
+    assert ask("ana") == 200
+
+
 def test_an_owner_in_the_request_changes_nothing(db: Connection) -> None:
     document = add_document(db, "ana")
     response = client.get(
@@ -232,7 +255,7 @@ def test_an_owner_in_the_request_changes_nothing(db: Connection) -> None:
 def test_a_document_never_shows_its_owner_or_where_it_is_stored(db: Connection) -> None:
     body = client.get(f"/documents/{add_document(db)}", headers=headers()).json()
 
-    shown = {"id", "filename", "status", "page_count", "error", "created_at"}
+    shown = {"id", "filename", "status", "page_count", "error", "created_at", "kept_until"}
     assert body.keys() == shown | {"paused_until", "paused_why", "to_review"}
 
 

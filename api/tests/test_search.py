@@ -63,7 +63,7 @@ def save(db: Connection, document: UUID, result: DocumentResult, owner: str = "a
 
 
 def search(person: str = "ana", **asked: Any) -> dict[str, Any]:
-    response = client.get("/search", params=asked, headers=headers(person))
+    response = client.post("/search", json=asked, headers=headers(person))
     assert response.status_code == 200, response.text
     found: dict[str, Any] = response.json()
     return found
@@ -254,7 +254,7 @@ def test_the_status_is_that_of_the_whole_invoice(db: Connection) -> None:
     ],
 )
 def test_what_is_not_clear_is_refused(db: Connection, wrong: dict[str, Any]) -> None:
-    assert client.get("/search", params=wrong, headers=headers()).status_code == 422
+    assert client.post("/search", json=wrong, headers=headers()).status_code == 422
 
 
 # --- Only their own ----------------------------------------------------------------------------

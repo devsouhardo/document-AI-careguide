@@ -7,25 +7,30 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
-from google.api_core.exceptions import NotFound
 
 from app.db import Connection, connect
 from app.documents import kinds
 from app.files.steps import OPEN
-from app.jobs import add, start_worker
-from app.storage import bucket, upload_link
+from app.jobs import add, limits, start_worker
+from app.logs import where
+from app.storage import bucket, empty, folder, upload_link
 
 log = logging.getLogger("uploads")
 
 LINK_LASTS = timedelta(minutes=15)
-# An upload nobody finished is removed after this long.
-UNFINISHED_LASTS = timedelta(days=1)
 
 
 def begin(db: Connection, owner: str, filename: str, size: int, sha256: str) -> dict[str, Any]:
     """Make room for one file and return its link, or say why it can't be uploaded."""
     if reason := kinds.problem(filename, size):
         return {"filename": filename, "error": reason}
+    # One at a time for each person, or the same file sent twice at once would become two.
+    db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 43))", [owner])
+    if again := _unfinished(db, owner, filename, size, sha256):
+        # The link never replaces a file. If the first try did arrive, there is nothing to send.
+        there = bucket().get_blob(again["storage_key"], timeout=10) is not None
+        link = upload_link(again["storage_key"], again["content_type"], size, LINK_LASTS)
+        return {"filename": filename, "id": again["id"], "upload": None if there else link}
     # A file that failed before may be tried again.
     earlier = db.execute(
         "SELECT id FROM documents WHERE owner_id = %s AND sha256 = %s "
@@ -38,8 +43,10 @@ def begin(db: Connection, owner: str, filename: str, size: int, sha256: str) -> 
             "error": "You already uploaded this file",
             "duplicate_of": earlier["id"],
         }
+    if reason := limits.take_file(db, owner):
+        return {"filename": filename, "error": reason}
     document, content_type = uuid4(), kinds.content_type(filename)
-    key = f"documents/{document}/original"
+    key = f"{folder(document)}original"
     db.execute(
         "INSERT INTO documents (id, owner_id, filename, content_type, size_bytes, sha256, "
         "storage_key) VALUES (%s, %s, %s, %s, %s, %s, %s)",
@@ -50,6 +57,22 @@ def begin(db: Connection, owner: str, filename: str, size: int, sha256: str) -> 
         "id": document,
         "upload": upload_link(key, content_type, size, LINK_LASTS),
     }
+
+
+def _unfinished(
+    db: Connection, owner: str, filename: str, size: int, sha256: str
+) -> dict[str, Any] | None:
+    """The same file, begun before and not finished. Its time starts again, so that it isn't
+    removed as unfinished right now."""
+    return db.execute(
+        "UPDATE documents SET created_at = now() WHERE status = 'uploading' AND id = ("
+        "SELECT id FROM documents one WHERE owner_id = %(owner)s AND sha256 = %(sha256)s "
+        "AND filename = %(filename)s AND size_bytes = %(size)s AND status = 'uploading' "
+        "AND NOT EXISTS (SELECT 1 FROM documents WHERE owner_id = one.owner_id "
+        "AND sha256 = one.sha256 AND status IN ('processing', 'done')) "
+        "ORDER BY created_at LIMIT 1) RETURNING id, storage_key, content_type",
+        {"owner": owner, "sha256": sha256, "filename": filename, "size": size},
+    ).fetchone()
 
 
 def complete(document: dict[str, Any]) -> None:
@@ -63,7 +86,7 @@ def complete(document: dict[str, Any]) -> None:
                 "WHERE id = %s AND status = 'uploading'",
                 [reason, document["id"]],
             )
-        _delete_file(document["storage_key"])
+        empty(folder(document["id"]))
         return
     with connect() as db:
         started = db.execute(
@@ -77,7 +100,7 @@ def complete(document: dict[str, Any]) -> None:
     try:
         start_worker()
     except Exception as error:
-        log.exception("The worker could not be started")
+        log.error("The worker could not be started: %s", where(error))
         _undo(document["id"])
         raise HTTPException(503, "Processing can't start right now. Try again") from error
 
@@ -109,23 +132,3 @@ def _problem(document: dict[str, Any]) -> str | None:
     if digest.hexdigest() != document["sha256"]:
         return "The stored file isn't the one you chose. Upload it again"
     return kinds.mismatch(document["filename"], head)
-
-
-def remove_unfinished() -> int:
-    """Delete uploads that were started long ago and never finished."""
-    with connect() as db:
-        rows = db.execute(
-            "DELETE FROM documents WHERE status = 'uploading' AND created_at < now() - %s "
-            "RETURNING storage_key",
-            [UNFINISHED_LASTS],
-        ).fetchall()
-    for row in rows:
-        _delete_file(row["storage_key"])
-    return len(rows)
-
-
-def _delete_file(key: str) -> None:
-    try:
-        bucket().blob(key).delete(timeout=10)
-    except NotFound:
-        pass

@@ -88,7 +88,7 @@ SHEET = b'Invoice no.,Damage,Supplier\nA-1,12.50,"Acme"\nA-2,8.00,"Bolt"\n'
 
 def add_file(db: Connection, name: str) -> UUID:
     """Queue one of the two files, as the only thing in the database."""
-    db.execute("TRUNCATE documents, usage_counts, ai_limits CASCADE")
+    db.execute("TRUNCATE documents, deletions, usage_counts, ai_limits CASCADE")
     document = add_document(db)
     db.execute("UPDATE documents SET status = 'processing' WHERE id = %s", [document])
     if name == "sheet":

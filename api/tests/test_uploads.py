@@ -1,5 +1,6 @@
 import hashlib
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from uuid import uuid4
 
@@ -9,9 +10,9 @@ from fastapi.testclient import TestClient
 from google.api_core.exceptions import NotFound
 
 from app.db import Connection
-from app.documents import kinds, uploads
+from app.documents import deletion, kinds, uploads
 from app.main import app
-from app.settings import ROOT
+from app.settings import ROOT, get_settings
 from app.storage import bucket
 from tests.auth import headers
 
@@ -225,7 +226,7 @@ def test_unfinished_uploads_are_removed(db: Connection) -> None:
         "UPDATE documents SET created_at = now() - interval '25 hours' WHERE id = %s", [old["id"]]
     )
 
-    assert uploads.remove_unfinished() == 1
+    assert deletion.clean_up() == 1
     assert not stored(old["id"])
     assert db.execute("SELECT filename FROM documents").fetchall() == [{"filename": "new.pdf"}]
     with pytest.raises(NotFound):
@@ -260,6 +261,55 @@ def test_file_names_are_only_names(db: Connection, name: str, shown: str) -> Non
 def test_nonsense_is_refused(file: dict[str, Any]) -> None:
     response = client.post("/documents", json={"files": [file]}, headers=headers())
     assert response.status_code == 422
+
+
+def test_one_person_can_only_upload_so_many_files_a_day(
+    db: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "files_a_day_each", 2)
+    begun = begin(*((f"{n}.pdf", PDF + bytes([n])) for n in range(3)))
+
+    assert [bool(one["upload"]) for one in begun] == [True, True, False]
+    assert begun[2]["error"] == "You've reached today's limit of 2 files. Upload it tomorrow"
+    assert begin(("a.pdf", PDF), person="ben")[0]["upload"]
+
+
+def test_beginning_again_goes_on_with_the_unfinished_upload(
+    db: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "files_a_day_each", 1)
+    [first] = begin(("a.pdf", PDF))
+    db.execute("UPDATE documents SET created_at = now() - interval '23 hours 59 minutes'")
+
+    [again] = begin(("a.pdf", PDF))
+
+    assert again["id"] == first["id"]
+    assert send(again, PDF) == 200
+    # It counts from now, or it would be removed as unfinished in a minute.
+    assert db.execute(
+        "SELECT now() - created_at < '1 minute' AS new FROM documents"
+    ).fetchall() == [{"new": True}]
+    # The file is there, but nobody heard of it. It can't be sent twice, and doesn't have to be.
+    [arrived] = begin(("a.pdf", PDF))
+    assert (arrived["id"], arrived["upload"], arrived["error"]) == (first["id"], None, None)
+    assert complete(first["id"]).json()["status"] == "processing"
+    assert begin(("a.pdf", PDF))[0]["duplicate_of"] == first["id"]
+
+
+def test_only_the_very_same_upload_is_gone_on_with(db: Connection) -> None:
+    [first] = begin(("a.pdf", PDF))
+    others = [
+        begin(("b.pdf", PDF))[0],
+        begin(("a.pdf", PDF + b" "))[0],
+        begin(("a.pdf", PDF), person="ben")[0],
+    ]
+    assert len({first["id"], *(one["id"] for one in others)}) == 4
+
+
+def test_the_same_upload_begun_twice_at_once_is_one(db: Connection) -> None:
+    with ThreadPoolExecutor(4) as pool:
+        begun = [*pool.map(lambda _: begin(("a.pdf", PDF))[0]["id"], range(8))]
+    assert len(set(begun)) == 1
 
 
 def test_an_unknown_document_is_not_found(db: Connection) -> None:
