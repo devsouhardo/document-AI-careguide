@@ -77,6 +77,26 @@ def promises(run: Mapping[str, Any]) -> str:
     )
 
 
+def summary(files: Sequence[File]) -> str:
+    """The numbers that decide whether anyone should use this, with every miss."""
+    quiet = [one for file in files for one in scores(file) if one.silent]
+    made_up = [one for file in files for one in scores(file) if one.outcome == "invented"]
+    photos = [file for file in files if file["kind"] == "photo"]
+    totals = count(photos, right, lambda one: one.field == "total")
+    return "\n".join(
+        [
+            f"- **{len(quiet)} silent error** among the values that nobody was asked to check: "
+            f"{ranged(files, lambda s: s.silent, lambda s: not s.flagged)}.",
+            f"- **{len(made_up)} invented value.** A person was asked about "
+            f"{sum(one.flagged for one in made_up)} of {len(made_up)}.",
+            f"- **{ranged(files, right)}** of the values were right.",
+            f"- **{ranged(files, lambda s: s.flagged)}** were sent to a person, most of them "
+            f"right: {short(count(files, right, lambda s: s.flagged))}.",
+            f"- On photos of receipts, {short(totals)} of the totals were right.",
+        ]
+    )
+
+
 def others() -> dict[str, str]:
     """The latest saved results of the other evals. The rest stands in the template."""
 
@@ -142,6 +162,7 @@ def tables(run: Mapping[str, Any]) -> dict[str, str]:
     for file in run["files"]:
         fixed.update(file["corrections"])
     return {
+        "short": summary(unseen),
         "promises": promises(run),
         **others(),
         "commit": run["commit"][:7],
