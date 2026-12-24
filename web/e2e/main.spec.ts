@@ -56,6 +56,11 @@ test("upload the 5-page file, watch its progress and see the results", async ({ 
     await expect(page.getByRole("link", { name: /^Answer/ })).toHaveCount(0);
   });
 
+  await person.step("how far it is", async () => {
+    await expect(page.getByRole("region", { name: "Progress" })).toContainText(/left|on its way/);
+    await isUsable(page);
+  });
+
   await person.step("reload in the middle", async () => {
     await page.reload();
     await expect(summary).toBeVisible();

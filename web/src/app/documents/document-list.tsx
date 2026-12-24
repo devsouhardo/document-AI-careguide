@@ -2,6 +2,7 @@
 
 import NumberFlow from "@number-flow/react";
 import { AnimatePresence } from "motion/react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { sayWhy, useApi } from "@/lib/api";
 import { count, nextLook, QUESTIONS_WAIT, type StoredDocument } from "@/lib/documents";
 import { RECONNECTING, usePolled } from "@/lib/use-polled";
 
+import { SearchView } from "../search/search-view";
 import { Uploader } from "../upload/uploader";
 import { GroupBar } from "./group-bar";
 import { type Group, groupOf, sizesOf } from "./groups";
@@ -24,9 +26,10 @@ interface Documents {
 
 const newsIn = (data: Documents) => nextLook(data.documents);
 
-/** What is left to do, the next thing to answer, and every file. */
+/** What is left to do, a search, the next thing to answer, and every file. */
 export function DocumentList() {
   const { data, problem, reconnecting, reload } = usePolled<Documents>("/documents", newsIn);
+  const router = useRouter();
   const older = useOlder();
   const [chosen, setChosen] = useState<Group | null>(null);
 
@@ -42,7 +45,7 @@ export function DocumentList() {
   const shown = all.filter((document) => !group || groupOf(document) === group);
 
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-6">
       <Headline documents={data && all} isAll={!next} />
       {(problem || reconnecting) && (
         <div>
@@ -52,36 +55,40 @@ export function DocumentList() {
           </p>
         </div>
       )}
-      {first && <NextQuestion key={first.id} document={first} />}
-      <div className="grid animate-enter gap-6 [animation-delay:80ms]">
-        {all.length > 0 && <GroupBar sizes={sizes} chosen={group} onChoose={setChosen} />}
-        <Uploader
-          onUploaded={reload}
-          keptDays={data?.kept_days}
-          isMain={!first}
-          isAlone={data !== null && all.length === 0}
-        >
-          {all.length > 0 && (
-            <ul className="contents" aria-label="Your files">
-              <AnimatePresence initial={false} mode="popLayout">
-                {shown.map((document) => (
-                  <Sheet key={document.id} document={document} />
-                ))}
-              </AnimatePresence>
-            </ul>
-          )}
-        </Uploader>
-        {older.problem && <p role="alert">{older.problem}</p>}
-        {next && (
-          <Button
-            variant="outline"
-            className="justify-self-center"
-            onClick={() => older.load(next)}
+      <SearchView isShown={all.length > 0}>
+        {first && <NextQuestion key={first.id} document={first} />}
+        <div className="grid animate-enter grid-cols-1 gap-6 [animation-delay:80ms]">
+          <Uploader
+            onUploaded={reload}
+            // They would be out of sight behind the results of a search.
+            onDropped={() => router.push("/")}
+            keptDays={data?.kept_days}
+            isMain={!first}
+            isAlone={data !== null && all.length === 0}
+            head={all.length > 0 && <GroupBar sizes={sizes} chosen={group} onChoose={setChosen} />}
           >
-            Show older files
-          </Button>
-        )}
-      </div>
+            {all.length > 0 && (
+              <ul className="contents" aria-label="Your files">
+                <AnimatePresence initial={false} mode="popLayout">
+                  {shown.map((document) => (
+                    <Sheet key={document.id} document={document} />
+                  ))}
+                </AnimatePresence>
+              </ul>
+            )}
+          </Uploader>
+          {older.problem && <p role="alert">{older.problem}</p>}
+          {next && (
+            <Button
+              variant="outline"
+              className="justify-self-center"
+              onClick={() => older.load(next)}
+            >
+              Show older files
+            </Button>
+          )}
+        </div>
+      </SearchView>
     </div>
   );
 }
@@ -98,7 +105,7 @@ function Headline({
   if (!documents) {
     return (
       <div>
-        <h1 className="m-0 text-4xl text-muted-foreground sm:text-5xl">Your files</h1>
+        <h1 className="m-0 text-3xl tracking-tighter text-muted-foreground sm:text-4xl">Your files</h1>
         <p className="mt-2 mb-0 text-muted-foreground">Loading…</p>
       </div>
     );
@@ -129,7 +136,7 @@ function Headline({
             : ["All done", `Nothing left to answer in ${files}.`];
   return (
     <div className="animate-enter">
-      <h1 className="m-0 text-4xl leading-tight tracking-tighter sm:text-5xl">
+      <h1 className="m-0 text-3xl leading-tight tracking-tighter sm:text-4xl">
         {title ?? (
           <>
             {/* It rolls one digit at a time, which nobody should have to listen to. */}

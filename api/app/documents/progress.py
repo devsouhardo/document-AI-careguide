@@ -150,6 +150,51 @@ def pages(db: Connection, document: UUID) -> list[dict[str, Any]]:
     ).fetchall()
 
 
+def under_way(db: Connection, documents: Collection[UUID]) -> dict[UUID, dict[str, int | None]]:
+    """For each of these files that is being read, how many pages are finished and about how many
+    seconds the others need. A file that hasn't been opened yet, and a spreadsheet, is left out.
+
+    The time comes only from how fast this file's own pages went since the reading began, so there
+    is none before the first page is finished, or while the file is paused. A failed page counts as
+    finished: nothing more happens to it.
+    """
+    rows = db.execute(
+        """
+        WITH pages AS (
+            SELECT document_id, page_number,
+                bool_or(status IN ('waiting', 'running')) AS is_left,
+                max(finished_at) AS finished_at
+            FROM jobs WHERE document_id = ANY(%(documents)s) AND page_number IS NOT NULL
+                AND kind <> ALL(%(optional)s)
+            GROUP BY document_id, page_number
+        ), begun AS (
+            -- NULLs are ignored. A pause that is over doesn't count as time spent reading.
+            SELECT id, page_count, paused_until, greatest(
+                (SELECT max(finished_at) FROM jobs WHERE document_id = documents.id
+                    AND kind = 'open_file'),
+                (SELECT max(created_at) FROM processing_history WHERE document_id = documents.id
+                    AND event = 'read_again'),
+                CASE WHEN paused_until <= now() THEN paused_until END) AS began
+            FROM documents WHERE id = ANY(%(documents)s) AND status = 'processing'
+                AND page_count IS NOT NULL
+        ), counted AS (
+            SELECT id, page_count, paused_until > now() AS is_paused, now() - began AS spent,
+                count(*) FILTER (WHERE is_left) AS pages_left,
+                count(*) FILTER (WHERE NOT is_left AND finished_at > began) AS just_read
+            FROM begun JOIN pages ON document_id = id
+            GROUP BY id, page_count, paused_until, began
+        )
+        SELECT id, page_count - pages_left AS pages_finished,
+            CASE WHEN pages_left > 0 AND just_read > 0 AND is_paused IS NOT TRUE
+                THEN ceil(extract(epoch FROM spent) / just_read * pages_left)::int
+                END AS seconds_left
+        FROM counted
+        """,
+        {"documents": list(documents), "optional": OPTIONAL},
+    ).fetchall()
+    return {row.pop("id"): row for row in rows}
+
+
 def attempts(db: Connection, document: UUID, error: str | None) -> int:
     """How often the file as a whole failed for this reason."""
     row = db.execute(

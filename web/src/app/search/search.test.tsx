@@ -58,7 +58,7 @@ const finds = (results: Partial<Hit>[], more: Partial<Found> = {}) => {
 };
 const look = async (query: string) => {
   address.query = query;
-  render(<SearchView />);
+  render(<SearchView isShown />);
   await screen.findByText(/invoices?$/);
 };
 const rows = () => within(screen.getByRole("region", { name: "Results" })).getAllByRole("link");
@@ -113,14 +113,30 @@ test("says which part is not ready, and names words that are missing", async () 
   expect(screen.getByText("Similar meaning")).toBeDefined();
 });
 
-test("filters go into the address as they were typed, and nothing is asked before", async () => {
+test("filters go into the address as they were typed, and nothing is searched before", async () => {
   address.query = "";
-  render(<SearchView />);
+  render(<SearchView isShown />);
   fireEvent.change(screen.getByLabelText("Total from"), { target: { value: " 0.10 " } });
   fireEvent.change(screen.getByLabelText("Status"), { target: { value: "confirmed" } });
   await act(async () => void fireEvent.submit(screen.getByRole("search")));
-  expect(address.push).toHaveBeenCalledWith("/search?amount_min=0.10&status=confirmed");
+  expect(address.push).toHaveBeenCalledWith("/?amount_min=0.10&status=confirmed");
   expect(asked).toEqual([]);
+});
+
+test("the results take the place of the files, and emptying the words brings them back", async () => {
+  finds([{}]);
+  address.query = "q=cedar&currency=USD";
+  render(<SearchView isShown>The files</SearchView>);
+  await screen.findByText("1 invoice");
+  // They are still there, because an upload may be going on among them.
+  expect(screen.getByText("The files").hidden).toBe(true);
+  fireEvent.change(screen.getByLabelText(/^Words/), { target: { value: "" } });
+  expect(address.push).toHaveBeenCalledWith("/?currency=USD");
+
+  cleanup();
+  address.query = "";
+  render(<SearchView isShown>The files</SearchView>);
+  expect(screen.getByText("The files").hidden).toBe(false);
 });
 
 test("the fields show what the address says", async () => {
@@ -130,6 +146,10 @@ test("the fields show what the address says", async () => {
   expect((screen.getByLabelText("Currency") as HTMLInputElement).value).toBe("USD");
   expect(asked).toEqual(["supplier=cedar&currency=USD&skip=0"]);
   expect(screen.getByRole("status").textContent).toBe("0 invoices");
+  expect(screen.getByRole("link", { name: "Start over" }).getAttribute("href")).toBe("/");
+  // Each one can be taken away by itself.
+  const chip = screen.getByRole("link", { name: /^Remove the filter\s*Supplier: cedar$/ });
+  expect(chip.getAttribute("href")).toBe("/?currency=USD");
 });
 
 test("shows more when asked, and nothing twice", async () => {
@@ -155,14 +175,14 @@ test("a cell stands for the page in a spreadsheet", async () => {
 test("a search that is refused says why", async () => {
   reply = () => Response.json({ detail: "Not now" }, { status: 503 });
   address.query = "q=x";
-  render(<SearchView />);
+  render(<SearchView isShown />);
   expect((await screen.findByRole("alert")).textContent).toBe("Not now");
 });
 
 test("the same search can be tried again after an error or without the meaning", async () => {
   reply = () => Response.json({ detail: "Not now" }, { status: 503 });
   address.query = "q=tap";
-  render(<SearchView />);
+  render(<SearchView isShown />);
   await screen.findByRole("alert");
   const again = () => act(async () => void fireEvent.submit(screen.getByRole("search")));
 

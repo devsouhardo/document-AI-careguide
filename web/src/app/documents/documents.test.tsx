@@ -85,6 +85,13 @@ test("says in words where every file is, and how much is left to check", async (
       { id: "2", filename: "2.pdf" },
       { id: "3", filename: "3.pdf", status: "processing" },
       {
+        id: "7",
+        filename: "7.pdf",
+        status: "processing",
+        page_count: 9,
+        reading: { pages_finished: 3, seconds_left: 20 },
+      },
+      {
         id: "4",
         filename: "4.pdf",
         status: "processing",
@@ -107,6 +114,7 @@ test("says in words where every file is, and how much is left to check", async (
     "1.pdfDone, 2 pages12 questions|",
     "2.pdfDone, 2 pagesNothing to check|",
     "3.pdfReading|",
+    "7.pdfReading, 3 of 9 pagesLess than a minute left|",
     `4.pdfPaused. Today's free AI readings are used up. It goes on by itself after ${when}|`,
     "5.pdfPartly done. Page 4 could not be read1 question|",
     "6.pdfThis file is locked|",
@@ -136,6 +144,7 @@ test("adds up what is left, and how the files are divided", async () => {
   // A file that was read only partly isn't finished.
   const groups = within(screen.getByRole("group", { name: "Show only" }));
   expect(groups.getAllByRole("button").map((one) => one.textContent)).toEqual([
+    "All 6",
     "To check 2",
     "Problems 2",
     "In progress 1",
@@ -179,7 +188,12 @@ test("shows older files when asked", async () => {
 test("a lost connection keeps the last known state, says so, and recovers", async () => {
   const page = (state: "reading" | "done") => ({ page: 1, state, outcome: null, detail: null, attempts: 0 });
   answers(
-    status({ status: "processing", pages: [page("reading")] }),
+    status({
+      status: "processing",
+      page_count: 1,
+      pages: [page("reading")],
+      reading: { pages_finished: 0, seconds_left: null },
+    }),
     LOST,
     () => new Response("", { status: 502 }),
     status({ pages: [page("done")] }),
@@ -203,6 +217,8 @@ test("shows each page in words, and why one failed", async () => {
   answers(
     status({
       status: "processing",
+      page_count: 4,
+      reading: { pages_finished: 2, seconds_left: 130 },
       pages: [
         { page: 1, state: "done", outcome: null, detail: null, attempts: 0 },
         { page: 2, state: "failed", outcome: null, detail: "The AI didn't answer", attempts: 5 },
@@ -221,7 +237,8 @@ test("shows each page in words, and why one failed", async () => {
   ]);
   fireEvent.click(pages.getByRole("button", { name: /^Page 2/ }));
   expect(await screen.findByText("Page 2: The AI didn't answer (tried 5 times)")).toBeDefined();
-  expect(screen.getByText("Reading, 1 of 4 pages finished")).toBeDefined();
+  expect(screen.getByText("Reading, 2 of 4 pages finished")).toBeDefined();
+  expect(screen.getByText("About 2 minutes left")).toBeDefined();
   expect(screen.getByText("Questions come when the whole file has been read.")).toBeDefined();
   expect(screen.queryByRole("link", { name: /Answer/ })).toBeNull();
 });

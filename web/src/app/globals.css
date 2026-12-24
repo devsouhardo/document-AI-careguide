@@ -13,6 +13,7 @@
   --animate-enter: enter 400ms var(--ease-out) backwards;
   --animate-appear: appear 300ms var(--ease-out) backwards;
   --animate-scan: scan 2.4s ease-in-out infinite;
+  --animate-pass: pass 1.6s ease-in-out infinite;
   --shadow-sheet: var(--sheet);
 
   @keyframes enter {
@@ -25,6 +26,17 @@
   @keyframes appear {
     from {
       opacity: 0;
+    }
+  }
+
+  /* A third of the bar long, from beyond one end to beyond the other. */
+  @keyframes pass {
+    from {
+      transform: translateX(-100%);
+    }
+
+    to {
+      transform: translateX(300%);
     }
   }
 

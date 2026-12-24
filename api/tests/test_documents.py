@@ -153,6 +153,50 @@ def test_finished_pages_are_there_before_the_others(reading: UUID) -> None:
     assert status["to_review"] == 0, "Nothing is asked until the whole file has been read"
 
 
+def test_the_time_left_comes_from_the_pages_already_read(db: Connection, reading: UUID) -> None:
+    # Two pages were read and the scan failed. That took a minute, so two more need 40 seconds.
+    db.execute("UPDATE jobs SET finished_at = now() - interval '1 minute' WHERE kind = 'open_file'")
+    [listed] = get("/documents")["documents"]
+    seen = listed["reading"]
+    assert seen["pages_finished"] == 3
+    assert 40 <= seen["seconds_left"] <= 45
+    assert get(f"/documents/{reading}/status")["reading"]["pages_finished"] == 3
+
+    # The hours of a pause that is over don't count, and nobody knows how long after a pause.
+    db.execute("UPDATE documents SET paused_until = now() + interval '1 hour', paused_why = 'x'")
+    assert get(f"/documents/{reading}")["reading"] == {"pages_finished": 3, "seconds_left": None}
+    db.execute("UPDATE documents SET paused_until = now()")
+    assert get(f"/documents/{reading}")["reading"]["seconds_left"] is None
+
+    db.execute("UPDATE documents SET paused_until = NULL, paused_why = NULL")
+    worker.run()
+    assert get(f"/documents/{reading}")["reading"] is None
+
+
+def test_no_time_is_named_before_the_first_page_is_finished(db: Connection) -> None:
+    document = add_document(db)
+    upload(db, document, (FIXTURES / "sample.pdf").read_bytes())
+    db.execute("UPDATE documents SET status = 'processing' WHERE id = %s", [document])
+    assert get(f"/documents/{document}")["reading"] is None, "It hasn't been opened"
+
+    job = claim()
+    assert job
+    worker._do(job, worker.STEPS)
+    assert get(f"/documents/{document}")["reading"] == {"pages_finished": 0, "seconds_left": None}
+
+
+def test_only_the_pages_read_again_say_how_long_it_takes(
+    db: Connection, reading: UUID, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.documents.start_worker", lambda: None)
+    worker.run()
+    # Beside the scan, which failed already.
+    db.execute("UPDATE jobs SET status = 'failed' WHERE kind = 'extract_page' AND page_number = 1")
+    client.post(f"/documents/{reading}/reprocess", json={"what": "failed"}, headers=headers())
+
+    assert get(f"/documents/{reading}")["reading"] == {"pages_finished": 3, "seconds_left": None}
+
+
 def test_the_whole_result_replaces_the_single_pages(db: Connection, reading: UUID) -> None:
     worker.run()
 

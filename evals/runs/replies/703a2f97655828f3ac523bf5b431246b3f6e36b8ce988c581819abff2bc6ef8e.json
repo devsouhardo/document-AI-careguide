@@ -1,0 +1,13 @@
+{
+ "model": "gemini-3.1-flash-lite",
+ "prompt": "read-invoice-v1",
+ "outcome": "ok",
+ "text": "{\n  \"invoices\": [\n    {\n      \"invoice_number\": {\n        \"printed\": \"HO-3317\",\n        \"why_empty\": null,\n        \"label\": \"Invoice no.\"\n      },\n      \"invoice_date\": {\n        \"printed\": \"06 May 2026\",\n        \"why_empty\": null,\n        \"label\": \"Invoice date\"\n      },\n      \"supplier\": {\n        \"printed\": \"Harbour Office Supplies\",\n        \"why_empty\": null,\n        \"label\": \"Supplier\"\n      },\n      \"customer\": {\n        \"printed\": \"Example Clinic\",\n        \"why_empty\": null,\n        \"label\": \"Bill to\"\n      },\n      \"currency\": {\n        \"printed\": \"USD\",\n        \"why_empty\": null,\n        \"label\": \"Currency\"\n      },\n      \"subtotal\": {\n        \"printed\": \"296.00\",\n        \"why_empty\": null,\n        \"label\": \"Subtotal\"\n      },\n      \"tax\": {\n        \"printed\": \"23.68\",\n        \"why_empty\": null,\n        \"label\": \"Sales tax\"\n      },\n      \"total\": {\n        \"printed\": \"319.68\",\n        \"why_empty\": null,\n        \"label\": \"Total due\"\n      },\n      \"columns\": {\n        \"description\": \"Description\",\n        \"quantity\": \"Qty\",\n        \"unit_price\": \"Unit price\",\n        \"amount\": \"Amount\"\n      },\n      \"lines\": [\n        {\n          \"description\": {\n            \"printed\": \"Printer paper, box\",\n            \"why_empty\": null\n          },\n          \"quantity\": {\n            \"printed\": \"6\",\n            \"why_empty\": null\n          },\n          \"unit_price\": {\n            \"printed\": \"28.50\",\n            \"why_empty\": null\n          },\n          \"amount\": {\n            \"printed\": \"171.00\",\n            \"why_empty\": null\n          }\n        },\n        {\n          \"description\": {\n            \"printed\": \"Ink cartridge, black\",\n            \"why_empty\": null\n          },\n          \"quantity\": {\n            \"printed\": \"4\",\n            \"why_empty\": null\n          },\n          \"unit_price\": {\n            \"printed\": \"31.25\",\n            \"why_empty\": null\n          },\n          \"amount\": {\n            \"printed\": \"125.00\",\n            \"why_empty\": null\n          }\n        }\n      ]\n    }\n  ]\n}",
+ "problem": null,
+ "retry": false,
+ "limit": null,
+ "wait": null,
+ "input_tokens": 1879,
+ "output_tokens": 625,
+ "milliseconds": 3818
+}

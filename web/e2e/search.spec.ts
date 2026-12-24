@@ -6,7 +6,7 @@ import { expect, Person, test } from "./person";
 
 test("find an invoice, open it at its page, and correct it", async ({ person, page, browser }) => {
   await person.read("sample.pdf");
-  await page.getByRole("link", { name: "Search", exact: true }).click();
+  await page.getByRole("navigation").getByRole("link", { name: "Files" }).click();
   const words = page.getByLabel(/^Words/);
   const results = page.getByRole("region", { name: "Results" });
   const find = async (text: string) => {
@@ -26,18 +26,25 @@ test("find an invoice, open it at its page, and correct it", async ({ person, pa
 
   await person.step("search with filters only, and reload", async () => {
     await words.fill("");
-    await page.getByText("Filters").click();
+    await page.getByRole("button", { name: "Filters" }).click();
     await page.getByLabel("Total from").fill("600");
     await page.getByLabel("From date").fill("2026-03-15");
-    await page.getByRole("button", { name: "Search" }).click();
+    await page.getByRole("button", { name: "Apply filters" }).click();
     await expect(results.getByRole("link")).toHaveText(["Bluepeak Lab Supplies"]);
     await page.reload();
     await expect(page.getByLabel("Total from")).toHaveValue("600");
     await expect(results.getByRole("link")).toHaveText(["Bluepeak Lab Supplies"]);
   });
 
+  await person.step("back to the files", async () => {
+    await page.getByRole("link", { name: "All files" }).click();
+    await expect(results).toHaveCount(0);
+    await expect(page.getByRole("list", { name: "Your files" })).toBeVisible();
+    await expect(page.getByLabel(/^Words/)).toHaveValue("");
+  });
+
   await person.step("open the value on its page", async () => {
-    await page.goto("/search");
+    await page.goto("/");
     await find("cedar");
     await results.getByRole("link").click();
     await expect(page.locator("[role=group]").getByRole("heading", { level: 2 })).toHaveText(/supplier/i);
@@ -50,7 +57,7 @@ test("find an invoice, open it at its page, and correct it", async ({ person, pa
     await page.getByLabel("The right value").fill("Maple Plumbing");
     await page.keyboard.press("Enter");
     await expect(page.locator("[role=group]").getByRole("heading", { level: 2 })).not.toHaveText(/supplier/i);
-    await page.getByRole("link", { name: "Search", exact: true }).click();
+    await page.getByRole("navigation").getByRole("link", { name: "Files" }).click();
     await find("cedar");
     await expect(results.getByRole("status")).toHaveText("0 invoices");
     await find("maple");
@@ -60,7 +67,7 @@ test("find an invoice, open it at its page, and correct it", async ({ person, pa
   const context = await browser.newContext();
   const stranger = new Person(`${person.name}-stranger`, await context.newPage());
   await stranger.signIn();
-  await stranger.step("someone else finds nothing", async () => {
+  await stranger.step("someone else finds nothing, also with an old address", async () => {
     await stranger.page.goto(new URL("/search?q=maple", page.url()).href);
     await expect(stranger.page.getByRole("status")).toHaveText("0 invoices");
   });
@@ -72,7 +79,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     await person.read("sample.pdf");
     await person.step("results", async () => {
-      await page.goto("/search?currency=USD&amount_max=1000.00");
+      await page.goto("/?currency=USD&amount_max=1000.00");
       await expect(page.getByRole("region", { name: "Results" }).getByRole("link")).toHaveCount(3);
     });
     const { violations } = await new AxeBuilder({ page }).analyze();
@@ -83,9 +90,9 @@ for (const colorScheme of ["light", "dark"] as const) {
 }
 
 test("the header fits every phone, also in a wide font", async ({ person, page }) => {
-  await page.goto("/search");
+  await page.goto("/");
   const header = page.getByRole("banner");
-  await expect(header.getByRole("link", { name: "Search", exact: true })).toBeVisible();
+  await expect(header.getByRole("link", { name: "Files", exact: true })).toBeVisible();
   // The second is about a fifth wider than Arial, and the last far wider than any font.
   for (const spacing of ["normal", "0.1em", "0.4em"]) {
     await page.addStyleTag({ content: `* { letter-spacing: ${spacing} }` });

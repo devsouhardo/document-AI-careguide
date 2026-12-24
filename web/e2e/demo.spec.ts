@@ -59,3 +59,29 @@ test("a sample can be uploaded with one press", async ({ person, page }) => {
   await page.waitForURL(/\/documents\?/);
   await person.step("it is read", () => expect(page.getByText(/^Done/)).toBeVisible());
 });
+
+test("the sample with mistakes is asked about, and the correct one isn't", async ({ person, page }) => {
+  await page.goto("/");
+  const files = page.getByRole("list", { name: "Your files" });
+  const file = (name: string) => files.getByRole("listitem").filter({ hasText: name });
+  await page.getByRole("button", { name: "Correct invoices" }).click();
+  await expect(file("correct-invoices.pdf")).toContainText("Nothing to check");
+  await page.getByRole("button", { name: "Invoices with mistakes" }).click();
+  await expect(file("invoices-with-mistakes.pdf")).toContainText(/\d questions/);
+  await person.step("both samples", () => isUsable(page));
+
+  await page.getByRole("link", { name: "Compare", exact: true }).click();
+  await page.getByLabel("Left file").selectOption("correct-invoices.pdf");
+  await page.getByLabel("Right file").selectOption("invoices-with-mistakes.pdf");
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(page.getByText("3 invoices compared")).toBeVisible();
+  await person.step("what differs", async () => {
+    const row = page
+      .getByRole("article", { name: "HO-3317" })
+      .getByRole("row")
+      .filter({ has: page.getByRole("rowheader", { name: "Total" }) });
+    await expect(row).toContainText("319.68");
+    await expect(row).toContainText("391.68");
+    await isUsable(page);
+  });
+});

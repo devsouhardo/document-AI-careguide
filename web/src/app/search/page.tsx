@@ -1,16 +1,22 @@
-import { Suspense } from "react";
+"use client";
 
-import { Frame } from "../frame";
-import { SearchView } from "./search-view";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect } from "react";
 
-/** Finds invoices. What is searched for is in the address, so it can be reloaded and kept. */
+import { addressFor, queryOf } from "@/lib/search";
+
+/** The search had a page of its own. It is part of the files now, and old links still work. */
 export default function SearchPage() {
   return (
-    <Frame>
-      <h1>Search</h1>
-      <Suspense>
-        <SearchView />
-      </Suspense>
-    </Frame>
+    <Suspense>
+      <ToTheFiles />
+    </Suspense>
   );
+}
+
+function ToTheFiles() {
+  const { replace } = useRouter();
+  const params = useSearchParams();
+  useEffect(() => replace(addressFor(queryOf((part) => params.get(part)))), [replace, params]);
+  return null;
 }

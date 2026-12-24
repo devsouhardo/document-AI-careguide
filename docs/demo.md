@@ -10,7 +10,14 @@ Anyone can press "Open the demo" on the [live site](https://careguide.snuggycat.
 | `supplier-invoices.pdf` | Read and checked |
 | `ledger.xlsx` | The same invoices as a spreadsheet, checked. One total differs, and comparing the two finds it |
 
-All of them are [drawn test files](../fixtures/README.md) with other names. Two more can be uploaded with one press, which does use the AI: 10 mixed pages, and an invoice with orders for the AI on it. They are in `web/public/samples`, and everybody sees those two buttons.
+All of them are [drawn test files](../fixtures/README.md) with other names. Four more can be uploaded with one press, which does use the AI. They are in `web/public/samples`, and everybody sees those buttons:
+
+| Button | What it shows |
+| --- | --- |
+| Correct invoices | 3 invoices where everything fits, so nothing is asked |
+| Invoices with mistakes | The same 3, but with a wrong total and a missing date, and one that repeats the first |
+| 10 mixed pages | Scans, receipts and a letter |
+| An invoice with orders for the AI | Text on the page that tells the AI to lie |
 
 ## Everyone shares one account
 

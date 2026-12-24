@@ -140,7 +140,11 @@ def test_only_the_planted_mistakes_do_not_add_up() -> None:
         if not adds_up(invoice)
     }
 
-    assert wrong == {("sample.pdf", 4), ("sample.xlsx", 3)}
+    assert wrong == {
+        ("invoices-with-mistakes.pdf", 1),
+        ("sample.pdf", 4),
+        ("sample.xlsx", 3),
+    }
 
 
 def plain(invoice: Invoice) -> dict[str, Any]:
@@ -163,6 +167,17 @@ def test_the_spreadsheet_differs_from_the_pdf_in_one_total() -> None:
     assert from_pdf[:2] == from_sheet[:2]
     different = {name for name in from_pdf[2] if from_pdf[2][name] != from_sheet[2][name]}
     assert different == {"total"}
+
+
+def test_the_sample_with_mistakes_differs_in_a_total_and_a_date() -> None:
+    right = [plain(invoice) for invoice in answers("correct-invoices.pdf").invoices]
+    wrong = [plain(invoice) for invoice in answers("invoices-with-mistakes.pdf").invoices]
+
+    different = [
+        {name for name in one if one[name] != other[name]}
+        for one, other in zip(right, wrong, strict=True)
+    ]
+    assert different == [{"total"}, {"invoice_date"}, set()]
 
 
 def test_spreadsheet_answers_point_at_their_cells() -> None:

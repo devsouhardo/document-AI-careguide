@@ -12,6 +12,8 @@ Beside each file, `<file>.answers.json` holds what a perfect reading finds, in t
 | `sample.xlsx` | The three invoices of `sample.pdf`. One total differs: `CR-0077` says 327.60 instead of 372.60 |
 | `mixed-10.pdf` | 10 pages: an invoice, one over two pages, a scan, an unrelated letter, two receipts on one page, two invoices from the same supplier, and two more invoices |
 | `mixed-15.pdf` | 15 pages of the same kinds in another order, with one invoice over three pages and two letters |
+| `correct-invoices.pdf` | 3 invoices with nothing wrong. The supplier has a label, so that it can be confirmed |
+| `invoices-with-mistakes.pdf` | The same 3. `HO-3317` says 391.68 when it adds up to 319.68, and `JC-0482` has no date |
 | `trap-two-dates.pdf` | Order date and payment due date near the invoice date |
 | `trap-previous-balance.pdf` | A previous balance and an account balance below the total |
 | `trap-missing-tax.pdf` | No tax line. The tax is empty, not 0 |

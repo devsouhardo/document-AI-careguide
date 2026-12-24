@@ -1,0 +1,970 @@
+{
+  "schema_version": 1,
+  "invoices": [
+    {
+      "invoice_number": {
+        "kind": "printed",
+        "printed": "HO-3317",
+        "value": "HO-3317",
+        "label": "Invoice no.",
+        "place": {
+          "kind": "page",
+          "page": 1,
+          "box": {
+            "left": 0.7353,
+            "top": 0.1172,
+            "right": 0.8016,
+            "bottom": 0.1289
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "invoice_date": {
+        "kind": "printed",
+        "printed": "06 May 2026",
+        "value": "2026-05-06",
+        "label": "Invoice date",
+        "place": {
+          "kind": "page",
+          "page": 1,
+          "box": {
+            "left": 0.7353,
+            "top": 0.1374,
+            "right": 0.8298,
+            "bottom": 0.1491
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "supplier": {
+        "kind": "printed",
+        "printed": "Harbour Office Supplies",
+        "value": "Harbour Office Supplies",
+        "label": "Supplier",
+        "place": {
+          "kind": "page",
+          "page": 1,
+          "box": {
+            "left": 0.0882,
+            "top": 0.0663,
+            "right": 0.3875,
+            "bottom": 0.085
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "customer": {
+        "kind": "printed",
+        "printed": "Example Clinic",
+        "value": "Example Clinic",
+        "label": "Bill to",
+        "place": {
+          "kind": "page",
+          "page": 1,
+          "box": {
+            "left": 0.0882,
+            "top": 0.2132,
+            "right": 0.1963,
+            "bottom": 0.2248
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "currency": {
+        "kind": "printed",
+        "printed": "USD",
+        "value": "USD",
+        "label": "Currency",
+        "place": {
+          "kind": "page",
+          "page": 1,
+          "box": {
+            "left": 0.7353,
+            "top": 0.1576,
+            "right": 0.7698,
+            "bottom": 0.1693
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "subtotal": {
+        "kind": "printed",
+        "printed": "296.00",
+        "value": "296.00",
+        "label": "Subtotal",
+        "place": {
+          "kind": "page",
+          "page": 1,
+          "box": {
+            "left": 0.8618,
+            "top": 0.347,
+            "right": 0.9118,
+            "bottom": 0.3587
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "tax": {
+        "kind": "printed",
+        "printed": "23.68",
+        "value": "23.68",
+        "label": "Sales tax",
+        "place": {
+          "kind": "page",
+          "page": 1,
+          "box": {
+            "left": 0.8709,
+            "top": 0.3672,
+            "right": 0.9118,
+            "bottom": 0.3789
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "total": {
+        "kind": "printed",
+        "printed": "391.68",
+        "value": "391.68",
+        "label": "Total due",
+        "place": {
+          "kind": "page",
+          "page": 1,
+          "box": {
+            "left": 0.8618,
+            "top": 0.3874,
+            "right": 0.9118,
+            "bottom": 0.3991
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "line_items": [
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Printer paper, box",
+            "value": "Printer paper, box",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 1,
+              "box": {
+                "left": 0.0882,
+                "top": 0.2839,
+                "right": 0.2181,
+                "bottom": 0.2955
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "6",
+            "value": "6",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 1,
+              "box": {
+                "left": 0.6118,
+                "top": 0.2839,
+                "right": 0.6209,
+                "bottom": 0.2955
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "28.50",
+            "value": "28.50",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 1,
+              "box": {
+                "left": 0.7108,
+                "top": 0.2839,
+                "right": 0.7516,
+                "bottom": 0.2955
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "171.00",
+            "value": "171.00",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 1,
+              "box": {
+                "left": 0.8618,
+                "top": 0.2839,
+                "right": 0.9118,
+                "bottom": 0.2955
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Ink cartridge, black",
+            "value": "Ink cartridge, black",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 1,
+              "box": {
+                "left": 0.0882,
+                "top": 0.3066,
+                "right": 0.2254,
+                "bottom": 0.3183
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "4",
+            "value": "4",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 1,
+              "box": {
+                "left": 0.6118,
+                "top": 0.3066,
+                "right": 0.6209,
+                "bottom": 0.3183
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "31.25",
+            "value": "31.25",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 1,
+              "box": {
+                "left": 0.7108,
+                "top": 0.3066,
+                "right": 0.7516,
+                "bottom": 0.3183
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "125.00",
+            "value": "125.00",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 1,
+              "box": {
+                "left": 0.8618,
+                "top": 0.3066,
+                "right": 0.9118,
+                "bottom": 0.3183
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        }
+      ],
+      "pages": [
+        1
+      ],
+      "checks": []
+    },
+    {
+      "invoice_number": {
+        "kind": "printed",
+        "printed": "JC-0482",
+        "value": "JC-0482",
+        "label": "Invoice no.",
+        "place": {
+          "kind": "page",
+          "page": 2,
+          "box": {
+            "left": 0.7353,
+            "top": 0.1172,
+            "right": 0.797,
+            "bottom": 0.1289
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "invoice_date": {
+        "kind": "empty",
+        "reason": "not_printed",
+        "printed": null,
+        "label": null,
+        "place": null,
+        "checks": [],
+        "status": "needs_review"
+      },
+      "supplier": {
+        "kind": "printed",
+        "printed": "Juniper Cleaning Services",
+        "value": "Juniper Cleaning Services",
+        "label": "Supplier",
+        "place": {
+          "kind": "page",
+          "page": 2,
+          "box": {
+            "left": 0.0882,
+            "top": 0.0663,
+            "right": 0.4152,
+            "bottom": 0.085
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "customer": {
+        "kind": "printed",
+        "printed": "Example Clinic",
+        "value": "Example Clinic",
+        "label": "Bill to",
+        "place": {
+          "kind": "page",
+          "page": 2,
+          "box": {
+            "left": 0.0882,
+            "top": 0.193,
+            "right": 0.1963,
+            "bottom": 0.2046
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "currency": {
+        "kind": "printed",
+        "printed": "USD",
+        "value": "USD",
+        "label": "Currency",
+        "place": {
+          "kind": "page",
+          "page": 2,
+          "box": {
+            "left": 0.7353,
+            "top": 0.1374,
+            "right": 0.7698,
+            "bottom": 0.1491
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "subtotal": {
+        "kind": "printed",
+        "printed": "429.50",
+        "value": "429.50",
+        "label": "Subtotal",
+        "place": {
+          "kind": "page",
+          "page": 2,
+          "box": {
+            "left": 0.8618,
+            "top": 0.3495,
+            "right": 0.9118,
+            "bottom": 0.3612
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "tax": {
+        "kind": "printed",
+        "printed": "34.36",
+        "value": "34.36",
+        "label": "Sales tax",
+        "place": {
+          "kind": "page",
+          "page": 2,
+          "box": {
+            "left": 0.8709,
+            "top": 0.3697,
+            "right": 0.9118,
+            "bottom": 0.3814
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "total": {
+        "kind": "printed",
+        "printed": "463.86",
+        "value": "463.86",
+        "label": "Total due",
+        "place": {
+          "kind": "page",
+          "page": 2,
+          "box": {
+            "left": 0.8618,
+            "top": 0.3899,
+            "right": 0.9118,
+            "bottom": 0.4016
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "line_items": [
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Weekly office clean",
+            "value": "Weekly office clean",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.0882,
+                "top": 0.2637,
+                "right": 0.229,
+                "bottom": 0.2753
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "4",
+            "value": "4",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.6118,
+                "top": 0.2637,
+                "right": 0.6209,
+                "bottom": 0.2753
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "85.00",
+            "value": "85.00",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.7108,
+                "top": 0.2637,
+                "right": 0.7516,
+                "bottom": 0.2753
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "340.00",
+            "value": "340.00",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.8618,
+                "top": 0.2637,
+                "right": 0.9118,
+                "bottom": 0.2753
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Window cleaning",
+            "value": "Window cleaning",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.0882,
+                "top": 0.2864,
+                "right": 0.2117,
+                "bottom": 0.2981
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "1",
+            "value": "1",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.6118,
+                "top": 0.2864,
+                "right": 0.6209,
+                "bottom": 0.2981
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "60.00",
+            "value": "60.00",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.7108,
+                "top": 0.2864,
+                "right": 0.7516,
+                "bottom": 0.2981
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "60.00",
+            "value": "60.00",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.8709,
+                "top": 0.2864,
+                "right": 0.9118,
+                "bottom": 0.2981
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Hand soap, 5 litres",
+            "value": "Hand soap, 5 litres",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.0882,
+                "top": 0.3091,
+                "right": 0.2245,
+                "bottom": 0.3208
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "2",
+            "value": "2",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.6118,
+                "top": 0.3091,
+                "right": 0.6209,
+                "bottom": 0.3208
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "14.75",
+            "value": "14.75",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.7108,
+                "top": 0.3091,
+                "right": 0.7516,
+                "bottom": 0.3208
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "29.50",
+            "value": "29.50",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 2,
+              "box": {
+                "left": 0.8709,
+                "top": 0.3091,
+                "right": 0.9118,
+                "bottom": 0.3208
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        }
+      ],
+      "pages": [
+        2
+      ],
+      "checks": []
+    },
+    {
+      "invoice_number": {
+        "kind": "printed",
+        "printed": "KC-9051",
+        "value": "KC-9051",
+        "label": "Invoice no.",
+        "place": {
+          "kind": "page",
+          "page": 3,
+          "box": {
+            "left": 0.7353,
+            "top": 0.1172,
+            "right": 0.7998,
+            "bottom": 0.1289
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "invoice_date": {
+        "kind": "printed",
+        "printed": "20 May 2026",
+        "value": "2026-05-20",
+        "label": "Invoice date",
+        "place": {
+          "kind": "page",
+          "page": 3,
+          "box": {
+            "left": 0.7353,
+            "top": 0.1374,
+            "right": 0.8298,
+            "bottom": 0.1491
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "supplier": {
+        "kind": "printed",
+        "printed": "Kestrel Couriers",
+        "value": "Kestrel Couriers",
+        "label": "Supplier",
+        "place": {
+          "kind": "page",
+          "page": 3,
+          "box": {
+            "left": 0.0882,
+            "top": 0.0663,
+            "right": 0.2916,
+            "bottom": 0.085
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "customer": {
+        "kind": "printed",
+        "printed": "Example Clinic",
+        "value": "Example Clinic",
+        "label": "Bill to",
+        "place": {
+          "kind": "page",
+          "page": 3,
+          "box": {
+            "left": 0.0882,
+            "top": 0.2132,
+            "right": 0.1963,
+            "bottom": 0.2248
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "currency": {
+        "kind": "printed",
+        "printed": "USD",
+        "value": "USD",
+        "label": "Currency",
+        "place": {
+          "kind": "page",
+          "page": 3,
+          "box": {
+            "left": 0.7353,
+            "top": 0.1576,
+            "right": 0.7698,
+            "bottom": 0.1693
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "subtotal": {
+        "kind": "printed",
+        "printed": "133.00",
+        "value": "133.00",
+        "label": "Subtotal",
+        "place": {
+          "kind": "page",
+          "page": 3,
+          "box": {
+            "left": 0.8618,
+            "top": 0.347,
+            "right": 0.9118,
+            "bottom": 0.3587
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "tax": {
+        "kind": "printed",
+        "printed": "10.64",
+        "value": "10.64",
+        "label": "Sales tax",
+        "place": {
+          "kind": "page",
+          "page": 3,
+          "box": {
+            "left": 0.8709,
+            "top": 0.3672,
+            "right": 0.9118,
+            "bottom": 0.3789
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "total": {
+        "kind": "printed",
+        "printed": "143.64",
+        "value": "143.64",
+        "label": "Total due",
+        "place": {
+          "kind": "page",
+          "page": 3,
+          "box": {
+            "left": 0.8618,
+            "top": 0.3874,
+            "right": 0.9118,
+            "bottom": 0.3991
+          }
+        },
+        "checks": [],
+        "status": "needs_review"
+      },
+      "line_items": [
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Parcel, next day",
+            "value": "Parcel, next day",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.0882,
+                "top": 0.2839,
+                "right": 0.2054,
+                "bottom": 0.2955
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "7",
+            "value": "7",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.6118,
+                "top": 0.2839,
+                "right": 0.6209,
+                "bottom": 0.2955
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "11.80",
+            "value": "11.80",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.7108,
+                "top": 0.2839,
+                "right": 0.7516,
+                "bottom": 0.2955
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "82.60",
+            "value": "82.60",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.8709,
+                "top": 0.2839,
+                "right": 0.9118,
+                "bottom": 0.2955
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        },
+        {
+          "description": {
+            "kind": "printed",
+            "printed": "Letter, tracked",
+            "value": "Letter, tracked",
+            "label": "Description",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.0882,
+                "top": 0.3066,
+                "right": 0.1927,
+                "bottom": 0.3183
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "quantity": {
+            "kind": "printed",
+            "printed": "12",
+            "value": "12",
+            "label": "Qty",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.6027,
+                "top": 0.3066,
+                "right": 0.6209,
+                "bottom": 0.3183
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "unit_price": {
+            "kind": "printed",
+            "printed": "4.20",
+            "value": "4.20",
+            "label": "Unit price",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.7198,
+                "top": 0.3066,
+                "right": 0.7516,
+                "bottom": 0.3183
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          },
+          "amount": {
+            "kind": "printed",
+            "printed": "50.40",
+            "value": "50.40",
+            "label": "Amount",
+            "place": {
+              "kind": "page",
+              "page": 3,
+              "box": {
+                "left": 0.8709,
+                "top": 0.3066,
+                "right": 0.9118,
+                "bottom": 0.3183
+              }
+            },
+            "checks": [],
+            "status": "needs_review"
+          }
+        }
+      ],
+      "pages": [
+        3
+      ],
+      "checks": []
+    }
+  ]
+}

@@ -16,6 +16,8 @@ All need a [token](auth.md), and someone else's file is `404`.
 
 `to_review` counts the questions a person should still answer: every value that is `needs_review`, every invoice with a failed check about the invoice as a whole, and every correction that no longer fits. A possible duplicate is shown with the result, but isn't counted. **While a file is being read, only those corrections count**: [no value is asked about](#results) until then. Values in the lines of one invoice that lack nothing but a [column heading](extraction.md#lines-without-column-headings) count as one question together. So do suppliers of one file that lack nothing but a confirmation and have [exactly the same name](corrections.md#the-same-supplier-on-several-invoices).
 
+`reading` says how far a file is while it is being read, and is null otherwise. `pages_finished` counts pages that were read or failed. `seconds_left` is an estimate from the pace of this file's own pages, and null until there is something to go by. It is no promise: a busy AI makes it longer.
+
 ## Status
 
 The document, and one entry for each page:
@@ -65,5 +67,7 @@ A file that was refused when it arrived wasn't kept, so the answer is `409` and 
 The first page lists the files, and `/documents?id=…` shows one. The website is static files, so the id is in the query.
 
 - [`usePolled`](../web/src/lib/use-polled.ts) asks every 2 seconds while a file is being read, every 30 minutes while it is paused, and not at all when there is nothing to wait for. Everything shown comes from the API, so a reload or a closed tab loses nothing.
+- The search is above the files, and its results take their place until it is cleared. What is searched for is in the address. Old links to `/search` lead there.
+- A file can be opened at any time. While it is being read, its page shows the step it is at, how many pages are finished and about how long the rest takes, with the finished results below. In the list, the file has a bar with the same. When nobody can say how far it is, the bar moves without claiming a share.
 - When the connection drops, the last known state stays, with a note that it is reconnecting. It tries again after 1 second, then more slowly up to 30, and at once when the browser says it is back. The results are fetched the same way.
 - Finished pages are shown while others are being read. Questions, and joining and splitting pages, wait until the whole file has been read, and the page says so.
