@@ -1,0 +1,1242 @@
+h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+button {
+  padding: 0.5rem 0.875rem;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--on-press);
+  background: var(--press);
+  border: 0;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition:
+    scale 150ms var(--ease-out),
+    background-color 150ms var(--ease-out);
+}
+
+:is(button, .button):active:not(:disabled, [aria-disabled="true"]) {
+  scale: 0.97;
+}
+
+/* What is chosen from inside a text or a table looks like a part of it, so it doesn't shrink. */
+:is(.lines, .everything, .values) button:active {
+  scale: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.quiet {
+  color: var(--quiet);
+}
+
+.files {
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.files li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 1rem;
+  align-items: center;
+  min-height: 3.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.files .name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.files .state {
+  grid-row: 2;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--quiet);
+}
+
+.files button {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+
+.invoice h2 {
+  margin: 1rem 0 0;
+  font-size: 1rem;
+}
+
+.invoice dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.invoice dt,
+.invoice th {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--quiet);
+}
+
+.invoice dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.invoice small {
+  display: block;
+  color: var(--quiet);
+}
+
+.invoice .bad {
+  color: var(--bad);
+}
+
+.lines {
+  overflow-x: auto;
+}
+
+.lines table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.lines th,
+.lines td {
+  padding: 0.375rem 0.75rem 0.375rem 0;
+  text-align: left;
+  vertical-align: top;
+  border-top: 1px solid var(--line);
+}
+
+.lines :is(th, td):not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheets {
+  margin: 1rem 0 0;
+  padding: 0.75rem 0 0;
+  list-style: none;
+  color: var(--quiet);
+  border-top: 1px solid var(--line);
+}
+
+.sheets summary {
+  cursor: pointer;
+}
+
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  margin: 0.5rem 0 0;
+  color: var(--quiet);
+}
+
+.pages button {
+  padding: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+/* --- Files and their pages ------------------------------------------------------------------ */
+
+main a {
+  color: var(--accent);
+}
+
+h1 {
+  overflow-wrap: anywhere;
+}
+
+main h1 {
+  margin: 0 0 1rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.bad {
+  color: var(--bad);
+}
+
+.plain,
+.button {
+  display: inline-block;
+  padding: 0.5rem 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.button.main {
+  color: var(--on-press);
+  background: var(--press);
+}
+
+.summary {
+  margin: 0;
+}
+
+.summary[data-step="failed"] {
+  color: var(--bad);
+}
+
+.progress {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.5rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.progress li {
+  padding: 0.5rem 0.75rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.progress [data-state="waiting"] {
+  border-style: dashed;
+}
+
+.progress [data-state="done"] > span {
+  color: var(--good);
+}
+
+.progress [data-state="reading"] {
+  border-color: var(--ink);
+}
+
+.progress [data-state="failed"] {
+  color: var(--bad);
+  border-color: var(--bad);
+  border-width: 2px;
+}
+
+.progress small {
+  display: block;
+  color: var(--quiet);
+}
+
+.again {
+  margin: 1rem 0;
+}
+
+.again summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.again details {
+  margin-top: 0.75rem;
+}
+
+.again label {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+.delete {
+  margin: 1rem 0;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+  background: var(--card);
+  border: 1px solid var(--bad);
+  border-radius: 0.75rem;
+}
+
+.delete p {
+  margin: 0;
+}
+
+.delete .answers {
+  margin-top: 1rem;
+}
+
+.delete [role="alert"] {
+  margin-top: 1rem;
+  color: var(--bad);
+}
+
+.danger {
+  color: light-dark(#fff, #2b0a11);
+  background: var(--bad);
+}
+
+/* --- Search --------------------------------------------------------------------------------- */
+
+.search {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+
+.search :is(.words, details) {
+  width: 100%;
+}
+
+.search summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.search label {
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.search :is(input, select) {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: 0.25rem;
+  padding: 0.5rem;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: 0.5rem;
+}
+
+.search ::placeholder {
+  color: var(--quiet);
+}
+
+.search .code {
+  text-transform: uppercase;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.75rem 1rem;
+  margin-top: 0.75rem;
+}
+
+.notice {
+  padding: 0.75rem 1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.hits,
+.why {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hits > li {
+  padding: 1rem 0;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--line);
+}
+
+.hits :is(h2, p) {
+  margin: 0;
+}
+
+.hits h2 {
+  font-size: 1rem;
+}
+
+.hits dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.hits dt {
+  font-size: 0.8125rem;
+  color: var(--quiet);
+}
+
+.hits dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.why {
+  font-size: 0.875rem;
+}
+
+.to-check {
+  padding: 0 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--bad);
+  border: 1px solid var(--bad);
+  border-radius: 0.25rem;
+}
+
+/* --- Review --------------------------------------------------------------------------------- */
+
+.where {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.where h1 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.review {
+  display: grid;
+  gap: 1rem;
+}
+
+.how-far {
+  height: 0.25rem;
+  margin-bottom: 1rem;
+  overflow: hidden;
+  background: var(--soft);
+  border-radius: 1rem;
+}
+
+.how-far > div {
+  height: 100%;
+  background: var(--ink);
+  border-radius: inherit;
+  transform-origin: left;
+  transition: transform 400ms var(--ease-out);
+}
+
+/* On a phone the page is above the question, and the answers stay in reach of the thumb. */
+@media (max-width: 59.99rem) {
+  .review .spot {
+    order: -1;
+  }
+
+  .review .question {
+    position: sticky;
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    z-index: 10;
+  }
+
+  .question > .answers button {
+    flex: 1;
+    min-height: 3rem;
+  }
+}
+
+/* The question comes first for a screen reader. On a wide screen the page is to its left. */
+@media (min-width: 60rem) {
+  .review {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    gap: 2rem;
+  }
+
+  .review .question {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: start;
+  }
+}
+
+.question {
+  padding: 1.25rem;
+  background: var(--card);
+  border-radius: 1.25rem;
+  box-shadow: var(--sheet);
+  animation: enter 300ms var(--ease-out) backwards;
+}
+
+.question:focus {
+  outline: none;
+}
+
+.question p {
+  margin: 0;
+}
+
+.question h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.question .value {
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.question .why {
+  margin: 0.5rem 0 1rem;
+}
+
+.lines {
+  margin: 0.75rem -0.5rem;
+  overflow-x: auto;
+}
+
+.lines table {
+  width: 100%;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  border-collapse: collapse;
+}
+
+.lines :is(th, td) {
+  padding: 0.125rem 0.5rem;
+  vertical-align: middle;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+
+.lines :is(th, td):first-child {
+  text-align: left;
+}
+
+.lines th {
+  font-weight: 400;
+  color: var(--quiet);
+}
+
+/* These are the values that the answer covers. */
+.lines button {
+  min-height: 2.75rem;
+  padding: 0;
+  text-align: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  color: var(--accent);
+  background: none;
+}
+
+.covers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.covers button {
+  min-height: 2.75rem;
+}
+
+.covered {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.covered:not(:empty) {
+  margin-bottom: 1rem;
+}
+
+/* What an agent says. Its text stays inside, whatever marks are stacked on its letters. */
+.suggested {
+  margin: 1rem 0;
+  padding: 0.75rem;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  border: 1px dashed var(--quiet);
+  border-radius: 0.5rem;
+}
+
+.suggested h3 {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.suggested dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+  margin: 0.5rem 0 0.75rem;
+  font-size: 0.875rem;
+}
+
+.suggested dt {
+  color: var(--quiet);
+}
+
+.suggested dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.suggested .new {
+  font-weight: 600;
+}
+
+/* Always side by side. Below each other, a second tap on “Dismiss” could take the next one. */
+.suggested .answers {
+  flex-wrap: nowrap;
+}
+
+.suggested .answers button {
+  min-width: 0;
+  padding-inline: 0.5rem;
+}
+
+.suggested:last-child {
+  margin-bottom: 0;
+}
+
+.suggested .covers {
+  margin-bottom: 0;
+}
+
+.question [role="alert"] {
+  margin-bottom: 1rem;
+  color: var(--bad);
+}
+
+.question input {
+  width: 100%;
+  margin: 0.25rem 0 0.75rem;
+  padding: 0.5rem;
+  font: inherit;
+  font-size: 1.25rem;
+  color: inherit;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 0.5rem;
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.answers button {
+  min-height: 2.75rem;
+}
+
+.answers .plain {
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+
+kbd {
+  margin-left: 0.25rem;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+/* A phone has no such keys. */
+@media (hover: none) {
+  kbd {
+    display: none;
+  }
+}
+
+.spot {
+  min-width: 0;
+  margin: 0;
+}
+
+.spot figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+  color: var(--quiet);
+}
+
+.spot figcaption button {
+  min-width: 2.75rem;
+  color: var(--accent);
+  background: none;
+  border: 1px solid var(--line);
+}
+
+.spot figcaption [aria-pressed="true"] {
+  color: var(--on-press);
+  background: var(--press);
+}
+
+/* The height doesn't depend on the picture, which arrives later than what is below it. */
+.paper {
+  height: 75vh;
+  overflow: auto;
+  background: var(--desk);
+  border-radius: 1rem;
+  box-shadow: var(--sheet);
+}
+
+.paper > p {
+  padding: 0 1rem;
+}
+
+.paper > div {
+  position: relative;
+  /* Large enough to read on a phone too, where it scrolls to the spot. */
+  width: max(100%, 48rem);
+}
+
+/* Room for a page of paper, upright or on its side. Only a longer one, such as a till receipt,
+   makes it grow. */
+.paper[data-whole="true"] {
+  height: auto;
+  aspect-ratio: 210 / 297;
+  /* Keeps the margin of the text inside, or the page would move when its picture replaces it. */
+  display: flow-root;
+  overflow: clip;
+}
+
+.paper[data-whole="true"] > div {
+  width: 100%;
+}
+
+.paper img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* A stroke of a highlighter. The page is always white, so these colors don't change in the dark. */
+.mark {
+  position: absolute;
+  background: #ffd84a;
+  border-radius: 0.125rem;
+  outline: 2px solid #171717;
+  outline-offset: 3px;
+  mix-blend-mode: multiply;
+  transform-origin: left;
+  animation: stroke 450ms 150ms var(--ease-out) backwards;
+}
+
+@keyframes stroke {
+  from {
+    outline-color: transparent;
+    transform: scaleX(0);
+  }
+}
+
+@media (max-width: 59.99rem) {
+  .paper {
+    height: 36dvh;
+  }
+}
+
+.cells {
+  position: relative;
+  overflow-x: auto;
+}
+
+.cells table {
+  border-collapse: collapse;
+}
+
+.cells :is(th, td) {
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  border: 1px solid var(--line);
+}
+
+.cells th {
+  font-weight: 400;
+  color: var(--quiet);
+}
+
+.cells small {
+  display: block;
+}
+
+.cells [data-marked="true"] {
+  font-weight: 700;
+  outline: 3px solid var(--bad);
+  outline-offset: -3px;
+}
+
+.end h2:focus {
+  outline: none;
+}
+
+.everything {
+  margin-top: 1.5rem;
+}
+
+.everything summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.everything ul {
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.everything button {
+  display: grid;
+  grid-template-columns: 2fr 3fr fit-content(30%);
+  gap: 0 1rem;
+  width: 100%;
+  font-weight: 400;
+  text-align: left;
+  color: var(--ink);
+  background: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.everything [aria-current="true"] {
+  background: var(--card);
+}
+
+.everything :is(span, strong, small) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* --- Comparing ------------------------------------------------------------------------------ */
+
+.pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: 1rem;
+  align-items: end;
+  margin: 1.5rem 0;
+}
+
+.pick label {
+  min-width: 0;
+  font-weight: 600;
+}
+
+.pick select {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: 0.25rem;
+  padding: 0.5rem;
+  font: inherit;
+  font-weight: 400;
+  color: inherit;
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: 0.5rem;
+}
+
+.pick button {
+  min-height: 2.75rem;
+}
+
+.sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin: 0 0 1rem;
+}
+
+.sides dt {
+  font-size: 0.8125rem;
+  color: var(--quiet);
+}
+
+.sides dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.sides small {
+  display: block;
+  color: var(--quiet);
+}
+
+.outdated,
+.explained,
+.unread {
+  margin: 1rem 0;
+  padding: 1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+.outdated,
+.unread {
+  border-color: var(--bad);
+}
+
+:is(.outdated, .explained, .unread) > :first-child {
+  margin-top: 0;
+}
+
+:is(.outdated, .explained, .unread) > :last-child {
+  margin-bottom: 0;
+}
+
+.compared {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.all-match {
+  padding: 1rem;
+  font-weight: 600;
+  color: var(--good);
+  border: 2px solid var(--good);
+  border-radius: 0.75rem;
+}
+
+.tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 0.25rem 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.problem {
+  margin: 0.5rem 0 0;
+  color: var(--bad);
+}
+
+[aria-disabled="true"] {
+  cursor: default;
+}
+
+.part {
+  margin-top: 2rem;
+}
+
+.part h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.part h3 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+.part summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.part > summary h2 {
+  display: inline;
+}
+
+/* The line on the left says how it ended. Only a match gets the color of a match. */
+.entry {
+  margin: 0.75rem 0;
+  padding: 1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--bad);
+  border-radius: 0.5rem;
+}
+
+.entry[data-found="unsure"] {
+  border-left: 4px dashed var(--quiet);
+}
+
+.entry[data-found="matched"] {
+  border-left-color: var(--good);
+}
+
+.entry :is(h3, h4) {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.entry :is(h3, h4) .quiet {
+  font-weight: 400;
+}
+
+.entry > p {
+  margin: 0.25rem 0;
+}
+
+.entry .reasons {
+  margin: 0.25rem 0;
+  padding-left: 1.25rem;
+}
+
+.entry details {
+  margin-top: 0.5rem;
+}
+
+/* Of a fixed width, so that a page that is opened inside scrolls instead of widening it. */
+.values {
+  width: 100%;
+  margin-top: 0.5rem;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.values :is(th, td) {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.values thead > tr > :first-child {
+  width: 24%;
+}
+
+.values > :is(thead, tbody) > tr > th {
+  font-weight: 400;
+  color: var(--quiet);
+}
+
+.values > thead th {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.values > tbody > tr {
+  border-top: 1px solid var(--line);
+}
+
+.values > tbody > tr:has(> .why):not(:first-child) {
+  border-top: 0;
+}
+
+.values .why {
+  padding-top: 0;
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.values th.why {
+  padding-top: 0.75rem;
+}
+
+.values small {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--quiet);
+}
+
+.values [data-status="needs_review"] {
+  font-style: italic;
+}
+
+.values [data-differs="true"] .source > span {
+  font-weight: 700;
+  color: var(--bad);
+}
+
+.source {
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  background: none;
+  border-radius: 0.25rem;
+}
+
+.source small {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+  gap: 1rem;
+}
+
+.sources > section {
+  min-width: 0;
+}
+
+.sources p {
+  margin: 0 0 0.25rem;
+}
+
+.sources .cells :is(th, td) {
+  padding: 0.5rem 0.75rem;
+  overflow-wrap: normal;
+}
+
+.ask,
+.candidates {
+  margin-top: 0.75rem;
+}
+
+:is(.ask, .candidates) > p {
+  margin: 0 0 0.5rem;
+}
+
+.candidates ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.said {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin: 0.75rem 0 0;
+}
+
+/* --- Connecting an agent -------------------------------------------------------------------- */
+
+.connect section {
+  margin-top: 2rem;
+}
+
+.connect h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+}
+
+/* A key's name may have nowhere to break. */
+.connect :is(h2, [role="status"]) {
+  overflow-wrap: anywhere;
+}
+
+/* They only take the focus so that a screen reader goes on from there. */
+.connect h2:focus {
+  outline: none;
+}
+
+.connect h3 {
+  margin: 1.5rem 0 0;
+  font-size: 1rem;
+}
+
+.connect h3 + p {
+  margin: 0.25rem 0 0.5rem;
+}
+
+.connect form {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+
+.connect input:not([type]) {
+  display: block;
+  width: min(24rem, 100%);
+  min-height: 2.75rem;
+  margin-top: 0.25rem;
+  padding: 0.5rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: 0.5rem;
+}
+
+.connect form > label {
+  width: 100%;
+}
+
+.connect ::placeholder {
+  color: var(--quiet);
+}
+
+.connect fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.connect legend {
+  padding: 0;
+}
+
+.connect fieldset label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  padding: 0.375rem 0;
+}
+
+.connect fieldset input {
+  flex: none;
+  margin: 0;
+}
+
+.connect button {
+  min-height: 2.75rem;
+}
+
+.connect code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+/* Wrapped, so that nothing is out of sight on a phone. Copying keeps it on one line. */
+.connect pre {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  white-space: pre-wrap;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.copy {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin: 0.5rem 0 0;
+}
+
+.calls {
+  width: 100%;
+  font-size: 0.875rem;
+  border-collapse: collapse;
+}
+
+.calls :is(th, td) {
+  padding: 0.5rem 0.5rem 0.5rem 0;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+
+.calls th {
+  font-weight: 400;
+  color: var(--quiet);
+}

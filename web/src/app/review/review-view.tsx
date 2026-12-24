@@ -114,6 +114,9 @@ function Questions({
     nextOpen(items, null, skipped);
   if (item && !started) setStarted(true);
   const open = items.filter((one) => one.open && !one.askedIn).length;
+  // The most that was open since this page was opened. The line at the top fills up from there.
+  const [most, setMost] = useState(0);
+  if (open > most) setMost(open);
   // Remembered, so that the question stays when another one before it opens.
   if (item && item.key !== wanted) setChosen(item.key);
   if (item !== (shown?.item ?? null)) {
@@ -229,6 +232,9 @@ function Questions({
             .filter(Boolean)
             .join(". ")}
         </span>
+      </div>
+      <div aria-hidden="true" className="how-far">
+        <div style={{ transform: `scaleX(${most > 0 ? 1 - open / most : 0})` }} />
       </div>
       <p className="covered" aria-live="polite">
         {covered}

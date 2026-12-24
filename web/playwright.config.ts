@@ -18,6 +18,8 @@ export default defineConfig({
     : [["list"]],
   use: {
     baseURL: "http://localhost:3100",
+    // What moves could be measured or looked at halfway.
+    contextOptions: { reducedMotion: "reduce" },
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },

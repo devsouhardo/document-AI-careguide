@@ -47,7 +47,12 @@ export function Question({
 
   useEffect(() => {
     // Someone who is going through "All values" when the file finishes keeps their place.
-    if (!document.activeElement?.closest(".everything")) group.current?.focus();
+    if (document.activeElement?.closest(".everything")) return;
+    group.current?.focus({ preventScroll: true });
+    // The place in the file is shown together with its question, so both have to be in sight.
+    const both = group.current?.parentElement;
+    const top = both?.getBoundingClientRect().top ?? 0;
+    if (top < 0 || top > window.innerHeight / 2) both?.scrollIntoView();
   }, []);
   useEffect(() => {
     if (!fixing) return;

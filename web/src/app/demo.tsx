@@ -1,8 +1,12 @@
 "use client";
 
 import { SignOutButton, useSignIn, useUser } from "@clerk/react";
+import { cn } from "cn";
+import { LogOut } from "lucide-react";
 import { useState } from "react";
 
+import { Morph } from "@/components/morph";
+import { Button } from "@/components/ui/button";
 import { sayWhy, useApi } from "@/lib/api";
 
 /** The account that anyone may open. Without it there is no demo. See docs/demo.md. */
@@ -44,16 +48,16 @@ export function OpenDemo() {
   };
   return (
     <>
-      <button type="button" onClick={open} disabled={busy}>
-        {busy ? "Opening…" : "Open the demo"}
-      </button>
+      <Button onClick={open} disabled={busy}>
+        <Morph>{busy ? "Opening…" : "Open the demo"}</Morph>
+      </Button>
       {problem && <p role="alert">{problem}</p>}
     </>
   );
 }
 
 /** Above every page of the demo: that others see it too, and the way back to the samples. */
-export function DemoNote() {
+export function DemoNote({ className }: { className?: string }) {
   const api = useApi();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -71,13 +75,19 @@ export function DemoNote() {
     }
   };
   return (
-    <aside className="demo" aria-label="Demo">
-      <p>
+    <aside
+      aria-label="Demo"
+      className={cn(
+        "mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-muted py-2 pr-2 pl-4 text-sm",
+        className,
+      )}
+    >
+      <p className="m-0 flex-[1_1_18rem]">
         This is a demo that everyone shares. Others see what you upload, and it starts over every day.
       </p>
-      <button type="button" className="plain" onClick={reset} disabled={busy}>
-        {busy ? "Starting over…" : "Start the demo over"}
-      </button>
+      <Button variant="outline" size="sm" onClick={reset} disabled={busy}>
+        <Morph>{busy ? "Starting over…" : "Start the demo over"}</Morph>
+      </Button>
       {problem && <p role="alert">{problem}</p>}
     </aside>
   );
@@ -87,9 +97,10 @@ export function DemoNote() {
 export function LeaveDemo() {
   return (
     <SignOutButton>
-      <button type="button" className="plain">
+      <Button variant="ghost" size="sm">
+        <LogOut aria-hidden="true" />
         Leave
-      </button>
+      </Button>
     </SignOutButton>
   );
 }

@@ -113,7 +113,8 @@ test("one file that fails leaves the other four alone", async () => {
 
 test("files can be dropped, and each gets its own link and headers", async () => {
   render(<Uploader onUploaded={onUploaded} />);
-  const target = screen.getByText("or drop them here").parentElement as HTMLElement;
+  // Anywhere in the window, not only where it says so.
+  const target = document.body;
   fireEvent.drop(target, {
     dataTransfer: { files: [new File(["a"], "a.pdf"), new File(["b"], "b.pdf")] },
   });
@@ -210,7 +211,7 @@ test("many files at once wait for a limit on requests, and none is lost or sent 
   expect(refused).toHaveBeenCalled();
   expect(asked.sort()).toEqual(names.flatMap((name) => [`begin ${name}`, `complete ${name}`]).sort());
   expect(FakeStorage.requests).toHaveLength(40);
-  expect(screen.queryByRole("list", { name: "Uploads" })).toBeNull();
+  await waitFor(() => expect(screen.queryByRole("list", { name: "Uploads" })).toBeNull());
 });
 
 test("a file that waits for the limit can be canceled", async () => {
