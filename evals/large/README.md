@@ -30,4 +30,4 @@ Once 40% of the pages have been read, the worker is killed without a warning, in
 
 ## Not tested
 
-1,000 scanned pages, and whether the values of such a file are right. The [final evaluation](../README.md) is about accuracy, on much shorter files.
+1,000 scanned pages, and whether the values of such a file are right. The [final evaluation](../report.md) is about accuracy, on much shorter files.
