@@ -4,7 +4,7 @@ import { expect, isUsable, Person, test } from "./person";
 
 /** The main paths, as a person would take them. Each step leaves a screenshot in the report. */
 
-const progress = (page: Page) => page.getByRole("region", { name: "Progress" }).getByRole("listitem");
+const progress = (page: Page) => page.getByRole("region", { name: "Pages" }).getByRole("listitem");
 // Not among the uploads, where a file that has just arrived is still shown for a moment.
 const row = (page: Page, name: string) =>
   page
@@ -13,6 +13,10 @@ const row = (page: Page, name: string) =>
     .filter({ hasText: name });
 const invoice = (page: Page, number: number) =>
   page.getByRole("region", { name: `Invoice ${number}`, exact: true });
+
+/** Shows one page of the file, with what was read from it. */
+const openPage = (page: Page, number: number) =>
+  progress(page).getByRole("button", { name: new RegExp(`^Page ${number}\\b`) }).click();
 
 /** Skips to the wrong total of the receipt and corrects it, with the keyboard alone. */
 async function fixTheTotal(page: Page) {
@@ -46,7 +50,7 @@ test("upload the 5-page file, watch its progress and see the results", async ({ 
     await page.getByRole("link", { name: "sample.pdf" }).focus();
     await page.keyboard.press("Enter");
     await expect(summary).toBeVisible();
-    await expect(progress(page).filter({ hasText: "Finished" })).toHaveCount(3);
+    await expect(progress(page).filter({ hasText: "Reading" })).toHaveCount(2);
     await expect(invoice(page, 1)).toBeVisible();
     await expect(page.getByText("Questions come when the whole file has been read")).toBeVisible();
     await expect(page.getByRole("link", { name: /^Answer/ })).toHaveCount(0);
@@ -60,14 +64,15 @@ test("upload the 5-page file, watch its progress and see the results", async ({ 
 
   await person.step("finished", async () => {
     await person.orders({});
-    await expect(page.getByText("Done, 5 pages")).toBeVisible();
-    await expect(progress(page).filter({ hasText: "Finished" })).toHaveCount(5);
+    await expect(page.getByText(/^Done, \d invoices on 5 pages$/)).toBeVisible();
+    await expect(progress(page).filter({ hasText: "Reading" })).toHaveCount(0);
     await expect(invoice(page, 1)).toContainText("977.40");
+    await openPage(page, 5);
     await expect(invoice(page, 4)).toContainText("The lines add up to 24.00, not 26.00");
   });
 
   await person.step("back in the list", async () => {
-    await page.getByRole("link", { name: "All files" }).click();
+    await page.getByRole("link", { name: "Files", exact: true }).last().click();
     await expect(row(page, "sample.pdf")).toContainText(/Done, 5 pages\d+ questions/);
   });
 });
@@ -89,6 +94,7 @@ test("fix the wrong total by keyboard, and find it saved after a reload", async 
 
   await person.step("the results have it too", async () => {
     await page.getByRole("link", { name: "sample.pdf" }).click();
+    await openPage(page, 5);
     await expect(invoice(page, 4)).toContainText("Total24.00");
     await expect(invoice(page, 4)).not.toContainText("26.00");
   });
@@ -124,6 +130,7 @@ test("retry a failed page without losing a correction", async ({ person, page })
   const retry = page.getByRole("button", { name: "Retry page 2" });
   await person.step("it fails again and says how often", async () => {
     await retry.click();
+    await openPage(page, 2);
     await expect(page.getByText("Page 2: The AI didn't answer (tried 2 times)")).toBeVisible();
   });
 
@@ -131,12 +138,12 @@ test("retry a failed page without losing a correction", async ({ person, page })
     await person.orders({ hold: [2] });
     await retry.click();
     await expect(progress(page).filter({ hasText: "Reading" })).toContainText("Page 2");
-    await expect(progress(page).filter({ hasText: "Finished" })).toHaveCount(4);
   });
 
   await person.step("finished, with the correction still there", async () => {
     await person.orders({});
-    await expect(page.getByText("Done, 5 pages")).toBeVisible();
+    await expect(page.getByText(/^Done, \d invoices on 5 pages$/)).toBeVisible();
+    await openPage(page, 5);
     await expect(retry).toHaveCount(0);
     await expect(invoice(page, 4)).toContainText("Total24.00");
   });
@@ -173,21 +180,27 @@ test("delete a file by keyboard while it is being read", async ({ person, page }
   await expect(page.getByText("Reading, 3 of 5 pages finished")).toBeVisible();
   const address = page.url();
 
-  const start = page.getByRole("button", { name: "Delete this file" });
+  const more = page.getByRole("button", { name: "More" });
+  const ask = async () => {
+    await more.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem", { name: /^Delete this file/ })).toBeFocused();
+    await page.keyboard.press("Enter");
+  };
   for (const colorScheme of ["light", "dark"] as const) {
     await person.step(`asks once more, ${colorScheme}`, async () => {
       await page.emulateMedia({ colorScheme });
-      await start.focus();
-      await page.keyboard.press("Enter");
+      await ask();
       await expect(page.getByRole("button", { name: "Keep it" })).toBeFocused();
       await isUsable(page);
     });
     await page.keyboard.press("Escape");
-    await expect(start).toBeFocused();
+    await expect(more).toBeFocused();
   }
 
   await person.step("it is gone from the list", async () => {
-    await page.keyboard.press("Enter");
+    await ask();
+    await expect(page.getByRole("button", { name: "Keep it" })).toBeFocused();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
     await expect(page.getByText("Nothing here yet.")).toBeVisible();

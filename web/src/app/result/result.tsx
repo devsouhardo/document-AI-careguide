@@ -1,160 +1,176 @@
 "use client";
 
-import type { PageProgress } from "@/lib/documents";
-import {
-  COLUMNS,
-  empty,
-  entries,
-  FIELDS,
-  type Invoice,
-  type Line,
-  settledBy,
-  type Value,
-} from "@/lib/results";
+import { useState } from "react";
+
+import { type DocumentStatus, isBeingRead, type PageProgress, tries } from "@/lib/documents";
+import type { Invoice, Place, Results, Value } from "@/lib/results";
 import { RECONNECTING } from "@/lib/use-polled";
 
-import { PageNotes } from "./page-notes";
-import { type PageChoice, usePageChoice } from "./use-page-choice";
-import { useResults } from "./use-results";
+import { itemsOf } from "../review/questions";
+import { Spot } from "../spot";
+import { InvoiceView, type Marking } from "./invoice-view";
+import { Paper } from "./paper";
+import { Rail } from "./rail";
+import { usePageChoice } from "./use-page-choice";
+import type { useResults } from "./use-results";
 
-/** What was read from one file so far. `version` changes when there may be more to fetch. */
-export function Result({
-  documentId,
-  pages: progress,
-  version,
-  reading,
-}: {
-  documentId: string;
-  pages: PageProgress[];
-  version: string;
-  reading: boolean;
-}) {
-  const { data, problem, reconnecting, reload } = useResults(documentId, version);
-  const pages = usePageChoice(documentId, reload);
-
-  if (problem) return <p role="alert">{problem}</p>;
-  if (!data) return <p className="quiet">{reconnecting ? RECONNECTING : "Loading…"}</p>;
-  const { invoices, complete } = data;
-  return (
-    <>
-      {complete && invoices.length === 0 && <p>No invoices found in this file.</p>}
-      {reading && invoices.length > 0 && (
-        <p className="quiet">
-          The file is still being read, so these results may change.
-        </p>
-      )}
-      {invoices.map((invoice, index) => (
-        <section key={index} className="invoice" aria-label={`Invoice ${index + 1}`}>
-          {invoices.length > 1 && <h2>Invoice {index + 1}</h2>}
-          <Pages
-            invoice={invoice}
-            before={invoices[index - 1]}
-            busy={pages.busy || !complete}
-            onChoose={pages.choose}
-          />
-          {pages.problem && <p role="alert">{pages.problem}</p>}
-          {invoice.checks
-            .filter((check) => check.result === "fail")
-            .map((check) => (
-              <p key={check.detail} className="bad">
-                {check.detail}
-              </p>
-            ))}
-          <dl>
-            {entries(FIELDS).map(([field, name]) => (
-              <div key={field}>
-                <dt>{name}</dt>
-                <dd>
-                  <Shown value={invoice[field]} note={settledBy(invoices, invoice[field])} />
-                </dd>
-              </div>
-            ))}
-          </dl>
-          {Array.isArray(invoice.line_items) ? (
-            <Lines lines={invoice.line_items} name={`Lines of invoice ${index + 1}`} />
-          ) : (
-            <p className="quiet">No lines: {empty(invoice.line_items)}</p>
-          )}
-        </section>
-      ))}
-      <PageNotes
-        pages={progress}
-        shown={new Set(invoices.flatMap((invoice) => invoice.pages))}
-      />
-    </>
-  );
-}
-
-/** Which pages the invoice is on, and a way to change where it begins. */
-function Pages({
-  invoice,
-  before,
-  busy,
-  onChoose,
-}: {
+/** An invoice with its place among all of the file. */
+export interface Numbered {
   invoice: Invoice;
-  before: Invoice | undefined;
-  busy: boolean;
-  onChoose: (page: number, choice: PageChoice) => void;
-}) {
-  const [first, ...others] = invoice.pages;
-  if (first === undefined) return null;
-  const follows = before?.pages.at(-1) === first - 1;
-  return (
-    <p className="pages">
-      <span>{others.length > 0 ? `Pages ${invoice.pages.join(", ")}` : `Page ${first}`}</span>
-      {follows && (
-        <button type="button" disabled={busy} onClick={() => onChoose(first, "join")}>
-          Join with page {first - 1}
-        </button>
-      )}
-      {others.map((page) => (
-        <button key={page} type="button" disabled={busy} onClick={() => onChoose(page, "split")}>
-          Split before page {page}
-        </button>
-      ))}
-    </p>
-  );
+  index: number;
 }
 
-function Lines({ lines, name }: { lines: Line[]; name: string }) {
+/** One entry on the left: a page with what is on it, or an invoice of a spreadsheet. */
+export interface Stop {
+  key: number;
+  page: PageProgress | null;
+  found: Numbered[];
+}
+
+/** What was read from one file so far, beside the page it was read from. */
+export function Result({
+  file,
+  results,
+}: {
+  file: DocumentStatus;
+  results: ReturnType<typeof useResults>;
+}) {
+  const { data, problem, reconnecting, reload } = results;
+  const choice = usePageChoice(file.id, reload);
+  const [key, setKey] = useState(1);
+  // What a person pressed stays marked, and what they point at is marked for as long as they do.
+  const [picked, setPicked] = useState<Value | null>(null);
+  const [pointed, setPointed] = useState<Value | null>(null);
+
+  const invoices = data?.invoices ?? [];
+  const asking = asked(data);
+  const stops = stopsOf(file, invoices);
+  const stop = stops.find((one) => one.key === key) ?? stops[0];
+  const waiting = problem ? (
+    <p role="alert" className="m-0">
+      {problem}
+    </p>
+  ) : !data ? (
+    <p className="m-0 text-muted-foreground">{reconnecting ? RECONNECTING : "Loading…"}</p>
+  ) : null;
+  if (!stop) {
+    return waiting ?? (data?.complete ? <p className="m-0">No invoices found in this file.</p> : null);
+  }
+
+  const { page, found } = stop;
+  const marked = [pointed, picked, found[0]?.invoice.total].find(
+    (value) => value && isHere(value.place, page),
+  );
+  const marking: Marking = {
+    marked: marked ?? null,
+    onPoint: setPointed,
+    onPick: (value) => {
+      setPicked(value);
+      if (value.place?.kind === "page" && page) setKey(value.place.page);
+    },
+  };
+  const place = marked?.place ?? null;
   return (
-    <div className="lines" role="region" aria-label={name} tabIndex={0}>
-      <table>
-        <thead>
-          <tr>
-            {entries(COLUMNS).map(([field, name]) => (
-              <th key={field} scope="col">
-                {name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((line, index) => (
-            <tr key={index}>
-              {entries(COLUMNS).map(([field]) => (
-                <td key={field}>
-                  <Shown value={line[field]} />
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div
+      data-rail={stops.length > 1}
+      className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start lg:gap-6 lg:data-[rail=true]:grid-cols-[12rem_minmax(0,1fr)_minmax(0,1.1fr)]"
+    >
+      {stops.length > 1 && (
+        <Rail
+          documentId={file.id}
+          stops={stops}
+          chosen={stop.key}
+          asking={asking}
+          isKnown={data !== null}
+          onChoose={(next) => {
+            setKey(next);
+            setPicked(null);
+            setPointed(null);
+          }}
+        />
+      )}
+      {page ? (
+        <Paper
+          key={page.page}
+          documentId={file.id}
+          page={page}
+          box={place?.kind === "page" ? place.box : null}
+          isPicked={picked !== null && marked === picked}
+        />
+      ) : (
+        <div className="min-w-0 lg:sticky lg:top-20">
+          {found[0] && marked && (
+            <Spot
+              documentId={file.id}
+              of={{ key: "", place, pages: [], invoice: found[0].invoice, value: marked }}
+            />
+          )}
+        </div>
+      )}
+      <div className="grid min-w-0 gap-8">
+        {waiting}
+        {choice.problem && (
+          <p role="alert" className="m-0">
+            {choice.problem}
+          </p>
+        )}
+        {found.map(({ index }) => (
+          <InvoiceView
+            key={index}
+            invoices={invoices}
+            index={index}
+            asking={!isBeingRead(file)}
+            marking={marking}
+            busy={choice.busy || !data?.complete}
+            onChoose={choice.choose}
+          />
+        ))}
+        {page && !waiting && found.length === 0 && <NoInvoice page={page} />}
+      </div>
     </div>
   );
 }
 
-/** The value, or why there is none. An empty value never looks like a zero. */
-function Shown({ value, note = null }: { value: Value; note?: string | null }) {
-  const failed = value.checks?.find((check) => check.result === "fail");
+/** Why a page has nothing to show, so that none is left out silently. */
+function NoInvoice({ page: { page, state, outcome, detail, attempts } }: { page: PageProgress }) {
+  if (state === "waiting") return <p className="m-0 text-muted-foreground">This page is waiting to be read.</p>;
+  if (state === "reading") return <p className="m-0 text-muted-foreground">This page is being read.</p>;
+  if (state === "failed") {
+    return (
+      <p className="m-0 text-destructive">
+        Page {page}: {detail ?? "This page couldn’t be read"}
+        {tries(attempts)}
+      </p>
+    );
+  }
   return (
-    <>
-      {value.kind === "empty" ? <span className="quiet">{empty(value)}</span> : value.value}
-      {value.kind === "calculated" && <small>Worked out, not printed</small>}
-      {failed?.detail && <small className="bad">{failed.detail}</small>}
-      {note && <small>{note}</small>}
-    </>
+    <p className={outcome === "flagged" ? "m-0 text-destructive" : "m-0"}>
+      Page {page}: {detail ?? "There is no invoice on this page"}
+    </p>
   );
+}
+
+/** Every page with the invoices on it. A spreadsheet has no pages, so there each invoice counts. */
+function stopsOf({ pages, page_count: size }: DocumentStatus, invoices: Invoice[]): Stop[] {
+  const all = invoices.map((invoice, index) => ({ invoice, index }));
+  if (pages.length === 0 || size === null) {
+    return all.map((one) => ({ key: one.index + 1, page: null, found: [one] }));
+  }
+  const on = new Map<number, Numbered[]>();
+  for (const one of all) {
+    for (const page of one.invoice.pages) on.set(page, [...(on.get(page) ?? []), one]);
+  }
+  return pages.map((page) => ({ key: page.page, page, found: on.get(page.page) ?? [] }));
+}
+
+/** The invoices with something that waits for a person. */
+function asked(data: Results | null): Set<Invoice> {
+  const open = data ? itemsOf(data).filter((item) => item.open) : [];
+  return new Set(open.flatMap(({ invoice }) => invoice ?? []));
+}
+
+/** Whether a value can be marked on what is shown now. */
+function isHere(place: Place | null | undefined, page: PageProgress | null): boolean {
+  if (place?.kind === "cell") return page === null;
+  return Boolean(place?.box) && place?.page === page?.page;
 }
