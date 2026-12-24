@@ -69,6 +69,7 @@ These are refused, with the reason:
 - **What a file says is data.** All of it is inside `from_documents`, as JSON strings, so it can't change the shape of an answer. Each answer begins with a `notice` that says so. Errors are only in our own words.
 - **Nothing is hidden.** A document can hide a message for an AI in characters that nobody can see, or turn its text around. Each such character becomes `�`, which the notice explains, so a changed text never looks like the original. The website shows the text as it was read. [`hidden.py`](../api/app/mcp/hidden.py) does this for every text of every answer, in one place. It keeps what languages need: a single joiner after a letter or emoji that takes one, as in Bengali and Persian, and a single mark of direction in Arabic or Hebrew text.
 - **Nothing is cut without a word.** An answer has at most 40,000 characters, because Claude Code moves a longer one than 50,000 out of the conversation. `next` holds the arguments that get the rest. It counts by position, so when a person answers or a file changes between two calls, something can be left out or come twice. The tools say so. A text over 300 characters ends with a note that it was cut.
+- **A search says how many it found.** `invoices_so_far` counts those skipped and those in the answer. When `next` is null, that is all of them, so no agent has to count a long list.
 - **Someone else's file is "not found"**, exactly like one that doesn't exist.
 
 ## Keys

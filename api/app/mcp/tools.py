@@ -60,7 +60,7 @@ class Ask(BaseModel):
 SKIP = Field(default=0, ge=0, le=100_000, description="From `next`, to get more")
 FACTS = (
     "Only a `value` with status `confirmed` may be taken as fact. Say so whenever you use an "
-    "`unconfirmed_value`."
+    "`unconfirmed_value`, also when you only mention it, such as the supplier of an invoice."
 )
 MORE = (
     "When `next` isn't null, there is more: call again with it added to the same arguments. It "
@@ -100,6 +100,11 @@ class Hits(Part):
 
 
 class SearchAnswer(Answer):
+    invoices_so_far: int = Field(
+        description="How many invoices the search has given up to here: those skipped and those in "
+        "this answer. When `next` is null, this is how many it found altogether, so don't count "
+        "them yourself. While `next` isn't null, there are more"
+    )
     next: Next | None
     words_skipped: list[str] = Field(description="Words that weren't looked for")
     meaning: ByMeaning
@@ -113,6 +118,7 @@ def search_invoices(who: Caller, asked: Search) -> SearchAnswer:
     if len(hits) < len(answer.results):
         after = asked.skip + len(hits)
     return SearchAnswer(
+        invoices_so_far=asked.skip + len(hits),
         next=None if after is None else Next(skip=after),
         unconfirmed_values=unconfirmed(*hits),
         words_skipped=some(answer.words_skipped),
