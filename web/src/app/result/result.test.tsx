@@ -190,7 +190,10 @@ test("opens at the value in the address, marks what waits first, and leads to it
   expect(screen.getByTestId("mark").style.top).toBe("10%");
   // On a phone, all of its width is in sight until somebody asks for more.
   fireEvent.click(screen.getByRole("button", { name: "Make the page larger" }));
-  expect(screen.getByRole("button", { name: "Show the whole width of the page" })).toBeDefined();
+  const smaller = screen.getByRole("button", { name: "Make the page smaller" }) as HTMLButtonElement;
+  expect(smaller.disabled).toBe(false);
+  fireEvent.click(smaller);
+  expect(smaller.disabled).toBe(true);
   const link = () => screen.getByRole("link", { name: "Check this invoice" }).getAttribute("href");
   expect(link()).toBe("/review?id=a&invoice=second&field=customer");
 

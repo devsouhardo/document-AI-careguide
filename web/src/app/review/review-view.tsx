@@ -315,7 +315,7 @@ function Questions({
                 setProblem(null);
                 if (item.together) pass(item.key);
                 // What an agent suggests for it may be the right value, so that is shown first.
-                setRefused(isShared && !one.suggestions?.length ? one.key : null);
+                setRefused(one.suggestions?.length ? null : one.key);
                 setChosen(one.key);
               }}
               isRefused={item.key === refused}
@@ -393,7 +393,7 @@ function End({
   const isDone = skipped === 0 && !waits;
   const next = useNextFile(file.id, isDone);
   return (
-    <section className="grid min-h-[60dvh] content-center justify-items-center gap-3 text-center">
+    <section className="grid min-h-[52dvh] content-center justify-items-center gap-3 text-center">
       {isDone && <CircleCheck aria-hidden="true" className="size-10 text-success" />}
       <h2 ref={heading} tabIndex={-1} className="m-0 text-2xl font-semibold tracking-tight outline-none">
         {skipped > 0

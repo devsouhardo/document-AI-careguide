@@ -94,9 +94,9 @@ test("lines without headings are one question, and one value of it can be fixed"
   const total = await left(page).textContent();
   await page.getByRole("button", { name: "Line 1, Quantity: 3" }).focus();
   await page.keyboard.press("Enter");
-  await expect(question(page).getByRole("heading", { level: 2 })).toHaveText("Is this the right quantity?");
-  await expect(question(page)).toBeFocused();
-  await page.keyboard.press("e");
+  // Pressing it says that it is wrong, so only the right one is asked for.
+  await expect(question(page).getByRole("heading", { level: 2 })).toHaveText("What is the quantity?");
+  await expect(page.getByLabel("The right quantity")).toBeFocused();
   await page.keyboard.type("8");
   await page.keyboard.press("Enter");
   await expect(joint).toBeVisible();

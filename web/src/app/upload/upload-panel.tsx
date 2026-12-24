@@ -70,7 +70,7 @@ export function Upload({
           </Dialog.Trigger>
           <Dialog.Portal>
             <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/50 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
-            <Dialog.Popup className="fixed top-1/2 left-1/2 z-40 max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg -translate-1/2 overflow-y-auto rounded-2xl bg-background p-5 text-foreground shadow-sheet transition-[opacity,scale] duration-150 ease-out outline-none data-ending-style:scale-97 data-ending-style:opacity-0 data-starting-style:scale-97 data-starting-style:opacity-0 sm:p-6">
+            <Dialog.Popup className="fixed top-1/2 left-1/2 z-40 max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg -translate-1/2 overflow-y-auto rounded-2xl bg-card p-5 text-foreground shadow-sheet transition-[opacity,scale] duration-150 ease-out outline-none data-ending-style:scale-97 data-ending-style:opacity-0 data-starting-style:scale-97 data-starting-style:opacity-0 sm:p-6">
               <div className="mb-4 flex items-center justify-between">
                 <Dialog.Title className="m-0 text-xl font-semibold tracking-tight">Upload</Dialog.Title>
                 <Dialog.Close
@@ -95,17 +95,21 @@ export function Upload({
 
 function Panel({ add, keptDays }: { add: Add; keptDays?: number }) {
   const [noSample, setNoSample] = useState(false);
+  const [busy, setBusy] = useState(false);
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
 
   const addSample = async (name: string) => {
     setNoSample(false);
+    setBusy(true);
     try {
       const response = await fetch(`/samples/${name}`);
       if (!response.ok) throw new Error();
       add([new File([await response.blob()], name)]);
     } catch {
       setNoSample(true);
+    } finally {
+      setBusy(false);
     }
   };
   return (
@@ -162,6 +166,7 @@ function Panel({ add, keptDays }: { add: Add; keptDays?: number }) {
               variant="outline"
               size="sm"
               className="h-auto min-h-8 max-w-full py-1 whitespace-normal"
+              disabled={busy}
               onClick={() => addSample(file)}
             >
               {what}

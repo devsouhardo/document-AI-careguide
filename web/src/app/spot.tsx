@@ -1,9 +1,6 @@
 "use client";
 
-import { ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-
-import { Button } from "@/components/ui/button";
 
 import {
   type Box,
@@ -14,7 +11,10 @@ import {
   type Place,
   type Value,
 } from "@/lib/results";
+import { useMedia } from "@/lib/use-media";
 import { usePicture } from "@/lib/use-picture";
+
+import { Zoom, ZOOMS } from "./zoom";
 
 type Printed = Pick<Value, "printed" | "label">;
 
@@ -51,11 +51,8 @@ export function Spot({
   return <Pages key={item.key} item={item} documentId={documentId} canZoom={canZoom} />;
 }
 
-const ZOOMS = [1, 1.5, 2, 3];
-/** A step before the first one, where that shows a part of the page: all of its width. */
+/** A step before the first one: all of the page beside the question, and all of its width above it. */
 const FIT = -1;
-/** How wide a page is at least drawn beside the question, in pixels. As in pages.css. */
-const LEAST = 768;
 
 function Pages({
   item,
@@ -73,24 +70,16 @@ function Pages({
   const page = chosen.own === own ? chosen.page : own;
   const box = page === own ? (place?.box ?? null) : null;
   const area = page === own && item.area?.kind === "page" ? item.area.box : null;
-  const [zoom, setZoom] = useState(0);
-  const figure = useRef<HTMLElement>(null);
-  const [isCropped, setIsCropped] = useState(false);
-  const start = near(box ?? area, Boolean(item.isGroup) || !box);
-  useEffect(() => {
-    const look = () => {
-      const isBeside = window.matchMedia("(min-width: 60rem)").matches;
-      const width = figure.current?.clientWidth ?? LEAST;
-      setIsCropped(isBeside ? width < LEAST : start > 1);
-    };
-    look();
-    window.addEventListener("resize", look);
-    return () => window.removeEventListener("resize", look);
-  }, [start]);
-  const least = canZoom && isCropped && (box || area) ? FIT : 0;
-  const step = Math.max(zoom, least);
+  const isBeside = useMedia("(min-width: 60rem)");
+  // Null until a person chooses.
+  const [zoom, setZoom] = useState<number | null>(null);
+  const part = box ?? area;
+  const start = near(part, Boolean(item.isGroup) || !box);
+  const least = canZoom && (isBeside || start > 1) ? FIT : 0;
+  // Without a place to look at, all of the page is.
+  const step = Math.max(zoom ?? (part ? 0 : least), least);
   return (
-    <figure ref={figure} className="spot">
+    <figure className="spot">
       <figcaption>
         <span className="min-w-0 max-sm:flex-1">
           Page {page}
@@ -111,28 +100,7 @@ function Pages({
               {other}
             </button>
           ))}
-        {canZoom && (
-          <span className="ml-auto flex gap-1">
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label="Make the page smaller"
-              disabled={step === least}
-              onClick={() => setZoom(step - 1)}
-            >
-              <ZoomOut aria-hidden="true" className="size-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label="Make the page larger"
-              disabled={step === ZOOMS.length - 1}
-              onClick={() => setZoom(step + 1)}
-            >
-              <ZoomIn aria-hidden="true" className="size-4" />
-            </Button>
-          </span>
-        )}
+        {canZoom && <Zoom step={step} least={least} onChange={setZoom} className="ml-auto" />}
       </figcaption>
       <Picture
         documentId={documentId}
@@ -204,6 +172,7 @@ function Picture({
             aspectRatio: `${picture.width} / ${picture.height}`,
             "--zoom": zoom,
             "--near": near,
+            "--shape": picture.width / picture.height,
             // How wide the page is when this part of it is as high as 1.
             "--tall": part ? picture.width / picture.height / (part.bottom - part.top || 1) : 1,
           } as React.CSSProperties

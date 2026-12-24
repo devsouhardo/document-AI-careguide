@@ -328,11 +328,10 @@ test("one value of a joint question can be fixed alone, and the rest is asked ag
   render(<ReviewView />);
   const wrong = await screen.findByRole("button", { name: "Line 1, Quantity: 7" });
   await act(async () => wrong.click());
-  expect(screen.getByRole("heading", { name: "Is this the right quantity?" })).toBeDefined();
-  expect(document.activeElement).toBe(group());
-
-  await press("e");
-  const input = screen.getByLabelText(/^The right /);
+  // Pressing it says that it is wrong, so only the right one is asked for.
+  expect(screen.getByRole("heading", { name: "What is the quantity?" })).toBeDefined();
+  const input = screen.getByLabelText("The right quantity");
+  expect(document.activeElement).toBe(input);
   fireEvent.change(input, { target: { value: "1" } });
   await act(async () => void fireEvent.submit(input));
   expect(sent).toEqual([

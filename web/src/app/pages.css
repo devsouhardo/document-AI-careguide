@@ -241,6 +241,15 @@ button:disabled {
     width: calc(clamp(48rem, 100%, 72rem) * var(--zoom, 1));
     margin: 0 auto;
   }
+
+  /* All of the page at once. */
+  .review .paper {
+    container-type: size;
+  }
+
+  .review .paper[data-fit="true"] > div {
+    width: min(100%, 100cqh * var(--shape));
+  }
 }
 
 .question {
@@ -295,6 +304,7 @@ button:disabled {
 .question .look {
   margin-top: 0.5rem;
   font-size: 0.9375rem;
+  text-wrap: pretty;
 }
 
 .question .why {
@@ -343,6 +353,8 @@ button:disabled {
 .lines button {
   min-height: 2.75rem;
   padding: 0;
+  /* A single digit is as easy to hit as a word. */
+  min-width: 2.75rem;
   text-align: inherit;
   text-decoration: underline;
   text-underline-offset: 0.2em;
@@ -549,6 +561,7 @@ form .answers.bar:not(:has(.plain)) .aside {
 @media (max-width: 59.99rem) {
   .answers.bar {
     grid-template-rows: 3rem 2.75rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.25rem 0.5rem;
     padding-block: 0.75rem max(0.25rem, env(safe-area-inset-bottom));
   }
@@ -556,6 +569,9 @@ form .answers.bar:not(:has(.plain)) .aside {
   .answers.bar button:not(.aside) {
     grid-row: 1;
     grid-column: auto;
+    line-height: 1.2;
+    white-space: normal;
+    text-wrap: balance;
   }
 
   .answers.bar button:not(.aside):only-of-type,
@@ -644,11 +660,6 @@ kbd {
 
 .paper[data-whole="true"] > div {
   width: calc(100% * var(--zoom, 1));
-}
-
-/* Nothing is cut off at the side. It comes after the rule for a wide screen, and is as strong. */
-.review .paper[data-fit="true"] > div {
-  width: 100%;
 }
 
 .paper img {
