@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronLeft, Search, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -190,13 +190,10 @@ export function SearchView({
       )}
       {query && (
         <div className="flex flex-wrap items-center gap-2 text-[0.8125rem]">
-              <Link
-                href="/"
-                className={buttonVariants({ variant: "outline", size: "sm", className: "rounded-full" })}
-              >
-                <ArrowLeft aria-hidden="true" className="size-3.5" />
-                All files
-              </Link>
+          <Link href="/" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <ChevronLeft aria-hidden="true" className="size-4" />
+            All files
+          </Link>
           {set.map(([part, name]) => (
             <Link
               key={part}

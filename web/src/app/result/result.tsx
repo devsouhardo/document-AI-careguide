@@ -112,7 +112,8 @@ export function Result({
           documentId={file.id}
           page={page}
           box={place?.kind === "page" ? place.box : null}
-          isPicked={marked !== undefined && (marked === picked || marked === named?.value)}
+          isPicked={marked !== undefined && marked === picked}
+          isSought={marked !== undefined && marked === named?.value}
         />
       ) : (
         <div className="min-w-0 lg:sticky lg:top-20">

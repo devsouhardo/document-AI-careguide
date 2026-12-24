@@ -5,6 +5,7 @@ import { useInView } from "motion/react";
 import { useEffect, useRef } from "react";
 
 import type { PageProgress } from "@/lib/documents";
+import { bringInSight } from "@/lib/in-sight";
 import { empty, type Invoice } from "@/lib/results";
 import { usePicture } from "@/lib/use-picture";
 
@@ -32,20 +33,13 @@ export function Rail({
 }) {
   const hasPages = Boolean(stops[0]?.page);
   const list = useRef<HTMLElement>(null);
-  // The chosen one is in sight, also when the address chose it. Only the list moves, never the window.
+  // The chosen one is in sight, also when the address chose it.
   useEffect(() => {
     const box = list.current;
-    const one = box?.querySelector("[aria-current=true]")?.getBoundingClientRect();
-    if (!box || !one) return;
+    if (!box) return;
     // On a computer the section scrolls down, on a phone the list in it scrolls sideways.
     for (const frame of [box, box.firstElementChild ?? box]) {
-      const { left, right, top, bottom } = frame.getBoundingClientRect();
-      if (one.left < left || one.right > right) {
-        frame.scrollLeft += (one.left + one.right - left - right) / 2;
-      }
-      if (one.top < top || one.bottom > bottom) {
-        frame.scrollTop += (one.top + one.bottom - top - bottom) / 2;
-      }
+      bringInSight(frame, box.querySelector("[aria-current=true]"));
     }
   }, [chosen]);
   return (

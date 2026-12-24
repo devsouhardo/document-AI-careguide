@@ -737,13 +737,13 @@ kbd {
     aspect-ratio: auto;
   }
 
-  /* What is around the value says which invoice it is, so some of that is in sight. */
-  .review .paper > div {
-    width: calc(max(100% * var(--near, 1), 36rem) * var(--zoom, 1));
-  }
-
+  /* What is around the value says which invoice it is, so no more is cut off than it takes to read
+     it. And several lines are never cut off at the bottom when they would fit. */
+  .review .paper > div,
   .review .paper[data-whole="true"] > div {
-    width: calc(100% * var(--near, 1) * var(--zoom, 1));
+    width: calc(
+      max(100%, min(100% * var(--near, 1), (22dvh - 3rem) * var(--tall, 1))) * var(--zoom, 1)
+    );
   }
 
   .review .paper[data-fit="true"] > div {
@@ -784,6 +784,12 @@ kbd {
 
   .lines {
     margin-block: 0.25rem;
+  }
+
+  /* The last line is never under the fading edge. */
+  .question .why {
+    margin: 0.625rem 0 1.75rem;
+    padding-top: 0.5rem;
   }
 
   .spot figcaption {

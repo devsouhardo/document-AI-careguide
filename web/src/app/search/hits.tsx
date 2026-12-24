@@ -160,7 +160,9 @@ function One({ hit, from }: { hit: Hit; from: string }) {
             {hit.supplier.value ?? "Unknown supplier"}
           </Marked>
         </Link>
-        {values.some(({ status }) => status === "needs_review") && <ToCheck />}
+        {/* It may be a line. While the file is being read, that is said instead, further down. */}
+        {(values.some(({ status }) => status === "needs_review") ||
+          (hit.complete && hit.status === "needs_review")) && <ToCheck />}
       </h3>
       <dl className="m-0 text-right">
         <dt className="sr-only">Total</dt>

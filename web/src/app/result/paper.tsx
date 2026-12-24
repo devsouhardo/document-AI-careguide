@@ -15,12 +15,15 @@ export function Paper({
   page: { page, state },
   box,
   isPicked,
+  isSought,
 }: {
   documentId: string;
   page: PageProgress;
   box: Box | null;
   /** On a phone, a value that was pressed is brought closer. */
   isPicked: boolean;
+  /** Whether somebody came for the marked value, so that it has to be in sight. */
+  isSought: boolean;
 }) {
   const isReady = state === "done" || state === "failed";
   const { picture, problem, broken } = usePicture(documentId, isReady ? page : null);
@@ -29,7 +32,7 @@ export function Paper({
   // Null until a person chooses.
   const [wish, setWish] = useState<boolean | null>(null);
   const isNear = wish ?? isPicked;
-  const isMarked = isPicked || isNear;
+  const isMarked = isPicked || isSought || isNear;
   useEffect(() => {
     if (!isMarked || !frame.current || !mark.current) return;
     const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = mark.current;

@@ -79,6 +79,14 @@ test("shows why it was found, what isn't confirmed, and opens the right value", 
   );
 });
 
+test("says that something is left to check, also when it is only a line", async () => {
+  const sure = { value: "x", printed: "x", status: "confirmed" as const, reason: null };
+  const fields = { invoice_number: sure, invoice_date: sure, supplier: sure, customer: sure, currency: sure, total: sure };
+  finds([{ ...fields, status: "needs_review", matches: [] }, { ...fields, invoice_id: "j", status: "confirmed", matches: [] }]);
+  await look("q=x");
+  expect(screen.getAllByText("To check")).toHaveLength(1);
+});
+
 test("an amount has the zeros that are printed, and never other digits", () => {
   const shown = (value: string, printed: string | null) => amountOf({ value, printed });
   expect(shown("327.6", "327.60")).toBe("327.60");

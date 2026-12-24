@@ -6,6 +6,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { QUESTIONS_WAIT } from "@/lib/documents";
+import { bringInSight } from "@/lib/in-sight";
 import { COLUMNS, empty, entries, type Suggestion } from "@/lib/results";
 
 import type { Item } from "./questions";
@@ -400,8 +401,12 @@ function Invoices({
   looked: Item | null;
   look: (item: Item) => void;
 }) {
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (list.current) bringInSight(list.current, list.current.querySelector("[aria-pressed=true]"));
+  }, [looked]);
   return (
-    <ul className="covers" aria-label="Your answer covers">
+    <ul ref={list} className="covers" aria-label="Your answer covers">
       {items.map((item) => (
         <li key={item.key}>
           <button

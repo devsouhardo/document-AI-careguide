@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { ChevronLeft, CircleCheck } from "lucide-react";
+import { ChevronLeft, CircleCheck, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -327,7 +327,12 @@ function Questions({
             />
           </div>
           <Spot
-            of={looked ? { ...looked, pages: [firstPage(looked)] } : item}
+            // The same question keeps its zoom, whichever of its invoices is looked at.
+            of={
+              looked
+                ? { ...looked, key: item.key, pages: [firstPage(looked)] }
+                : { ...item, isGroup: item.field === "same_lines" }
+            }
             documentId={file.id}
             canZoom
           />
@@ -434,6 +439,7 @@ function End({
       </div>
       {previous && (
         <Button variant="ghost" onClick={previous}>
+          <Undo2 aria-hidden="true" />
           Look at the last one again
         </Button>
       )}

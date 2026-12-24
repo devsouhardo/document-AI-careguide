@@ -64,10 +64,9 @@ export function wordingOf(item: Item): Wording {
     const lines = new Set(together.map((one) => one.line)).size;
     return {
       question: lines === 1 ? "Is this line right?" : "Are these lines right?",
-      look: "Compare the underlined values with the page.",
+      look: "Compare the underlined values with the page. If one is wrong, press it.",
       yes: lines === 1 ? "Yes, all of it" : "Yes, all of them",
       no: null,
-      otherwise: "If one is wrong, choose it to change it.",
     };
   }
   if (field === "checks") {

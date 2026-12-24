@@ -26,6 +26,8 @@ export interface Spotted {
   pages: number[];
   /** The part of the page to look in, when there is no spot. */
   area?: Place | null;
+  /** Whether the spot is several lines, and not one value. */
+  isGroup?: boolean;
   /** Gives the rest of the row in a spreadsheet. Without it, only the value's own cell is shown. */
   invoice?: Invoice;
   value?: Printed;
@@ -52,8 +54,8 @@ export function Spot({
 const ZOOMS = [1, 1.5, 2, 3];
 /** A step before the first one, where that shows a part of the page: all of its width. */
 const FIT = -1;
-/** How wide a page is at least drawn, in pixels: beside the question, and above it. As in pages.css. */
-const LEAST = { beside: 768, above: 576 };
+/** How wide a page is at least drawn beside the question, in pixels. As in pages.css. */
+const LEAST = 768;
 
 function Pages({
   item,
@@ -66,23 +68,26 @@ function Pages({
 }) {
   const place = item.place?.kind === "page" ? item.place : null;
   const own = place?.page ?? item.pages[0] ?? 1;
-  const [page, setPage] = useState(own);
+  // What was chosen here, until another place is asked for.
+  const [chosen, setChosen] = useState({ page: own, own });
+  const page = chosen.own === own ? chosen.page : own;
   const box = page === own ? (place?.box ?? null) : null;
   const area = page === own && item.area?.kind === "page" ? item.area.box : null;
   const [zoom, setZoom] = useState(0);
   const figure = useRef<HTMLElement>(null);
-  const [isNarrow, setIsNarrow] = useState(false);
+  const [isCropped, setIsCropped] = useState(false);
+  const start = near(box ?? area, Boolean(item.isGroup) || !box);
   useEffect(() => {
     const look = () => {
       const isBeside = window.matchMedia("(min-width: 60rem)").matches;
-      const { clientWidth: width = LEAST.beside } = figure.current ?? {};
-      setIsNarrow(width < (isBeside ? LEAST.beside : LEAST.above));
+      const width = figure.current?.clientWidth ?? LEAST;
+      setIsCropped(isBeside ? width < LEAST : start > 1);
     };
     look();
     window.addEventListener("resize", look);
     return () => window.removeEventListener("resize", look);
-  }, []);
-  const least = canZoom && isNarrow && (box || area) ? FIT : 0;
+  }, [start]);
+  const least = canZoom && isCropped && (box || area) ? FIT : 0;
   const step = Math.max(zoom, least);
   return (
     <figure ref={figure} className="spot">
@@ -101,7 +106,7 @@ function Pages({
               type="button"
               aria-pressed={other === page}
               aria-label={`Show page ${other}`}
-              onClick={() => setPage(other)}
+              onClick={() => setChosen({ page: other, own })}
             >
               {other}
             </button>
@@ -129,7 +134,15 @@ function Pages({
           </span>
         )}
       </figcaption>
-      <Picture documentId={documentId} page={page} box={box} area={area} zoom={ZOOMS[step] ?? 1} isFit={step === FIT} />
+      <Picture
+        documentId={documentId}
+        page={page}
+        box={box}
+        area={area}
+        near={start}
+        zoom={ZOOMS[step] ?? 1}
+        isFit={step === FIT}
+      />
     </figure>
   );
 }
@@ -139,6 +152,7 @@ function Picture({
   page,
   box,
   area,
+  near,
   zoom,
   isFit,
 }: {
@@ -146,10 +160,12 @@ function Picture({
   page: number;
   box: Box | null;
   area: Box | null;
+  near: number;
   zoom: number;
   isFit: boolean;
 }) {
   const { picture, problem, broken } = usePicture(documentId, page);
+  const part = box ?? area;
   const frame = useRef<HTMLDivElement>(null);
   const mark = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -187,7 +203,9 @@ function Picture({
           {
             aspectRatio: `${picture.width} / ${picture.height}`,
             "--zoom": zoom,
-            "--near": near(box ?? area),
+            "--near": near,
+            // How wide the page is when this part of it is as high as 1.
+            "--tall": part ? picture.width / picture.height / (part.bottom - part.top || 1) : 1,
           } as React.CSSProperties
         }
       >
@@ -211,12 +229,15 @@ function Picture({
 }
 
 /**
- * On a phone, several lines or one invoice of several fill the width, or their words would be too
- * small. One value alone stays with what is around it.
+ * How much larger than the screen a phone shows the page at first. Several lines fill the width. One
+ * value is as large as it takes to read it, with as much around it as there is room for.
  */
-function near(part: Box | null): number {
-  const width = part ? part.right - part.left : 1;
-  return width > 0.3 ? Math.min(Math.max(0.85 / width, 1), 2.25) : 1;
+function near(part: Box | null, isGroup: boolean): number {
+  if (!part) return 1;
+  const [large, most] = isGroup
+    ? [0.85 / (part.right - part.left), 2.25]
+    : [0.0177 / (part.bottom - part.top), 1.75];
+  return Math.min(Math.max(large, 1), most);
 }
 
 function at({ left, top, right, bottom }: Box) {
