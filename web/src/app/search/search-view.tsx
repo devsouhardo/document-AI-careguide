@@ -1,6 +1,5 @@
 "use client";
 
-import { cn } from "cn";
 import { ArrowLeft, Search, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -91,7 +90,7 @@ export function SearchView({
             ref={form}
             role="search"
             onSubmit={submit}
-            className="group relative max-sm:order-1 max-sm:basis-full sm:w-80 lg:w-96"
+            className="relative max-sm:order-1 max-sm:basis-full sm:w-80 lg:w-96"
           >
             <label className="sr-only" htmlFor="words">
               Words, or what the invoice is about
@@ -111,9 +110,23 @@ export function SearchView({
               onChange={(event) => {
                 if (!event.target.value && params.get("q")) router.push(addressFor(without("q")));
               }}
-              className="h-11 w-full rounded-xl border border-[var(--edge)] bg-card pr-12 pl-10 font-sans text-base text-ellipsis text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring [&::-webkit-search-cancel-button]:hidden"
+              className="peer h-11 w-full rounded-xl border border-[var(--edge)] bg-card pr-21 pl-10 font-sans text-base text-ellipsis text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring [&::-webkit-search-cancel-button]:hidden"
             />
-            {/* Out of sight until somebody searches, but always in reach. */}
+            <Button
+              variant="ghost"
+              aria-label="Clear the search"
+              title="Clear the search"
+              onClick={() => {
+                const words = form.current?.elements.namedItem("q");
+                if (!(words instanceof HTMLInputElement)) return;
+                words.value = "";
+                words.focus();
+                if (params.get("q")) router.push(addressFor(without("q")));
+              }}
+              className="absolute top-1 right-11 size-9 px-0 peer-placeholder-shown:hidden pointer-coarse:size-9"
+            >
+              <X aria-hidden="true" className="size-4" />
+            </Button>
             <Button
               variant="ghost"
               aria-label="Filters"
@@ -121,10 +134,7 @@ export function SearchView({
               aria-expanded={isOpen}
               aria-controls="filters"
               onClick={() => setIsOpen(!isOpen)}
-              className={cn(
-                "absolute top-1 right-1 size-9 px-0 pointer-coarse:size-9",
-                !isOpen && !query && "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
-              )}
+              className="absolute top-1 right-1 size-9 px-0 pointer-coarse:size-9"
             >
               <SlidersHorizontal aria-hidden="true" className="size-4" />
             </Button>

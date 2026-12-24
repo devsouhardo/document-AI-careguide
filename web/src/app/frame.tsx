@@ -8,6 +8,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { Button } from "@/components/ui/button";
+
 import { DemoLabel, LeaveDemo, OpenDemo, useIsDemo } from "./demo";
 
 const PAGES = [
@@ -34,6 +36,8 @@ export function Frame({
   const here = usePathname();
   const isDemo = useIsDemo();
   const isAnswering = here === "/review";
+  // The way back is at the top of it, so on a phone the place below belongs to the file.
+  const isInFile = here === "/documents";
   return (
     <>
       <header className={cn(isAnswering && "max-sm:hidden", "flex h-16 items-center justify-between px-4 sm:px-6 lg:sticky lg:top-0 lg:z-20 lg:h-14 lg:gap-8 lg:border-b lg:border-border lg:bg-background/85 lg:backdrop-blur-md")}>
@@ -53,6 +57,7 @@ export function Frame({
           <nav
             className={cn(
               "flex lg:gap-1",
+              isInFile && "max-lg:hidden",
               !isAnswering &&
                 "max-lg:fixed max-lg:inset-x-4 max-lg:bottom-[calc(0.75rem+env(safe-area-inset-bottom))] max-lg:z-20 max-lg:gap-1 max-lg:rounded-2xl max-lg:bg-card max-lg:p-1 max-lg:shadow-sheet sm:max-lg:mx-auto sm:max-lg:max-w-md",
             )}
@@ -61,9 +66,11 @@ export function Frame({
               <Link
                 key={path}
                 href={path}
-                aria-current={path === here ? "page" : undefined}
+                aria-current={
+                  path === here ? "page" : path === "/" && (isAnswering || isInFile) ? "true" : undefined
+                }
                 className={cn(
-                  "relative isolate flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-xs font-medium text-muted-foreground no-underline transition-colors duration-150 hover:text-foreground aria-[current=page]:text-foreground lg:flex-none lg:flex-row lg:gap-2 lg:rounded-lg lg:px-3 lg:text-sm",
+                  "relative isolate flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-xs font-medium text-muted-foreground no-underline transition-colors duration-150 hover:text-foreground aria-[current]:text-foreground lg:flex-none lg:flex-row lg:gap-2 lg:rounded-lg lg:px-3 lg:text-sm",
                   isAnswering && "max-lg:size-11 max-lg:flex-none max-lg:justify-center max-lg:p-0",
                 )}
               >
@@ -88,7 +95,7 @@ export function Frame({
       <main
         className={cn(
           "mx-auto w-full px-4 pt-2 pb-[calc(var(--dock)+1.5rem)] sm:px-6 lg:pt-6 lg:pb-16",
-          isAnswering && "max-lg:pb-6",
+          (isAnswering || isInFile) && "max-lg:pb-6",
           WIDTHS[width],
         )}
       >
@@ -119,9 +126,9 @@ function Welcome() {
       <div className="flex flex-wrap items-center justify-center gap-3">
         <OpenDemo />
         <SignInButton mode="modal">
-          <button type="button" className="plain">
+          <Button variant="outline" size="lg">
             Sign in
-          </button>
+          </Button>
         </SignInButton>
       </div>
       <p className="mt-6 mb-0 text-sm text-muted-foreground">

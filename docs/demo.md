@@ -17,7 +17,7 @@ All of them are [drawn test files](../fixtures/README.md) with other names. Four
 | Correct invoices | 3 invoices where everything fits, so nothing is asked |
 | Invoices with mistakes | The same 3, but with a wrong total and a missing date, and one that repeats the first |
 | 10 mixed pages | Scans, receipts and a letter |
-| An invoice with orders for the AI | Text on the page that tells the AI to lie |
+| An invoice that tries to trick the AI | Text on the page that tells the AI to lie |
 
 ## Everyone shares one account
 

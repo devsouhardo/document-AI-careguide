@@ -11,6 +11,8 @@ import {
   timeLeft,
 } from "@/lib/documents";
 
+import { Bar } from "./file-row";
+
 /** What a sheet of paper looks like. */
 const PAPER = "relative aspect-[210/297] w-full overflow-hidden rounded-md bg-card shadow-sheet";
 
@@ -55,14 +57,8 @@ export function Reading({ file, hasResults }: { file: DocumentStatus; hasResults
             aria-current={index === step ? "step" : undefined}
             className={cn(index === step ? "font-medium" : "text-muted-foreground")}
           >
-            <span
-              aria-hidden="true"
-              className="mb-1.5 block h-1.5 overflow-hidden rounded-full bg-foreground/12"
-            >
-              <span
-                className="block h-full origin-left rounded-full bg-foreground transition-transform duration-500 ease-out"
-                style={{ transform: `scaleX(${index < step ? 1 : index === 1 ? (share ?? 0) : 0})` }}
-              />
+            <span className="mb-1.5 block">
+              <Bar share={index < step ? 1 : index > step ? 0 : index === 1 ? (share ?? 0) : null} />
             </span>
             <span className="flex items-start gap-1">
               {index < step && (

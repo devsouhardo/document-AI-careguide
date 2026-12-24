@@ -1,9 +1,10 @@
 "use client";
 
 import { cn } from "cn";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { plainly } from "@/lib/reasons";
 import {
   COLUMNS,
@@ -37,6 +38,7 @@ export function InvoiceView({
   index,
   asking,
   marking,
+  question,
   busy,
   onChoose,
 }: {
@@ -45,6 +47,8 @@ export function InvoiceView({
   /** False while the file is being read. Until then nothing is asked about any value. */
   asking: boolean;
   marking: Marking;
+  /** Where the first question about it is asked. */
+  question: string | null;
   busy: boolean;
   onChoose: (page: number, choice: PageChoice) => void;
 }) {
@@ -81,7 +85,7 @@ export function InvoiceView({
           </p>
         )}
       </div>
-      <Doubts invoice={invoice} asking={asking} />
+      <Doubts invoice={invoice} asking={asking} question={question} />
       <dl className="my-4 grid grid-cols-2 gap-x-4 gap-y-3">
         {ABOUT.map((field) => (
           <div key={field} className="min-w-0">
@@ -213,7 +217,15 @@ function Notes({ value, note = null }: { value: Value; note?: string | null }) {
  * What speaks against the invoice, in one place and each thing once. Beside every value, the same
  * few words would be all over the page.
  */
-function Doubts({ invoice, asking }: { invoice: Invoice; asking: boolean }) {
+function Doubts({
+  invoice,
+  asking,
+  question,
+}: {
+  invoice: Invoice;
+  asking: boolean;
+  question: string | null;
+}) {
   const { line_items: lines } = invoice;
   const values: [string, Value][] = [
     ...entries(FIELDS).map(([field, name]): [string, Value] => [name, invoice[field]]),
@@ -238,26 +250,33 @@ function Doubts({ invoice, asking }: { invoice: Invoice; asking: boolean }) {
   if (whole.length + reasons.size + unconfirmed.size === 0) return null;
   const isAsked = asking && (unconfirmed.size > 0 || values.some(([, one]) => one.status === "needs_review"));
   return (
-    <div className="mt-4 rounded-lg bg-card px-3.5 py-3 text-sm shadow-sheet">
-      <h3 className="m-0 flex items-center gap-2 text-sm font-medium">
-        <Dot />
-        {isAsked ? "To check" : "Good to know"}
-      </h3>
-      <ul className="m-0 mt-1.5 grid list-none gap-1 p-0 pl-3.5 text-muted-foreground">
-        {whole.map((detail) => (
-          <li key={detail}>{detail}</li>
-        ))}
-        {[...reasons].map(([detail, names]) => (
-          <li key={detail}>
-            <span className="text-foreground">{listed([...names])}:</span> {detail}
-          </li>
-        ))}
-        {unconfirmed.size > 0 && (
-          <li>
-            <span className="text-foreground">{listed([...unconfirmed])}:</span> Not confirmed yet
-          </li>
-        )}
-      </ul>
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-lg bg-card px-3.5 py-3 text-sm shadow-sheet">
+      <div className="min-w-0">
+        <h3 className="m-0 flex items-center gap-2 text-sm font-medium">
+          <Dot />
+          {isAsked ? "To check" : "Good to know"}
+        </h3>
+        <ul className="m-0 mt-1.5 grid list-none gap-1 p-0 pl-3.5 text-muted-foreground">
+          {whole.map((detail) => (
+            <li key={detail}>{detail}</li>
+          ))}
+          {[...reasons].map(([detail, names]) => (
+            <li key={detail}>
+              <span className="text-foreground">{listed([...names])}:</span> {detail}
+            </li>
+          ))}
+          {unconfirmed.size > 0 && (
+            <li>
+              <span className="text-foreground">{listed([...unconfirmed])}:</span> Not confirmed yet
+            </li>
+          )}
+        </ul>
+      </div>
+      {question && (
+        <Link href={question} className={buttonVariants({ variant: "outline", size: "sm" })}>
+          Check this invoice
+        </Link>
+      )}
     </div>
   );
 }

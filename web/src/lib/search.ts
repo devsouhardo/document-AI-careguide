@@ -94,9 +94,9 @@ export function bodyOf(query: string, skip = 0): string {
   return JSON.stringify({ ...Object.fromEntries(new URLSearchParams(query)), skip });
 }
 
-/** The page that shows the spot, with this value chosen. */
+/** The file, opened at this invoice with the value marked. */
 export function addressOf({ document_id: id, invoice_id: invoice, spot }: Hit): string {
   const query = new URLSearchParams({ id, invoice, field: spot.field });
   if (spot.line !== null) query.set("line", String(spot.line));
-  return `/review?${query}`;
+  return `/documents?${query}`;
 }

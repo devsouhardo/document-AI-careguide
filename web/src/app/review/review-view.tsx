@@ -25,7 +25,7 @@ import { RECONNECTING, usePolled } from "@/lib/use-polled";
 import { useResults, withChanges } from "../result/use-results";
 import { Spot } from "../spot";
 import { Question } from "./question";
-import { type Item, itemsOf, nextOpen, sameValue, whereAll } from "./questions";
+import { type Item, itemsOf, nextOpen, questionAt, sameValue, whereAll } from "./questions";
 
 const newsIn = (data: DocumentStatus) => nextLook([data]);
 
@@ -250,7 +250,8 @@ function Questions({
     <>
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <Link
-          href={`/documents?id=${file.id}`}
+          // At the invoice that is asked about.
+          href={item ? questionAt(file.id, looked ?? item, "documents") : `/documents?id=${file.id}`}
           className={buttonVariants({ variant: "outline", className: "pl-2.5" })}
         >
           <ChevronLeft aria-hidden="true" className="size-4" />

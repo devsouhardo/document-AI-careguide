@@ -242,6 +242,8 @@ function asOneQuestion(lines: Item[], key: string, where: string): Item[] {
     place: around(lines),
     pages: first.pages,
     invoice: first.invoice,
+    // What a link to this question calls it.
+    field: "same_lines",
     together,
   };
   return [joint, ...lines.map((item) => (together.includes(item) ? { ...item, askedIn: key } : item))];
@@ -343,6 +345,17 @@ function spotOf({ value, field, line, place }: Item): string | null {
       ? [place.page, place.box?.left, place.box?.top, place.box?.right, place.box?.bottom]
       : [place.sheet, place.cell];
   return JSON.stringify([field, line !== undefined, value.printed, ...where]);
+}
+
+/** The address of a question. In the file, the same address leads to its value. */
+export function questionAt(id: string, { invoice, field, line }: Item, page = "review"): string {
+  const query = new URLSearchParams({ id });
+  if (invoice && field) {
+    query.set("invoice", invoice.id);
+    query.set("field", field);
+    if (line !== undefined) query.set("line", String(line));
+  }
+  return `/${page}?${query}`;
 }
 
 /** The next open one after this, then from the start. Skipped ones come only when asked for. */

@@ -14,7 +14,7 @@ const SAMPLES = [
   { file: "correct-invoices.pdf", what: "Correct invoices" },
   { file: "invoices-with-mistakes.pdf", what: "Invoices with mistakes" },
   { file: "mixed-10-pages.pdf", what: "10 mixed pages" },
-  { file: "orders-for-the-ai.pdf", what: "An invoice with orders for the AI" },
+  { file: "orders-for-the-ai.pdf", what: "An invoice that tries to trick the AI" },
 ];
 
 type Add = (files: Iterable<File>) => void;
@@ -98,6 +98,7 @@ export function Upload({
 function Panel({ add, keptDays }: { add: Add; keptDays?: number }) {
   const [noSample, setNoSample] = useState(false);
   const inputId = useId();
+  const input = useRef<HTMLInputElement>(null);
 
   const addSample = async (name: string) => {
     setNoSample(false);
@@ -111,11 +112,19 @@ function Panel({ add, keptDays }: { add: Add; keptDays?: number }) {
   };
   return (
     <div className="grid gap-5 text-center">
-      <div className="grid justify-items-center gap-3 rounded-2xl border-2 border-dashed border-foreground/15 px-4 py-9">
+      {/* All of it can be pressed. For the keyboard, the field is inside. */}
+      <div
+        onClick={(event) => {
+          if (event.target instanceof Element && event.target.closest("label, input")) return;
+          input.current?.click();
+        }}
+        className="grid cursor-pointer justify-items-center gap-3 rounded-2xl border-2 border-dashed border-foreground/15 px-4 py-9 transition-colors duration-150 ease-out hover:border-foreground/40 hover:bg-muted/60"
+      >
         <FileUp aria-hidden="true" className="size-7 text-muted-foreground" />
         <div>
           {/* Hidden from sight, but still reached with the keyboard. */}
           <input
+            ref={input}
             id={inputId}
             type="file"
             multiple

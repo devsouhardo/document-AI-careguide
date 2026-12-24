@@ -41,7 +41,7 @@ export function Paper({
       role="region"
       aria-label={`Page ${page}`}
       tabIndex={0}
-      className="relative h-[45dvh] overflow-auto rounded-xl bg-desk p-3 shadow-sheet lg:sticky lg:top-20 lg:h-auto lg:max-h-[calc(100dvh-6rem)] lg:p-5"
+      className="top-0 z-10 h-[32dvh] flex-none overflow-auto max-lg:sticky rounded-xl bg-desk p-3 shadow-sheet lg:sticky lg:top-20 lg:h-auto lg:max-h-[calc(100dvh-6rem)] lg:p-5"
     >
       <div
         data-near={isPicked}

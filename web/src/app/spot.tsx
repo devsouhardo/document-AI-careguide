@@ -69,7 +69,7 @@ function Pages({
   return (
     <figure className="spot">
       <figcaption>
-        <span>
+        <span className="min-w-0 max-sm:flex-1">
           Page {page}
           {!place?.box &&
             (area

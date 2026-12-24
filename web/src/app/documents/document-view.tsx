@@ -18,7 +18,7 @@ import {
 import { RECONNECTING, usePolled } from "@/lib/use-polled";
 
 import { Dot } from "../result/dot";
-import { Result } from "../result/result";
+import { Result, type Start } from "../result/result";
 import { Sheets } from "../result/sheets";
 import { useResults } from "../result/use-results";
 import { type Choice, Chosen, More } from "./more";
@@ -30,17 +30,23 @@ const WIDE = "max-sm:order-2 max-sm:h-11 max-sm:basis-full";
 const newsIn = (data: DocumentStatus) => nextLook([data]);
 
 export function DocumentView() {
-  const id = useSearchParams().get("id");
+  const params = useSearchParams();
+  const id = params.get("id");
   if (!id) return <p role="alert">This address names no file.</p>;
-  return <OneDocument key={id} id={id} />;
+  const start = {
+    invoice: params.get("invoice"),
+    field: params.get("field"),
+    line: Number(params.get("line")) || null,
+  };
+  return <OneDocument key={`${params}`} id={id} start={start} />;
 }
 
-function OneDocument({ id }: { id: string }) {
+function OneDocument({ id, start }: { id: string; start: Start }) {
   const { data, problem, reconnecting, reload } = usePolled<DocumentStatus>(
     `/documents/${encodeURIComponent(id)}/status`,
     newsIn,
   );
-  if (data) return <File file={data} reconnecting={reconnecting} onChanged={reload} />;
+  if (data) return <File file={data} start={start} reconnecting={reconnecting} onChanged={reload} />;
   if (problem) return <p role="alert">{noSuchFile(problem)}</p>;
   return (
     <p role="status" className="quiet">
@@ -51,10 +57,12 @@ function OneDocument({ id }: { id: string }) {
 
 function File({
   file,
+  start,
   reconnecting,
   onChanged,
 }: {
   file: DocumentStatus;
+  start: Start;
   reconnecting: boolean;
   onChanged: () => void;
 }) {
@@ -137,7 +145,7 @@ function File({
       {isBusy && done === 0 && found === 0 && !results.problem ? (
         !file.paused_until && <NothingYet />
       ) : (
-        <Result file={file} results={results} />
+        <Result file={file} results={results} start={start} />
       )}
       {status === "done" && file.page_count === null && <Sheets documentId={id} />}
     </div>

@@ -69,7 +69,7 @@ test("shows why it was found, what isn't confirmed, and opens the right value", 
 
   const [link] = rows();
   expect(link?.textContent).toBe("Cedar Ridge Plumbing");
-  expect(link?.getAttribute("href")).toBe("/review?id=d&invoice=i&field=description&line=2");
+  expect(link?.getAttribute("href")).toBe("/documents?id=d&invoice=i&field=description&line=2");
   expect(screen.getByText("sample.pdf, page 4")).toBeDefined();
   expect(screen.getByText("Total").nextSibling?.textContent).toBe("327.60 USD To check");
   // An empty value says why, and never looks like a zero.

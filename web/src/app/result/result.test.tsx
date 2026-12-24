@@ -5,13 +5,14 @@ import type { DocumentStatus, PageProgress } from "@/lib/documents";
 
 import type { Invoice, Value } from "@/lib/results";
 
-import { Result } from "./result";
+import { Result, type Start } from "./result";
 import { useResults } from "./use-results";
 
 const auth = vi.hoisted(() => ({ getToken: async () => "their-token" }));
 vi.mock("@clerk/react", () => ({ useAuth: () => auth }));
 
 afterEach(() => {
+  start = undefined;
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -42,6 +43,8 @@ const page = (number: number, more: Partial<PageProgress> = {}): PageProgress =>
   return { page: number, state: "done", outcome: "used", detail: null, attempts: 0, ...more };
 };
 
+let start: Start | undefined;
+
 function Whole({ pages, status }: { pages: PageProgress[]; status: DocumentStatus["status"] }) {
   const file: DocumentStatus = {
     id: "a",
@@ -56,7 +59,7 @@ function Whole({ pages, status }: { pages: PageProgress[]; status: DocumentStatu
     attempts: 0,
     can_read_again: false,
   };
-  return <Result file={file} results={useResults("a", "1")} />;
+  return <Result file={file} results={useResults("a", "1")} start={start} />;
 }
 
 const show = (pages: PageProgress[] = [page(1)], status: DocumentStatus["status"] = "done") =>
@@ -163,6 +166,35 @@ test("marks the total, then what is pointed at, and goes to the page of what is 
   fireEvent.click(button("10.50"));
   await screen.findByRole("img", { name: "Page 2 of the file" });
   expect(screen.getByTestId("mark").style.top).toBe("50%");
+});
+
+test("opens at the value in the address, marks what waits first, and leads to its question", async () => {
+  const at = (value: string, number: number, top: number, status: Value["status"]): Value => ({
+    ...printed(value),
+    status,
+    place: { kind: "page", page: number, box: { left: 0.1, top, right: 0.2, bottom: top + 0.1 } },
+  });
+  const one = (id: string, number: number): Invoice => ({
+    ...invoice,
+    id,
+    pages: [number],
+    ...{ invoice_number: at(id, number, 0.1, "confirmed"), invoice_date: at("2026-03-14", number, 0.2, "confirmed") },
+    supplier: at("Northwind", number, 0.3, "confirmed"),
+    customer: at("Clinic", number, 0.4, "needs_review"),
+    total: at("10.50", number, 0.5, "confirmed"),
+  });
+  start = { invoice: "second", field: "invoice_number", line: null };
+  answer(200, { complete: true, invoices: [one("first", 1), one("second", 2)], next: null }, [page(1), page(2)]);
+
+  await screen.findByRole("img", { name: "Page 2 of the file" });
+  expect(screen.getByTestId("mark").style.top).toBe("10%");
+  const link = () => screen.getByRole("link", { name: "Check this invoice" }).getAttribute("href");
+  expect(link()).toBe("/review?id=a&invoice=second&field=customer");
+
+  open(/^Page 1/);
+  await screen.findByRole("img", { name: "Page 1 of the file" });
+  expect(screen.getByTestId("mark").style.top).toBe("40%");
+  expect(link()).toBe("/review?id=a&invoice=first&field=customer");
 });
 
 test("lists the invoices of a spreadsheet, and shows the cell a value is from", async () => {
