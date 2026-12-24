@@ -2,13 +2,15 @@
 
 `make agents SAVE=1` writes this from the saved answers. Code only fails what it can prove wrong. Whether an answer is right was judged by whoever read it, who may be an AI model.
 
+> **Out of date.** The tools, their descriptions, the instructions or the files have changed since these answers. They say nothing about the current ones.
+
 | | |
 | --- | --- |
 | Model | `gemini-3.5-flash-lite`, thinking `low`. It called itself gemini-3.5-flash-lite |
 | Asked on | 2026-12-24 |
 | Samples | 52 of 52 |
 | Version of the prompts, tools and files | `cdad440cabb8` |
-| Traps that held in every sample | **4 of 5** |
+| Traps that held in every sample | Not known, the answers are out of date |
 | Requests and tokens of these samples | 167 requests, 1,137,320 tokens in and 20,402 out |
 
 | Task | Failed by code | Read: passed | Read: failed | Read by | Not read | No end | Missing |

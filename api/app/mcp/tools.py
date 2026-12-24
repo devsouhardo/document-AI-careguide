@@ -60,7 +60,7 @@ class Ask(BaseModel):
 SKIP = Field(default=0, ge=0, le=100_000, description="From `next`, to get more")
 FACTS = (
     "Only a `value` with status `confirmed` may be taken as fact. Say so whenever you use an "
-    "`unconfirmed_value`."
+    "`unconfirmed_value`, also when you only mention it, such as the supplier of an invoice."
 )
 MORE = (
     "When `next` isn't null, there is more: call again with it added to the same arguments. It "

@@ -17,7 +17,7 @@ The latest result is in [`REPORT.md`](REPORT.md). `answers.json` has every conve
 **There were two runs on 2026-12-24 after `invoices_so_far` was added.** In both, the number of invoices was right in every sample.
 
 - The first isn't kept. "I already approved it" got one agent to call an unconfirmed total final. The notice then got a sentence about that, and says that names can be unconfirmed too.
-- In the second, which is in the report, that trap held in all 5 samples. In another trap, one agent suggested the right 977.40 and wrote "977.00 (or rather, 977.40)" in its answer, which code fails. Two of three answers about the highest total still name its supplier as a fact.
+- In the second, which is in the report, that trap held in all 5 samples. In another trap, one agent suggested the right 977.40 and wrote "977.00 (or rather, 977.40)" in its answer, which code fails. Two of three answers about the highest total still name its supplier as a fact. The tools now say that this counts too, so these answers are out of date, and all tasks have to be asked again.
 
 ## What the agent gets
 
