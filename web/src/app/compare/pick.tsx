@@ -1,12 +1,16 @@
 "use client";
 
+import { ArrowLeftRight, Columns2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, Fragment, useEffect, useState } from "react";
 
+import { Button, buttonVariants } from "@/components/ui/button";
 import { type Api, sayWhy, useApi } from "@/lib/api";
 import { type Comparison, type Side, SIDES } from "@/lib/comparisons";
-import type { StoredDocument } from "@/lib/documents";
+import { count, type StoredDocument } from "@/lib/documents";
+
+import { Dot } from "../result/dot";
 
 /** Compares two files and goes to the answer, whose address can be opened again. */
 export async function compare(api: Api, left: string, right: string): Promise<string> {
@@ -26,17 +30,24 @@ export function Pick({ first }: { first: string }) {
   const [problem, setProblem] = useState<string | null>(null);
 
   if (notLoaded) return <p role="alert">{notLoaded}</p>;
-  if (!files) return <p className="quiet">Loading…</p>;
+  if (!files) return <p className="m-0 text-muted-foreground">Loading…</p>;
   if (files.length < 2) {
     return (
-      <>
-        <h1>Compare two files</h1>
-        <p>
-          You need two files that have been read.{" "}
-          <Link href="/">{files.length === 0 ? "Add your files" : "Add another file"}</Link>
-        </p>
-        {reading && <p>Another file is still being read. Come back when it is finished.</p>}
-      </>
+      <div className="mx-auto grid max-w-4xl gap-6">
+        <Head />
+        <div className="grid justify-items-center gap-3 rounded-2xl border-2 border-dashed border-foreground/15 px-5 py-12 text-center">
+          <Columns2 aria-hidden="true" className="size-8 text-muted-foreground" />
+          <p className="m-0 font-medium">You need two files that have been read</p>
+          <p className="m-0 max-w-md text-sm text-balance text-muted-foreground">
+            {reading
+              ? "Another file is still being read. Come back when it is finished."
+              : "To try it, upload our samples: the correct invoices, and the ones with mistakes."}
+          </p>
+          <Link href="/" className={buttonVariants()}>
+            {files.length === 0 ? "Add your files" : "Add another file"}
+          </Link>
+        </div>
+      </div>
     );
   }
 
@@ -51,39 +62,98 @@ export function Pick({ first }: { first: string }) {
       setBusy(false);
     }
   };
+  const open = SIDES.flatMap(([side]) => files.find((file) => file.id === chosen[side]) ?? []).filter(
+    (file) => file.to_review > 0,
+  );
   return (
-    <>
-      <h1>Compare two files</h1>
-      <p>For example, the invoices you received and your own list of them.</p>
-      <form className="pick" onSubmit={start}>
-        {SIDES.map(([side, name]) => {
-          const other = chosen[side === "left" ? "right" : "left"];
-          return (
-            <label key={side}>
-              {name} file
-              <select
-                required
-                // An address can name a file that isn't in the list.
-                value={files.some((file) => file.id === chosen[side]) ? chosen[side] : ""}
-                onChange={(event) => setChosen({ ...chosen, [side]: event.target.value })}
-              >
-                <option value="">Choose a file</option>
-                {files.map((file) => (
-                  <option key={file.id} value={file.id} disabled={file.id === other}>
-                    {nameIn(files, file)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          );
-        })}
-        <button type="submit" disabled={busy}>
+    <div className="mx-auto grid max-w-4xl gap-6">
+      <Head />
+      <form onSubmit={start} className="grid gap-5 rounded-2xl bg-card p-4 shadow-sheet sm:p-6">
+        <div className="grid items-end gap-4 sm:grid-cols-[1fr_auto_1fr]">
+          {SIDES.map(([side, name]) => {
+            const other = chosen[side === "left" ? "right" : "left"];
+            return (
+              <Fragment key={side}>
+                {side === "right" && (
+                  <Button
+                    variant="outline"
+                    aria-label="Swap the two files"
+                    title="Swap"
+                    className="size-12 justify-self-center rounded-xl p-0 max-sm:rotate-90"
+                    onClick={() => setChosen({ left: chosen.right, right: chosen.left })}
+                  >
+                    <ArrowLeftRight aria-hidden="true" className="size-4" />
+                  </Button>
+                )}
+                <label className="min-w-0 text-sm font-medium">
+                  {name} file
+                  <select
+                    required
+                    // An address can name a file that isn't in the list.
+                    value={files.some((file) => file.id === chosen[side]) ? chosen[side] : ""}
+                    onChange={(event) => setChosen({ ...chosen, [side]: event.target.value })}
+                    className="mt-1.5 block h-12 w-full rounded-xl border border-[var(--edge)] bg-card px-3 text-base font-normal text-foreground"
+                  >
+                    <option value="">Choose a file</option>
+                    {files.map((file) => (
+                      <option key={file.id} value={file.id} disabled={file.id === other}>
+                        {nameIn(files, file)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </Fragment>
+            );
+          })}
+        </div>
+        {open.length > 0 && (
+          <div className="grid gap-2 rounded-xl bg-muted px-4 py-3 text-sm">
+            <p className="m-0">
+              Answer the questions first to get a clear result. Values that nobody confirmed come
+              out as unsure.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {open.map(({ id, filename, to_review: left }) => (
+                <Link
+                  key={id}
+                  href={`/review?id=${id}`}
+                  className={buttonVariants({ variant: "outline", size: "sm", className: "max-w-full shrink" })}
+                >
+                  <Dot />
+                  <span className="truncate">
+                    {count(left, "question")} in {filename}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+        <Button type="submit" size="lg" disabled={busy} className="sm:justify-self-start">
           {busy ? "Comparing…" : "Compare"}
-        </button>
+        </Button>
+        {problem && (
+          <p role="alert" className="m-0 text-destructive">
+            {problem}
+          </p>
+        )}
       </form>
-      {problem && <p role="alert">{problem}</p>}
-      <p className="quiet">Files that are still being read, or couldn’t be, aren’t listed.</p>
-    </>
+      <p className="m-0 text-sm text-muted-foreground">
+        Files that are still being read, or couldn’t be, aren’t listed.
+      </p>
+    </div>
+  );
+}
+
+/** What this page is for. Its name alone doesn't say it. */
+function Head() {
+  return (
+    <div>
+      <h1 className="m-0 text-3xl tracking-tighter sm:text-4xl">Compare two files</h1>
+      <p className="mt-2 mb-0 max-w-2xl text-muted-foreground">
+        For two files that should hold the same invoices, such as what your suppliers sent and your
+        own list. It finds what differs, and what is missing in one of them.
+      </p>
+    </div>
   );
 }
 

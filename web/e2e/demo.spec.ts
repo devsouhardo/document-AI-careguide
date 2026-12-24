@@ -73,6 +73,7 @@ test("the sample with mistakes is asked about, and the correct one isn't", async
   await page.getByRole("link", { name: "Compare", exact: true }).click();
   await page.getByLabel("Left file").selectOption("correct-invoices.pdf");
   await page.getByLabel("Right file").selectOption("invoices-with-mistakes.pdf");
+  await expect(page.getByRole("link", { name: /questions in invoices-with-mistakes.pdf$/ })).toBeVisible();
   await page.getByRole("button", { name: "Compare", exact: true }).click();
   await expect(page.getByText("3 invoices compared")).toBeVisible();
   await person.step("what differs", async () => {

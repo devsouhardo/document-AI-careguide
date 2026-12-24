@@ -1,9 +1,23 @@
 "use client";
 
+import { cn } from "cn";
+import {
+  ArrowLeftRight,
+  ChevronDown,
+  CircleAlert,
+  CircleCheck,
+  CircleHelp,
+  CircleMinus,
+  FileText,
+  History,
+  Replace,
+  Sheet,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ApiError, sayWhy, useApi } from "@/lib/api";
 import {
   allMatch,
@@ -42,7 +56,7 @@ export function Answer({ id }: { id: string }) {
     if (!always && document.activeElement !== document.body) return;
     const heading = document.querySelector<HTMLElement>(`[data-${on.side}="${on.position}"]`);
     // A match is folded away, where nothing can be focused.
-    const folded = heading?.closest<HTMLDetailsElement>("details.part");
+    const folded = heading?.closest<HTMLDetailsElement>("details[data-part]");
     if (folded) folded.open = true;
     heading?.focus();
   }, [data]);
@@ -52,7 +66,7 @@ export function Answer({ id }: { id: string }) {
     const none = status === 404 || status === 422;
     return <p role="alert">{none ? "There is no such comparison." : notLoaded}</p>;
   }
-  if (!data) return <p className="quiet">Loading…</p>;
+  if (!data) return <p className="m-0 text-muted-foreground">Loading…</p>;
 
   const decide: Decide = async (from, left, right, same) => {
     if (busy) return;
@@ -101,46 +115,100 @@ export function Answer({ id }: { id: string }) {
     </Few>
   );
 
+  // Two files that share nothing were most likely never meant to be the same.
+  const isStrange = counts.compared === 0 && counts.left > 0 && counts.right > 0;
   return (
-    <>
-      <h1>Comparison</h1>
-      <dl className="sides">
-        {SIDES.map(([side, name]) => (
-          <div key={side}>
-            <dt>{name}</dt>
-            <dd>
-              <Link href={`/documents?id=${data[side].document_id}`}>{data[side].filename}</Link>
-              <small>{count(counts[side], "invoice")}</small>
-            </dd>
-          </div>
-        ))}
-      </dl>
+    <div className="grid gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="m-0 text-3xl tracking-tighter sm:text-4xl">Comparison</h1>
+        <Link href={`/compare?left=${left.document_id}`} className={buttonVariants({ variant: "outline" })}>
+          <Replace aria-hidden="true" className="size-4" />
+          Choose other files
+        </Link>
+      </div>
       {data.outdated && <Outdated of={data} why={data.outdated} />}
-      <p className="compared">
-        {invoices.length === 0
-          ? "There are no invoices in either file"
-          : `${count(counts.compared, "invoice")} compared`}
-      </p>
-      {allMatch(data) ? (
-        <p className="all-match">
-          Everything matches.{" "}
-          {counts.compared === 1 ? "The invoice is" : `All ${counts.compared} invoices are`}{" "}
-          the same in both files, and every value is confirmed.
-        </p>
-      ) : (
-        <ul className="tally" aria-label="What was found">
-          <Tally to="different" number={different.length} what="different" />
-          <Tally to="missing" number={missing.length} what="in one file only" />
-          <Tally to="unsure" number={unsure.length} what="unsure" />
-          <Tally to="matched" number={matched.length} what="the same" />
-        </ul>
-      )}
+      <div className="grid gap-5 rounded-2xl bg-card p-4 shadow-sheet sm:p-5">
+        <div className="grid items-center gap-3 sm:grid-cols-[1fr_auto_1fr]">
+          {SIDES.map(([side, name]) => (
+            <Fragment key={side}>
+              {side === "right" && (
+                <ArrowLeftRight
+                  aria-hidden="true"
+                  className="size-5 text-muted-foreground max-sm:hidden"
+                />
+              )}
+              <div className="flex min-w-0 items-center gap-3">
+                <span
+                  aria-hidden="true"
+                  className="grid size-10 flex-none place-items-center rounded-lg bg-muted"
+                >
+                  {/\.(xlsx?|csv)$/i.test(data[side].filename) ? <Sheet /> : <FileText />}
+                </span>
+                <div className="min-w-0">
+                  <p className="m-0 text-xs text-muted-foreground">
+                    {name}, {count(counts[side], "invoice")}
+                  </p>
+                  <p className="m-0 truncate font-medium">
+                    <Link
+                      href={`/documents?id=${data[side].document_id}`}
+                      title={data[side].filename}
+                      className="decoration-foreground/30 underline-offset-3 hover:decoration-foreground"
+                    >
+                      {data[side].filename}
+                    </Link>
+                  </p>
+                </div>
+              </div>
+            </Fragment>
+          ))}
+        </div>
+        <div className="border-t border-border pt-4">
+          <p className="m-0 text-xl font-semibold tracking-tight">
+            {invoices.length === 0
+              ? "There are no invoices in either file"
+              : `${count(counts.compared, "invoice")} compared`}
+          </p>
+          {isStrange && (
+            <p className="mt-1 mb-0 max-w-2xl text-[0.9375rem] text-muted-foreground">
+              No invoice is in both files. Comparing helps when two files should hold the same
+              invoices, such as what a supplier sent and your own list.
+            </p>
+          )}
+          {allMatch(data) ? (
+            <p className="mt-2 mb-0 flex items-start gap-2 text-success">
+              <CircleCheck aria-hidden="true" className="mt-0.5 size-5 flex-none" />
+              <span>
+                Everything matches.{" "}
+                {counts.compared === 1 ? "The invoice is" : `All ${counts.compared} invoices are`}{" "}
+                the same in both files, and every value is confirmed.
+              </span>
+            </p>
+          ) : (
+            invoices.length > 0 && (
+              <ul
+                aria-label="What was found"
+                className="m-0 mt-4 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-4"
+              >
+                <Tally to="different" number={different.length} what="different" />
+                <Tally to="missing" number={missing.length} what="in one file only" />
+                <Tally to="unsure" number={unsure.length} what="unsure" />
+                <Tally to="matched" number={matched.length} what="the same" />
+              </ul>
+            )
+          )}
+        </div>
+      </div>
       {SIDES.map(
         ([side]) =>
           data[side].unread.length > 0 && (
-            <div key={side} className="unread">
-              <p>Not read in {data[side].filename}. An invoice may be there that is missing here:</p>
-              <ul>
+            <div key={side} className={NOTE}>
+              <p className="m-0 flex items-start gap-2 font-medium">
+                <CircleAlert aria-hidden="true" className="mt-0.5 size-4.5 flex-none text-destructive" />
+                <span>
+                  Not read in {data[side].filename}. An invoice may be there that is missing here:
+                </span>
+              </p>
+              <ul className="mt-1 mb-0 pl-11">
                 {data[side].unread.map((one) => (
                   <li key={one}>{one}</li>
                 ))}
@@ -149,31 +217,52 @@ export function Answer({ id }: { id: string }) {
           ),
       )}
       {skipped.length > 0 && (
-        <p className="quiet">
+        <p className="m-0 text-sm text-muted-foreground">
           Not compared, because one of the files has no column for it: {skipped.join(", ")}
         </p>
       )}
 
-      <Part id="different" name="Different" some={different}>
+      <Part
+        id="different"
+        name="Different"
+        what="Both values are confirmed, and they aren’t the same."
+        some={different}
+      >
         {list(different)}
       </Part>
-      <Part id="missing" name="In one file only" some={missing}>
-        {list(missing)}
+      <Part
+        id="missing"
+        name="In one file only"
+        what="The other file was read completely, and doesn’t have these."
+        some={missing}
+      >
+        {SIDES.map(([side]) => {
+          const some = missing.filter((one) => one[side]);
+          return (
+            some.length > 0 && (
+              <section key={side} aria-labelledby={`only-${side}`}>
+                <h3 id={`only-${side}`} className={GROUP}>
+                  Only in {data[side].filename} ({some.length})
+                </h3>
+                {list(some, "h4")}
+              </section>
+            )
+          );
+        })}
       </Part>
-      <Part id="unsure" name="Unsure" some={unsure}>
-        <div className="explained">
-          <p>
-            Unsure means that nobody can tell yet. It isn’t a match, and it isn’t always a mistake.
-            Most often a value was read, but nothing confirms that it was read right.
-          </p>
-          <ToCheck of={data} some={unsure} />
-        </div>
+      <Part
+        id="unsure"
+        name="Unsure"
+        what="Nobody can tell yet. Most often a value was read, but nothing confirms that it was read right."
+        some={unsure}
+      >
+        <ToCheck of={data} some={unsure} />
         {entries(DOUBTS).map(([doubt, name]) => {
           const some = unsure.filter((one) => doubtOf(one) === doubt);
           return (
             some.length > 0 && (
               <section key={doubt} aria-labelledby={`doubt-${doubt}`}>
-                <h3 id={`doubt-${doubt}`}>
+                <h3 id={`doubt-${doubt}`} className={GROUP}>
                   {name} ({some.length})
                 </h3>
                 {list(some, "h4")}
@@ -183,48 +272,88 @@ export function Answer({ id }: { id: string }) {
         })}
       </Part>
       {matched.length > 0 && (
-        <details className="part" id="matched">
-          <summary>
-            <h2>The same ({matched.length})</h2>
+        <details data-part id="matched" className="group/part scroll-mt-20">
+          <summary className="flex w-fit cursor-pointer list-none items-center gap-2 rounded-lg [&::-webkit-details-marker]:hidden">
+            <ChevronDown
+              aria-hidden="true"
+              className="size-5 text-muted-foreground transition-transform duration-150 not-group-open/part:-rotate-90"
+            />
+            <h2 className="m-0 text-lg font-semibold">The same ({matched.length})</h2>
           </summary>
-          {list(matched)}
+          <div className="mt-3">{list(matched)}</div>
         </details>
       )}
-      <p>
-        <Link href={`/compare?left=${left.document_id}`}>
-          Compare {left.filename} with another file
-        </Link>
-      </p>
-    </>
+    </div>
   );
 }
 
-function Tally({ to, number, what }: { to: string; number: number; what: string }) {
+const NOTE = "rounded-xl border border-border bg-card px-4 py-3 text-sm wrap-anywhere";
+const GROUP = "mt-0 mb-2 text-sm font-medium wrap-anywhere text-muted-foreground";
+
+const SIGNS = {
+  different: <CircleAlert className="text-attention" />,
+  missing: <CircleMinus className="text-attention" />,
+  unsure: <CircleHelp className="text-muted-foreground" />,
+  matched: <CircleCheck className="text-success" />,
+};
+
+function Tally({ to, number, what }: { to: keyof typeof SIGNS; number: number; what: string }) {
   const text = (
     <>
-      <strong>{number}</strong> {what}
+      <span aria-hidden="true" className={cn("[&_svg]:size-4.5", number === 0 && "opacity-40 grayscale")}>
+        {SIGNS[to]}
+      </span>
+      <span>
+        <strong className="block text-xl leading-tight font-semibold tabular-nums">{number}</strong>{" "}
+        <span className="text-[0.8125rem] text-muted-foreground">{what}</span>
+      </span>
     </>
   );
-  return <li>{number > 0 ? <a href={`#${to}`}>{text}</a> : text}</li>;
+  const look = "flex h-full items-start gap-2.5 rounded-xl p-3";
+  return (
+    <li>
+      {number > 0 ? (
+        <a
+          href={`#${to}`}
+          onClick={() => {
+            // What is the same is folded away.
+            const part = document.getElementById(to);
+            if (part instanceof HTMLDetailsElement) part.open = true;
+          }}
+          className={cn(look, "bg-muted text-foreground no-underline transition-colors duration-150 hover:bg-foreground/12")}
+        >
+          {text}
+        </a>
+      ) : (
+        <span className={cn(look, "text-muted-foreground")}>{text}</span>
+      )}
+    </li>
+  );
 }
 
 function Part({
   id,
   name,
+  what,
   some,
   children,
 }: {
-  id: string;
+  id: keyof typeof SIGNS;
   name: string;
+  /** What it means to be here. */
+  what: string;
   some: ComparedInvoice[];
   children: ReactNode;
 }) {
   if (some.length === 0) return null;
   return (
-    <section className="part" id={id} aria-labelledby={`${id}-name`}>
-      <h2 id={`${id}-name`}>
-        {name} ({some.length})
-      </h2>
+    <section id={id} aria-labelledby={`${id}-name`} className="grid scroll-mt-20 gap-4">
+      <div>
+        <h2 id={`${id}-name`} className="m-0 text-lg font-semibold">
+          {name} ({some.length})
+        </h2>
+        <p className="m-0 text-sm text-muted-foreground">{what}</p>
+      </div>
       {children}
     </section>
   );
@@ -235,16 +364,19 @@ function ToCheck({ of, some }: { of: Comparison; some: ComparedInvoice[] }) {
   const sides = sidesToCheck(some);
   if (sides.length === 0) return null;
   return (
-    <>
-      <p>Check the values first, then compare again:</p>
-      <p className="answers">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl bg-muted px-4 py-3 text-sm">
+      <p className="m-0 min-w-0 flex-1 basis-60">Check the values first, then compare again.</p>
+      <div className="flex min-w-0 flex-wrap gap-2">
         {sides.map((side) => (
-          <Link key={side} className="button" href={`/review?id=${of[side].document_id}`}>
-            Check {of[side].filename}
+          <Link
+            key={side}
+            className={buttonVariants({ size: "sm", className: "max-w-full shrink" })}
+            href={`/review?id=${of[side].document_id}`}>
+            <span className="truncate">Check {of[side].filename}</span>
           </Link>
         ))}
-      </p>
-    </>
+      </div>
+    </div>
   );
 }
 
@@ -264,15 +396,23 @@ function Outdated({ of, why }: { of: Comparison; why: string }) {
     }
   };
   return (
-    <section className="outdated" aria-label="This comparison is out of date">
-      <p>
+    <section
+      aria-label="This comparison is out of date"
+      className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl bg-muted px-4 py-3"
+    >
+      <History aria-hidden="true" className="size-5 flex-none text-attention" />
+      <p className="m-0 min-w-0 flex-1 basis-60 text-[0.9375rem]">
         {why}. What you see here is how it was before.
         {of.decisions.length > 0 && ` ${startOver(of.decisions)}`}
       </p>
-      <button type="button" disabled={busy} onClick={again}>
+      <Button disabled={busy} onClick={again}>
         {busy ? "Comparing…" : "Compare again"}
-      </button>
-      {problem && <p role="alert">{problem}</p>}
+      </Button>
+      {problem && (
+        <p role="alert" className="m-0 w-full text-sm text-destructive">
+          {problem}
+        </p>
+      )}
     </section>
   );
 }
@@ -299,19 +439,22 @@ function Few({ must, children }: { must: number; children: ReactNode[] }) {
     list.current?.children[AT_ONCE]?.querySelector<HTMLElement>("h3, h4")?.focus();
   }, [all]);
   return (
-    <div ref={list}>
+    <div
+      ref={list}
+      className="divide-y divide-border overflow-hidden rounded-xl shadow-sheet"
+    >
       {all ? children : children.slice(0, AT_ONCE)}
       {!all && children.length > AT_ONCE && (
-        <button
-          type="button"
-          className="plain"
+        <Button
+          variant="ghost"
+          className="w-full rounded-none bg-card"
           onClick={() => {
             asked.current = true;
             setAll(true);
           }}
         >
           Show all {children.length}
-        </button>
+        </Button>
       )}
     </div>
   );
