@@ -345,6 +345,7 @@ HEADER = re.compile(
     r"(?:content-type|x-goog-content-length-range|x-goog-if-generation-match): ?[\w/.,; =+-]+",
     re.I | re.A,
 )
+LONGEST_COMMAND = 10_000
 SHELL = {
     "name": "run_command",
     "description": "Run a command in the current folder on this computer. There is no shell, and "
@@ -364,6 +365,9 @@ class NotAllowed(Exception):
 
 
 def run_command(folder: Path, command: str) -> tuple[str, bool]:
+    # The system refuses to start a program with too much, and that would end the run.
+    if len(command) > LONGEST_COMMAND:
+        return "Not available here: such a long command", True
     try:
         words = shlex.split(command.replace("\n", " && "))
     except ValueError as error:

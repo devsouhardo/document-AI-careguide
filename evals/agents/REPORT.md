@@ -1,5 +1,5 @@
 # How agents did
 
-`make agents SAVE=1` writes this from the saved answers.
+`make agents SAVE=1` writes this from the saved answers. Code only fails what it can prove wrong. Whether an answer is right was judged by whoever read it, who may be an AI model.
 
-**There is no live run yet**, so nothing here says how an agent does.
+**No live run is saved**, so nothing here says how an agent does.

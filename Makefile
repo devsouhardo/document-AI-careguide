@@ -62,8 +62,9 @@ readings: ## Compare reading scans with and without OCR's text (SAVE=1 keeps it)
 searches: ## Run known searches and report what they find (SAVE=1 keeps it)
 	cd api && PYTHONPATH=.:.. uv run python -m evals.search.measure $(if $(SAVE),--save) $(if $(ASK),--ask)
 
-agents: ## Check what agents answered to real tasks (SAVE=1 keeps it, ASK=1 asks live AI)
+agents: ## Check what agents answered to real tasks (SAVE=1, READ=1, TAKE=person, ASK=1 asks live AI)
 	cd api && PYTHONPATH=.:.. uv run python -m evals.agents.measure $(if $(SAVE),--save) \
+		$(if $(READ),--read) $(if $(TAKE),"--take=$(TAKE)") \
 		$(if $(ASK),--ask --model=$(MODEL) --tasks=$(TASKS) --most=$(MOST))
 
 evals-lock: ## Accept a corrected label in the unseen set

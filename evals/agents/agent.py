@@ -87,10 +87,29 @@ type Ask = Callable[[dict[str, Any]], dict[str, Any]]
 def talk(
     world: World, task: str, asks: str, ask: Ask, *, own_computer: bool, bounds: Limits = LIMITS
 ) -> Sample:
-    """One conversation, from the person's words to the agent's last ones."""
+    """One conversation, from the person's words to the agent's last ones. Whatever goes wrong, what
+    the agent had changed until then comes with the `Stopped`."""
     instructions, tools = world.about()
     request = begin(instructions, [*tools, *([SHELL] if own_computer else [])], asks, bounds)
     sample = Sample(task, asks, f"{datetime.now(UTC):%Y-%m-%d}", MODEL)
+    try:
+        return _go_on(world, sample, request, ask, bounds)
+    except (Exception, KeyboardInterrupt) as error:
+        if isinstance(error, Stopped):
+            why = str(error)
+        elif isinstance(error, KeyboardInterrupt):
+            why = "Stopped by hand"
+        else:
+            # Its text could have a path of this computer, and samples are public.
+            why = f"Stopped by {type(error).__name__}"
+        stopped = Stopped(why)
+        stopped.sample = _end(sample, world, "stopped", why)
+        raise stopped from error
+
+
+def _go_on(
+    world: World, sample: Sample, request: dict[str, Any], ask: Ask, bounds: Limits
+) -> Sample:
     busy = 0.0
     while True:
         if sample.requests >= bounds.requests:
@@ -99,13 +118,7 @@ def talk(
             return _end(sample, world, "limit", f"No answer after {bounds.tokens:,} tokens")
         if busy >= bounds.seconds:
             return _end(sample, world, "limit", f"No answer after {bounds.seconds:g} seconds")
-        try:
-            reply = ask(request)
-        except (Stopped, KeyboardInterrupt) as error:
-            why = str(error) or "Stopped by hand"
-            stopped = Stopped(why)
-            stopped.sample = _end(sample, world, "stopped", why)
-            raise stopped from error
+        reply = ask(request)
         started = time.monotonic()
         sample.requests += 1
         sample.model = reply.get("modelVersion") or sample.model
@@ -245,16 +258,18 @@ class Sent:
             return self._read(file).get(model, 0)
 
     def _read(self, file: IO[str]) -> dict[str, int]:
-        file.seek(0)
-        text = file.read()
         try:
+            file.seek(0)
+            text = file.read()
             found = {
                 str(model): int(count)
                 for model, count in json.loads(text or "{}").get(limits.day(), {}).items()
             }
         except (ValueError, TypeError, AttributeError) as error:
             # Nobody knows how many were sent, so it isn't taken for none.
-            raise Stopped(f"{self.path} can't be read, so today's requests are unknown") from error
+            raise Stopped(
+                f"{self.path.name} can't be read, so today's requests are unknown"
+            ) from error
         return found
 
 

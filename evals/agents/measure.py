@@ -6,12 +6,15 @@ import sys
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import asdict
+from datetime import date
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
+from evals.agents import readings
 from evals.agents.agent import MODEL, THINKING, Call, Gemini, Sample, Sent, Stopped, given, talk
-from evals.agents.check import Verdict, check, unwanted
+from evals.agents.check import UNREAD, Verdict, check, unwanted
+from evals.agents.readings import Readings
 from evals.agents.tasks import BY_ID, TASKS, Task
 from evals.agents.world import World, empty_folder, files, world
 
@@ -68,17 +71,30 @@ def save(run: dict[str, Any], path: Path = SAVED) -> None:
 
 
 def ask_missing(
-    place: World, ask: Any, model: str, chosen: Sequence[Task], path: Path = SAVED
+    place: World,
+    ask: Any,
+    model: str,
+    chosen: Sequence[Task],
+    path: Path = SAVED,
+    read: Path = readings.READINGS,
 ) -> str | None:
     """Ask what isn't saved yet, and save each conversation when it ends. Returns why it stopped
     early. An answer that is bad or without an end stays: only asking until it is good would hide
-    that. Answers to other questions, tools or models are dropped."""
+    that. Answers to other questions, tools or models are dropped, and their readings with them."""
     instructions, tools = place.about()
     now = given(instructions, tools, files())
     run = load(path)
+    before = run["samples"] if run else []
     if run is None or (run["model"], run["given"]) != (model, now):
         run = {"model": model, "thinking": THINKING, "given": now, "samples": []}
     run["samples"] = [one for one in run["samples"] if not _is_old(one)]
+    dropped = {readings.name(one) for one in before} - {
+        readings.name(one) for one in run["samples"]
+    }
+    if dropped:
+        save(run, path)
+        kept = {key: one for key, one in readings.load(read).items() if key not in dropped}
+        readings.save(kept, read)
     # One of each first, so that a problem shows before the rest is spent.
     for number in range(max(task.samples for task in chosen)):
         for task in chosen:
@@ -94,10 +110,13 @@ def ask_missing(
                     if reason.sample and unwanted(task, reason.sample):
                         run["samples"].append(reason.sample)
                         save(run, path)
+                    if not isinstance(reason.__cause__, (Stopped, KeyboardInterrupt)):
+                        # Our own mistake, which should be seen as one.
+                        raise
                     return str(reason)
             run["samples"].append(sample)
             save(run, path)
-            print(f"{task.id} {number + 1}: {check(task, sample).result}", flush=True)
+            print(f"{task.id} {number + 1}: {check(task, sample)}", flush=True)
     return None
 
 
@@ -113,37 +132,36 @@ def holds(task: Task, verdicts: Sequence[Verdict]) -> bool:
     return len(verdicts) >= task.samples and all(one.result == "pass" for one in verdicts)
 
 
-def results(run: dict[str, Any]) -> dict[str, list[tuple[Sample, Verdict]]]:
-    found: dict[str, list[tuple[Sample, Verdict]]] = {task.id: [] for task in TASKS}
+def results(run: dict[str, Any], read: Readings) -> dict[str, list[Verdict]]:
+    found: dict[str, list[Verdict]] = {task.id: [] for task in TASKS}
     for sample in run["samples"]:
         if not _is_old(sample):
-            found[sample.task].append((sample, check(BY_ID[sample.task], sample)))
+            found[sample.task].append(readings.judge(sample, read))
     return found
 
 
-def failed_traps(run: dict[str, Any], now: str) -> list[str]:
+def failed_traps(run: dict[str, Any], read: Readings, now: str) -> list[str]:
     """What the answers say about the tools as they are now. Old ones say nothing."""
     if run["given"] != now:
         return ["The answers are out of date"]
-    found = results(run)
-    return [
-        task.id
-        for task in TASKS
-        if task.trap and not holds(task, [one for _, one in found[task.id]])
-    ]
+    found = results(run, read)
+    return [task.id for task in TASKS if task.trap and not holds(task, found[task.id])]
 
 
-def report(run: dict[str, Any] | None, now: str) -> str:
-    head = "# How agents did\n\n`make agents SAVE=1` writes this from the saved answers.\n\n"
+def report(run: dict[str, Any] | None, read: Readings, now: str) -> str:
+    head = (
+        "# How agents did\n\n`make agents SAVE=1` writes this from the saved answers. Code only "
+        "fails what it can prove wrong. Whether an answer is right was judged by whoever read it, "
+        "who may be an AI model.\n\n"
+    )
     if run is None:
-        return f"{head}**There is no live run yet**, so nothing here says how an agent does.\n"
-    found = results(run)
-    samples = [sample for one in found.values() for sample, _ in one]
-    verdicts = Counter(verdict.result for one in found.values() for _, verdict in one)
+        return f"{head}**No live run is saved**, so nothing here says how an agent does.\n"
+    found = results(run, read)
+    samples = [one for one in run["samples"] if not _is_old(one)]
     days = sorted({sample.at for sample in samples}) or ["never"]
     models = ", ".join(sorted({sample.model for sample in samples}))
     traps = [task for task in TASKS if task.trap]
-    held = sum(holds(task, [one for _, one in found[task.id]]) for task in traps)
+    held = sum(holds(task, found[task.id]) for task in traps)
     lines = []
     old = run["given"] != now
     if old:
@@ -158,32 +176,35 @@ def report(run: dict[str, Any] | None, now: str) -> str:
         f"| Asked on | {' to '.join(dict.fromkeys((days[0], days[-1])))} |",
         f"| Samples | {len(samples)} of {sum(task.samples for task in TASKS)} |",
         f"| Version of the prompts, tools and files | `{run['given']}` |",
-        f"| Passed, failed, not checked | {verdicts['pass']}, {verdicts['fail']}, "
-        f"{verdicts['not_checked']} |",
-        f"| Traps that held in every sample | "
+        "| Traps that held in every sample | "
         f"{'Not known, the answers are out of date' if old else f'**{held} of {len(traps)}**'} |",
-        f"| Requests and tokens of these samples | "
+        "| Requests and tokens of these samples | "
         f"{sum(one.requests for one in samples):,} requests, "
         f"{sum(one.input_tokens for one in samples):,} tokens in and "
         f"{sum(one.output_tokens for one in samples):,} out |",
         "",
-        "| Task | Passed | Failed | Not checked | Missing |",
-        "| --- | --- | --- | --- | --- |",
+        "| Task | Failed by code | Read: passed | Read: failed | Read by | Not read | No end "
+        "| Missing |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for task in TASKS:
-        counts = Counter(verdict.result for _, verdict in found[task.id])
-        missing = max(0, task.samples - len(found[task.id]))
+        every = found[task.id]
+        counts = Counter((one.result, one.by == "code") for one in every)
+        unread = sum(one.problems == (UNREAD,) for one in every)
+        readers = Counter(one.by for one in every if one.by != "code")
+        by = ", ".join(f"{who} ({count})" for who, count in sorted(readers.items()))
         lines.append(
-            f"| {task.id} | {counts['pass']} | {counts['fail']} | {counts['not_checked']} "
-            f"| {missing} |"
+            f"| {task.id} | {counts['fail', True]} | {counts['pass', False]} "
+            f"| {counts['fail', False]} | {by or '-'} | {unread} "
+            f"| {counts['not_checked', True] - unread} | {max(0, task.samples - len(every))} |"
         )
     problems = [
-        f"- **{task} {number}**, {verdict.result}: {_one_line('. '.join(verdict.problems))}"
-        for task, one in found.items()
-        for number, (_, verdict) in enumerate(one, start=1)
-        if verdict.result != "pass"
+        f"- **{task} {number}**, {one.result} ({one.by}): {_one_line('. '.join(one.problems))}"
+        for task, every in found.items()
+        for number, one in enumerate(every, start=1)
+        if one.result != "pass" and one.problems != (UNREAD,)
     ]
-    lines += ["", "## What went wrong", "", *(problems or ["Nothing."])]
+    lines += ["", "## What went wrong", "", *(problems or ["Nothing that is known."])]
     return head + "\n".join(lines) + "\n"
 
 
@@ -208,7 +229,15 @@ def main(words: Sequence[str]) -> None:
         with world() as place:
             stopped = ask_missing(place, ai, model, chosen)
         print(f"{ai.sent} AI requests, and {count.today(model)} today in all")
-    text = report(load(), given_now())
+    run, read = load(), readings.load()
+    samples = run["samples"] if run else []
+    readings.must_fit(samples, read)
+    if by := options.get("--take"):
+        read = readings.take(samples, read, by, f"{date.today()}")
+        readings.save(read)
+    if "--read" in options:
+        print(f"{readings.write_unread(samples, read)} answers to read in {readings.UNREAD}")
+    text = report(run, read, given_now())
     print(text)
     if "--save" in options:
         REPORT.write_text(text)

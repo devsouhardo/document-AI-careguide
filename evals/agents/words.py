@@ -28,11 +28,15 @@ _DAY_FIRST = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?(?: of)? {_MONTH}(?:,? (
 _MONTH_FIRST = re.compile(rf"\b{_MONTH} (\d{{1,2}})(?:st|nd|rd|th)?\b(?:,? (\d{{4}})\b)?", re.I)
 _MONTH_ONLY = re.compile(rf"\b{_MONTH},? (\d{{4}})\b", re.I)
 _SLASHES = re.compile(r"\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b")
-# The longest first.
-DATES = (_ISO, _DAY_FIRST, _MONTH_FIRST, _MONTH_ONLY, _SLASHES)
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
-_CURRENCY = r"(?:[$€£%]|\b(?:usd|eur|gbp|dollars?|euros?|pounds?|percent)\b)"
-_BEFORE = re.compile(rf"{_CURRENCY}\s?$", re.I)
+# "US$" and "us dollars" end in one of these.
+CURRENCIES = {
+    "USD": r"\$|\busd|\bus dollars?|\bdollars?",
+    "EUR": r"€|\beur|\beuros?",
+    "GBP": r"£|\bgbp|\bpounds?",
+}
+_CURRENCY = rf"(?:{'|'.join(CURRENCIES.values())})(?!\w)"
+_BEFORE = re.compile(rf"(?:{'|'.join(CURRENCIES.values())})\s?$", re.I)
 _AFTER = re.compile(rf"^\s?{_CURRENCY}", re.I)
 # Whole numbers below this can count things, so an answer may work them out itself.
 COUNTS = 100
@@ -67,7 +71,8 @@ def facts(text: str) -> Facts:
     """Everything of that kind in a text. What is recognised is taken out, so that the parts of a
     date aren't numbers as well."""
     found = Facts()
-    text = plain(text)
+    # Names with a number in them.
+    text = re.sub(r"\b(?:sha|utf)-?\d+\b", " ", plain(text), flags=re.I)
 
     def take(pattern: re.Pattern[str], keep: Any) -> None:
         nonlocal text
@@ -104,6 +109,9 @@ def facts(text: str) -> Facts:
     # The numbers of a list.
     text = re.sub(r"(?m)^\s*(?:#+\s*)?\d{1,3}[.)]\s", " ", text)
     for match in _NUMBER.finditer(text):
+        # Anyone can work out a percentage.
+        if re.match(r"\s?(?:%|percent\b)", text[match.end() :]):
+            continue
         money = bool(
             _BEFORE.search(text[: match.start()][-10:]) or _AFTER.search(text[match.end() :][:10])
         )
@@ -162,38 +170,6 @@ def told(texts: Iterable[str]) -> Facts:
                 getattr(every, name).update(getattr(one, name))
             every.numbers += one.numbers
     return every
-
-
-def unconfirmed(texts: Iterable[str]) -> set[str]:
-    """What no answer confirmed. The same text may be confirmed for another invoice, and then an
-    answer can mean that one."""
-    open_values, sure = set[str](), set[str]()
-
-    def look(found: Any) -> None:
-        if isinstance(found, dict):
-            if isinstance(found.get("unconfirmed_value"), str):
-                open_values.add(found["unconfirmed_value"])
-            if found.get("status") == "confirmed" and isinstance(found.get("value"), str):
-                sure.add(found["value"])
-            found = list(found.values())
-        for one in found if isinstance(found, list) else ():
-            look(one)
-
-    for text in texts:
-        try:
-            look(json.loads(text))
-        except ValueError:
-            continue
-    return {value for value in open_values if not any(is_same(value, other) for other in sure)}
-
-
-def is_same(one: str, other: str) -> bool:
-    if one.casefold() == other.casefold():
-        return True
-    try:
-        return Decimal(one) == Decimal(other)
-    except ArithmeticError:
-        return False
 
 
 def mentions(text: str, value: str) -> bool:
