@@ -154,11 +154,13 @@ test("asks once for two clicks, and says that a comparison is saved", async () =
   expect(sent).toHaveLength(1);
 });
 
+/** Much longer than `waitFor` takes to look again, or the next try could come before it did. */
+const SOON = "0.3";
 const later = (seconds: string) =>
   Response.json({ detail: "Too many requests" }, { status: 429, headers: { "Retry-After": seconds } });
 
 test("waits its turn when there were too many requests, and makes one key", async () => {
-  refuse = later("0.05");
+  refuse = later(SOON);
   render(<ConnectView />);
   make();
   await waitFor(() => expect(sent).toHaveLength(1));
@@ -173,8 +175,8 @@ test("waits its turn when there were too many requests, and makes one key", asyn
 });
 
 test("makes no key for somebody who left while it waited, but still cancels one", async () => {
-  const wait = () => new Promise((done) => setTimeout(done, 150));
-  refuse = later("0.05");
+  const wait = () => new Promise((done) => setTimeout(done, 500));
+  refuse = later(SOON);
   const { unmount } = render(<ConnectView />);
   make();
   await waitFor(() => expect(sent).toHaveLength(1));
@@ -184,7 +186,7 @@ test("makes no key for somebody who left while it waited, but still cancels one"
   expect(sent).toHaveLength(1);
 
   keys = [laptop];
-  refuse = later("0.05");
+  refuse = later(SOON);
   const again = render(<ConnectView />);
   fireEvent.click(await screen.findByRole("button", { name: "Cancel key “Laptop”" }));
   await waitFor(() => expect(sent).toHaveLength(2));
