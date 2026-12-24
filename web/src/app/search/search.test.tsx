@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import type { Found, Hit } from "@/lib/search";
+import { amountOf, type Found, type Hit } from "@/lib/search";
 
 import { SearchView } from "./search-view";
 
@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(address.query),
 }));
 
-const good = (value: string) => ({ value, status: "confirmed", reason: null }) as const;
+const good = (value: string) => ({ value, printed: value, status: "confirmed", reason: null }) as const;
 const hit: Hit = {
   invoice_id: "i",
   document_id: "d",
@@ -23,9 +23,9 @@ const hit: Hit = {
   invoice_number: good("CR-0077"),
   invoice_date: good("2026-02-27"),
   supplier: good("Cedar Ridge Plumbing"),
-  customer: { value: null, status: "confirmed", reason: "not_printed" },
+  customer: { value: null, printed: null, status: "confirmed", reason: "not_printed" },
   currency: good("USD"),
-  total: { value: "372.60", status: "needs_review", reason: null },
+  total: { value: "327.6", printed: "327.60", status: "needs_review", reason: null },
   matches: [{ by: "words", field: "description", line: 2, text: "Labour", status: "needs_review" }],
   words_missing: [],
   spot: { field: "description", line: 2, page: 4, sheet: null, cell: null },
@@ -69,12 +69,22 @@ test("shows why it was found, what isn't confirmed, and opens the right value", 
   expect(link?.textContent).toBe("Cedar Ridge Plumbing");
   expect(link?.getAttribute("href")).toBe("/review?id=d&invoice=i&field=description&line=2");
   expect(screen.getByText("sample.pdf, page 4")).toBeDefined();
-  expect(screen.getByText("Total").nextSibling?.textContent).toBe("372.60 To check USD");
+  expect(screen.getByText("Total").nextSibling?.textContent).toBe("327.60 USD To check");
   // An empty value says why, and never looks like a zero.
   expect(screen.getByText("Customer").nextSibling?.textContent).toBe("not printed");
   expect(screen.getByRole("list", { name: "Why it was found" }).textContent).toBe(
     "Description: Labour To check",
   );
+});
+
+test("an amount has the zeros that are printed, and never other digits", () => {
+  const shown = (value: string, printed: string | null) => amountOf({ value, printed });
+  expect(shown("327.6", "327.60")).toBe("327.60");
+  expect(shown("1250", "$1,250.00")).toBe("1250.00");
+  expect(shown("-1250.5", "(1.250,50 €)")).toBe("-1250.50");
+  expect(shown("1250", "1,250")).toBe("1250");
+  expect(shown("50", "0050")).toBe("50");
+  expect(shown("24.00", null)).toBe("24.00");
 });
 
 test("says so when the meaning couldn't be searched", async () => {

@@ -124,7 +124,12 @@ def test_every_value_has_its_status_and_nothing_is_made_up(db: Connection) -> No
 
     (cafe,) = search(q="corner cafe")["results"]
 
-    assert cafe["total"] == {"value": "24.00", "status": "confirmed", "reason": None}
+    assert cafe["total"] == {
+        "value": "24.00",
+        "printed": "24.00",
+        "status": "confirmed",
+        "reason": None,
+    }
     assert cafe["supplier"]["status"] == "needs_review"
     assert cafe["currency"]["value"] is None
     assert cafe["currency"]["reason"] == "unclear"

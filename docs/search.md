@@ -19,6 +19,7 @@ An empty value passes no filter on it, because empty isn't zero. So an invoice w
 
 - **Why it is one**, in `matches`: the field with the words and its text, or `meaning`. `words_missing` names the words it doesn't have.
 - **The status of every value.** The website marks each one that isn't confirmed with "To check".
+- **What is printed**, in `printed`. The website shows an amount with as many zeros at its end as the document does, so 327.6 is shown as 327.60.
 - **Where to open it**, in `spot`: the page or cell of the value that matched. The website opens the [review page](review.md) there, with the value marked.
 
 ## By words

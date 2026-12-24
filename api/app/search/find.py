@@ -84,6 +84,7 @@ class ShownValue(BaseModel):
     value: str | None = Field(
         description="An exact decimal, a date as YYYY-MM-DD, or text. Null when there is none"
     )
+    printed: str | None = Field(description="The text as printed, such as 327.60 for 327.6")
     status: Status = Field(description="Only a `confirmed` value may be taken as fact")
     reason: EmptyReason | None = Field(description="Why there is no printed value")
 
@@ -381,6 +382,7 @@ def _results(
             **{
                 name: ShownValue(
                     value=_written(invoice[name]),
+                    printed=evidence[id, None, name]["printed"],
                     status=evidence[id, None, name]["status"],
                     reason=evidence[id, None, name]["reason"],
                 )
