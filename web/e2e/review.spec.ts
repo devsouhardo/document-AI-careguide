@@ -42,6 +42,30 @@ test("the 5-page file is cleared with the keyboard alone", async ({ person, page
   await expect(page.getByText("Nothing left to check")).toBeVisible();
 });
 
+test("a review that is opened too early waits, and begins by itself", async ({ person, page }) => {
+  await person.orders({ hold: [3] });
+  await page.goto("/");
+  await person.upload("sample.pdf");
+  await page.getByRole("link", { name: "sample.pdf" }).click();
+  await expect(page.getByText("Reading, 4 of 5 pages finished")).toBeVisible();
+  await page.goto(page.url().replace("/documents", "/review"));
+  await person.step("nothing is asked yet", async () => {
+    const waits = page.getByRole("heading", { name: "Questions come when the whole file has been" });
+    await expect(waits).toBeFocused();
+    await expect(page.getByRole("status")).toHaveText("The file is still being read");
+    await expect(question(page)).toHaveCount(0);
+    await isUsable(page);
+  });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await person.step("in dark", async () => {});
+
+  await person.orders({});
+  await person.step("it begins by itself", async () => {
+    await expect(question(page)).toBeFocused();
+    await expect(left(page)).toHaveText(/^\d+ questions left$/);
+  });
+});
+
 test("lines without headings are one question, and one value of it can be fixed", async ({
   person,
   page,
@@ -170,3 +194,40 @@ for (const colorScheme of ["light", "dark"] as const) {
     await isUsable(page);
   });
 }
+
+test("nothing moves when the picture of the page arrives", async ({ person, page }) => {
+  await person.read("sample.pdf");
+  let arrive = () => {};
+  const arrived = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route("**/pages/*/image", async (route) => {
+    await arrived;
+    await route.continue();
+  });
+  await page.goto(page.url().replace("/documents", "/review"));
+  const all = page.getByText("All values");
+  const picture = page.getByRole("img", { name: /^Page \d+ of the file/ });
+  const top = async () => Math.round((await all.boundingBox())?.y ?? 0);
+
+  await expect(page.getByText("Loading the page…")).toBeVisible();
+  const before = await top();
+  arrive();
+  await expect(picture).toBeVisible();
+  expect(await top()).toBe(before);
+
+  // The same for a whole page, which is as high as it needs to be.
+  await page.unroute("**/pages/*/image");
+  let next = () => {};
+  const second = new Promise<void>((resolve) => (next = resolve));
+  await page.route("**/pages/*/image", async (route) => {
+    await second;
+    await route.continue();
+  });
+  await all.click();
+  await page.getByRole("button", { name: /Invoice 4, Customer/ }).click();
+  await expect(page.getByText(/There is no exact spot for this/)).toBeVisible();
+  await expect(page.getByText("Loading the page…")).toBeVisible();
+  const whole = await top();
+  next();
+  await expect(picture).toBeVisible();
+  expect(await top()).toBe(whole);
+});

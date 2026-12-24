@@ -144,7 +144,6 @@ test("shows each page in words, and why one failed", async () => {
   answers(
     status({
       status: "processing",
-      to_review: 3,
       pages: [
         { page: 1, state: "done", outcome: null, detail: null, attempts: 0 },
         { page: 2, state: "failed", outcome: null, detail: "The AI didn't answer", attempts: 5 },
@@ -162,7 +161,9 @@ test("shows each page in words, and why one failed", async () => {
     "· Page 4Waiting",
   ]);
   expect(progress.getByText("Page 2: The AI didn't answer (tried 5 times)")).toBeDefined();
-  expect(screen.getByText("Reading, 1 of 4 pages finished · 3 questions")).toBeDefined();
+  expect(screen.getByText("Reading, 1 of 4 pages finished")).toBeDefined();
+  expect(screen.getByText("Questions come when the whole file has been read.")).toBeDefined();
+  expect(screen.queryByRole("link", { name: /Answer/ })).toBeNull();
 });
 
 test("says so when there is no such file", async () => {

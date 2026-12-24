@@ -185,3 +185,32 @@ for (const colorScheme of ["light", "dark"] as const) {
     });
   });
 }
+
+test("a file that is read again is checked from its comparison once it is ready", async ({
+  person,
+  page,
+}) => {
+  test.slow();
+  await readBoth(person);
+  await compareBoth(page);
+  const address = page.url();
+  await page.getByRole("link", { name: "sample.pdf", exact: true }).click();
+  await person.orders({ hold: [3] });
+  await page.getByText("Read the whole file again", { exact: true }).click();
+  await page.getByRole("button", { name: "Read all 5 pages again" }).click();
+  await expect(page.getByText(/^Reading/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Compare with another file" })).toHaveCount(0);
+
+  await person.step("the comparison says so", async () => {
+    await page.goto(address);
+    await expect(page.getByText(/The left file is being read again/)).toBeVisible();
+    await page.getByRole("button", { name: "Compare again" }).click();
+    await expect(page.getByText("sample.pdf is still being read")).toBeVisible();
+  });
+  await person.step("its review waits, and begins by itself", async () => {
+    await page.getByRole("link", { name: "Check sample.pdf" }).click();
+    await expect(page.getByRole("heading", { name: /^Questions come when/ })).toBeVisible();
+    await person.orders({});
+    await expect(page.locator("[role=group]")).toBeFocused();
+  });
+});

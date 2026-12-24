@@ -416,3 +416,19 @@ test("a failure is said beside the button, which can be pressed again", async ()
   expect(screen.queryByRole("alert")).toBeNull();
   expect(sent).toHaveLength(2);
 });
+
+test("a cell is shown alone while the rest of its row can't be loaded", async () => {
+  const right = { ...invoice(1), total: seen("327.60", "needs_review") };
+  right.total.place = { kind: "cell", sheet: "Invoices", cell: "H4" };
+  found = answer([entry({ right, status: "unsure", doubts: [{ ...total, right: right.total }] })]);
+  Element.prototype.scrollTo = () => {};
+  const real = fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url.includes("/results")) throw new TypeError("Failed to fetch");
+    return real(url, init);
+  });
+  render(<CompareView />);
+  fireEvent.click(await screen.findByRole("button", { name: /327\.6/, hidden: true }));
+  expect(await screen.findByText("Sheet “Invoices”, cell H4")).toBeDefined();
+  expect(screen.queryByText("Loading the row…")).toBeNull();
+});

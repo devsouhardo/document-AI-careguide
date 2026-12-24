@@ -69,7 +69,10 @@ class Document(BaseModel):
         description="Set while the file waits for a daily limit to reset"
     )
     paused_why: str | None
-    to_review: int = Field(description="How many questions a person should still answer")
+    to_review: int = Field(
+        description="How many questions a person should still answer. While a file is read, "
+        "only corrections that no longer fit: values are asked about when it is finished"
+    )
 
 
 class Documents(BaseModel):

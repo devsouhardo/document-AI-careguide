@@ -26,15 +26,17 @@ def to_review(db: Connection, documents: Collection[UUID]) -> dict[UUID, int]:
     as a whole. Line values that are only open because the lines have no column headings are asked
     about together, once for each invoice. `layout.asked_together` is the same rule.
 
-    While a file is being read, something that is missing from one page may still be on another.
-    So only what was read counts until then.
+    No value is asked about while its file is being read. Any page can still be joined with others,
+    which settles some values and opens others, and the pages with doubts are read a second time
+    only after the last page. The website's `isBeingRead` is the same rule. A correction that no
+    longer fits is a person's own, so it always counts.
     """
     rows = db.execute(
         """
         WITH found AS (
-            SELECT invoices.id, document_id, status = 'processing' AS being_read, correction_id
+            SELECT invoices.id, document_id, correction_id
             FROM invoices JOIN documents ON documents.id = document_id
-            WHERE document_id = ANY(%(documents)s)
+            WHERE document_id = ANY(%(documents)s) AND status <> 'processing'
         ), questions AS (
             SELECT DISTINCT document_id,
                 CASE WHEN line_item_id IS NOT NULL
@@ -45,10 +47,10 @@ def to_review(db: Connection, documents: Collection[UUID]) -> dict[UUID, int]:
                         AND result = 'fail')
                 THEN found.id ELSE evidence.id END AS question
             FROM found JOIN evidence ON invoice_id = found.id
-            WHERE status = 'needs_review' AND NOT (being_read AND kind = 'empty')
+            WHERE status = 'needs_review'
             UNION ALL
             SELECT document_id, NULL FROM found
-            WHERE NOT being_read AND correction_id IS NULL AND EXISTS (
+            WHERE correction_id IS NULL AND EXISTS (
                 SELECT 1 FROM invoice_checks WHERE invoice_id = found.id AND result = 'fail')
             UNION ALL
             SELECT document_id, NULL FROM corrections WHERE document_id = ANY(%(documents)s)

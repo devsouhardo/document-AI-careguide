@@ -201,8 +201,9 @@ function InRow({
   documentId: string;
   position: number;
 }) {
-  const { data, problem } = useResults(documentId, "");
-  if (!data && !problem) return <p className="quiet">Loading the row…</p>;
+  const { data, problem, reconnecting } = useResults(documentId, "");
+  // Without the rest of the row, the cell alone is shown.
+  if (!data && !problem && !reconnecting) return <p className="quiet">Loading the row…</p>;
   return (
     <Spot of={{ ...spotted, invoice: data?.invoices[position - 1] }} documentId={documentId} />
   );

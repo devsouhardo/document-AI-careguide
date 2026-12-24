@@ -677,11 +677,16 @@ kbd {
   background: var(--accent);
 }
 
+/* The height doesn't depend on the picture, which arrives later than what is below it. */
 .paper {
-  max-height: 75vh;
+  height: 75vh;
   overflow: auto;
   border: 1px solid var(--line);
   border-radius: 0.5rem;
+}
+
+.paper > p {
+  padding: 0 1rem;
 }
 
 .paper > div {
@@ -690,8 +695,12 @@ kbd {
   width: max(100%, 48rem);
 }
 
+/* Room for a page of paper, upright or on its side. Only a longer one, such as a till receipt,
+   makes it grow. */
 .paper[data-whole="true"] {
-  max-height: none;
+  height: auto;
+  aspect-ratio: 210 / 297;
+  overflow: visible;
 }
 
 .paper[data-whole="true"] > div {
@@ -714,7 +723,7 @@ kbd {
 
 @media (max-width: 59.99rem) {
   .paper {
-    max-height: 45vh;
+    height: 45vh;
   }
 }
 

@@ -87,7 +87,14 @@ function Picture({ documentId, page, box }: { documentId: string; page: number; 
   }, [box, picture]);
 
   if (problem) return <p role="alert">{problem}</p>;
-  if (!picture) return <p className="quiet">Loading the page…</p>;
+  if (!picture) {
+    // As high as the page will be, so that nothing below it moves under someone's finger.
+    return (
+      <div className="paper" data-whole={!box}>
+        <p className="quiet">Loading the page…</p>
+      </div>
+    );
+  }
   const percent = (part: number) => `${part * 100}%`;
   return (
     <div

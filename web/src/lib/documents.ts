@@ -29,13 +29,24 @@ export type DocumentStatus = StoredDocument & {
   can_read_again: boolean;
 };
 
-const LOOK_AGAIN_MS = 2000;
+/**
+ * Until the whole file has been read, other pages can still settle a value, so nothing is asked
+ * about any. That includes a paused file and one that is read again. `progress.to_review` in the
+ * API counts by the same rule.
+ */
+export function isBeingRead({ status }: Pick<StoredDocument, "status">): boolean {
+  return status === "processing";
+}
+
+export const QUESTIONS_WAIT = "Questions come when the whole file has been read";
+
+export const LOOK_AGAIN_MS = 2000;
 /** A paused file can take until tomorrow, and each look keeps the database awake. */
 const LOOK_AGAIN_PAUSED_MS = 30 * 60 * 1000;
 
 /** How long until one of these files can have news. Null when none is being worked on. */
 export function nextLook(documents: StoredDocument[]): number | null {
-  const busy = documents.filter((document) => document.status === "processing");
+  const busy = documents.filter(isBeingRead);
   if (busy.length === 0) return null;
   return busy.every((document) => document.paused_until) ? LOOK_AGAIN_PAUSED_MS : LOOK_AGAIN_MS;
 }

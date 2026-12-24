@@ -5,14 +5,23 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ApiError, sayWhy, useApi } from "@/lib/api";
-import { count, type DocumentStatus, nextLook, noSuchFile } from "@/lib/documents";
+import {
+  count,
+  describe,
+  type DocumentStatus,
+  isBeingRead,
+  LOOK_AGAIN_MS,
+  nextLook,
+  noSuchFile,
+  QUESTIONS_WAIT,
+} from "@/lib/documents";
 import type { Invoice } from "@/lib/results";
 import { RECONNECTING, usePolled } from "@/lib/use-polled";
 
 import { useResults } from "../result/use-results";
 import { Spot } from "../spot";
 import { Question } from "./question";
-import { type Item, itemsOf, nextOpen } from "./questions";
+import { type Item, itemsOf, nextOpen, sameValue } from "./questions";
 
 const newsIn = (data: DocumentStatus) => nextLook([data]);
 
@@ -42,14 +51,22 @@ function Review({ id, isStart }: { id: string } & Start) {
       </p>
     );
   }
-  return <Questions file={file.data} reconnecting={file.reconnecting} isStart={isStart} />;
+  return (
+    <Questions
+      file={file.data}
+      reconnecting={file.reconnecting}
+      reload={file.reload}
+      isStart={isStart}
+    />
+  );
 }
 
 function Questions({
   file,
   reconnecting,
+  reload,
   isStart,
-}: { file: DocumentStatus; reconnecting: boolean } & Start) {
+}: { file: DocumentStatus; reconnecting: boolean; reload: () => void } & Start) {
   const api = useApi();
   const done = file.pages.filter((page) => page.state === "done").length;
   const results = useResults(file.id, `${file.status} ${done}`);
@@ -60,17 +77,52 @@ function Questions({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
+  // The results decide, not `file`: they say what the values below belong to.
+  const waits = results.data !== null && isBeingRead(results.data);
+  const [waited, setWaited] = useState(false);
+  if (waits !== waited) {
+    setWaited(waits);
+    // Someone began to read the file again, so the question on the screen isn't asked any more.
+    if (waits) setChosen(null);
+  }
+
+  // Nobody looks at a finished file again and again. So when the results say that it is being read
+  // after all, this finds out how far it is.
+  const behind = waits && !isBeingRead(file);
+  const again = results.reload;
+  useEffect(() => {
+    if (!behind) return;
+    const timer = setTimeout(() => {
+      reload();
+      again();
+    }, LOOK_AGAIN_MS);
+    return () => clearTimeout(timer);
+  }, [behind, results.data, reload, again]);
+
+  // A half-typed fix stays with its value when the file is put together again, and is dropped when
+  // that value can't be told for certain. `as` is new for every other value.
+  const [shown, setShown] = useState<{ item: Item; as: number } | null>(null);
+  const wanted = waits && !waited ? null : chosen;
+  const kept = shown && shown.item.key === wanted ? sameValue(items, shown.item) : null;
+
   // Without a choice, or when the chosen one is gone, the first open question.
   const item =
-    items.find((one) => (started ? one.key === chosen : isStart(one))) ??
+    kept ??
+    items.find((one) => (wanted === null ? !started && isStart(one) : one.key === wanted)) ??
     nextOpen(items, null, skipped);
   if (item && !started) setStarted(true);
   const open = items.filter((one) => one.open && !one.askedIn).length;
   // Remembered, so that the question stays when another one before it opens.
-  if (item && item.key !== chosen) setChosen(item.key);
+  if (item && item.key !== wanted) setChosen(item.key);
+  if (item !== (shown?.item ?? null)) {
+    const before = shown?.as ?? 0;
+    setShown(item && { item, as: kept ? before : before + 1 });
+  }
 
   if (results.problem) return <p role="alert">{results.problem}</p>;
-  if (!results.data) return <p className="quiet">Loading…</p>;
+  if (!results.data) {
+    return <p className="quiet">{results.reconnecting ? RECONNECTING : "Loading…"}</p>;
+  }
 
   const go = (from: Item[], after: string, skip: Set<string>) => {
     setProblem(null);
@@ -117,6 +169,8 @@ function Questions({
       setProblem(moved ? "This invoice was changed in the meantime. Look at it again" : sayWhy(error));
     } finally {
       setBusy(false);
+      // Someone else may have had the file read again, and the old values still take answers.
+      reload();
     }
   };
   const skip = (of: Item) => {
@@ -132,15 +186,19 @@ function Questions({
           <Link href={`/documents?id=${file.id}`}>{file.filename}</Link>
         </h1>
         <span role="status">
-          {open > 0 ? `${count(open, "question")} left` : "Nothing left to check"}
-          {file.status === "processing" && ". The file is still being read"}
-          {reconnecting && `. ${RECONNECTING}`}
+          {[
+            open > 0 ? `${count(open, "question")} left` : !waits && "Nothing left to check",
+            waits && (file.paused_until ? describe(file) : "The file is still being read"),
+            (reconnecting || results.reconnecting) && RECONNECTING,
+          ]
+            .filter(Boolean)
+            .join(". ")}
         </span>
       </div>
       {item ? (
         <div className="review">
           <Question
-            key={item.key}
+            key={shown?.as}
             item={item}
             busy={busy}
             problem={problem}
@@ -158,6 +216,7 @@ function Questions({
         <End
           file={file}
           skipped={open}
+          waits={waits}
           again={() => {
             setSkipped(new Set());
             go(items, "", new Set());
@@ -172,10 +231,12 @@ function Questions({
 function End({
   file,
   skipped,
+  waits,
   again,
 }: {
   file: DocumentStatus;
   skipped: number;
+  waits: boolean;
   again: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -183,8 +244,19 @@ function End({
   return (
     <section className="end">
       <h2 ref={heading} tabIndex={-1}>
-        {skipped > 0 ? `You skipped ${count(skipped, "question")}` : "Everything is checked"}
+        {skipped > 0
+          ? `You skipped ${count(skipped, "question")}`
+          : waits
+            ? QUESTIONS_WAIT
+            : "Everything is checked"}
       </h2>
+      {waits && (
+        <p>
+          {skipped > 0
+            ? `More ${QUESTIONS_WAIT.toLowerCase()}.`
+            : "Until then, other pages can still settle a value. This page begins by itself."}
+        </p>
+      )}
       <p>
         {skipped > 0 && (
           <button type="button" onClick={again}>
@@ -218,11 +290,15 @@ function Everything({
             <button
               type="button"
               aria-current={item.key === current?.key}
-              onClick={() => onChoose(item.key)}
+              onClick={(event) => {
+                // Lets go of the focus, so that the chosen question takes it.
+                if (item.key !== current?.key) event.currentTarget.blur();
+                onChoose(item.key);
+              }}
             >
               <span>{[item.where, item.name].filter(Boolean).join(", ")}</span>
               <strong>{item.shown}</strong>
-              <small>{item.open ? "To check" : "Confirmed"}</small>
+              <small>{item.open ? "To check" : item.settled ? "Confirmed" : "Not confirmed yet"}</small>
             </button>
           </li>
         ))}

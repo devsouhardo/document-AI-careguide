@@ -1,9 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import type { DocumentStatus } from "@/lib/documents";
 import type { Invoice, Line, LostCorrection, Results, Value } from "@/lib/results";
 
-import { itemsOf } from "./questions";
+import { itemsOf, sameValue } from "./questions";
 import { ReviewView } from "./review-view";
 
 const auth = vi.hoisted(() => ({ getToken: async () => "their-token" }));
@@ -50,6 +51,8 @@ const invoice: Invoice = {
 };
 
 let found: Partial<Results>;
+let state: Partial<DocumentStatus>;
+let lost: number;
 let reply: (body: Record<string, unknown>) => Response;
 const sent: [method: string, path: string, body: unknown][] = [];
 
@@ -57,6 +60,8 @@ beforeEach(() => {
   address.query = "id=a";
   sent.length = 0;
   found = { invoices: [invoice] };
+  state = {};
+  lost = 0;
   // Accepts, as the API does: the value is confirmed and the revision goes up.
   reply = (body) => {
     const field = body.field as "tax" | "total";
@@ -73,18 +78,24 @@ beforeEach(() => {
       return body ? reply(body) : new Response(null, { status: 204 });
     }
     if (pathname.endsWith("/status")) {
-      return Response.json({ id: "a", filename: "a.pdf", status: "done", pages: [], to_review: 2 });
+      const file = { id: "a", filename: "a.pdf", status: "done", pages: [], to_review: 2 };
+      return Response.json({ ...file, ...state });
     }
     if (pathname.endsWith("/image")) {
       return Response.json({ url: "https://storage/1", width: 612, height: 792 });
     }
-    return Response.json({ complete: true, next: null, lost_corrections: [], ...found });
+    if (lost > 0) {
+      lost -= 1;
+      throw new TypeError("Failed to fetch");
+    }
+    return Response.json({ status: "done", complete: true, next: null, lost_corrections: [], ...found });
   });
   Element.prototype.scrollTo = () => {};
 });
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -189,9 +200,10 @@ test("a value that wasn't found shows the whole page, and the other pages of the
 test("asks what the API counts as open", () => {
   const joined = { name: "pages_joined", result: "fail" as const, detail: "Not certain" };
   const same = { name: "duplicate", result: "fail" as const, detail: "Maybe a duplicate" };
-  const open = (complete: boolean, more: Partial<Invoice>) =>
+  const open = (status: Results["status"], more: Partial<Invoice>) =>
     itemsOf({
-      complete,
+      status,
+      complete: status === "done",
       next: null,
       lost_corrections: [],
       invoices: [{ ...invoice, tax: missing, ...more }],
@@ -199,12 +211,13 @@ test("asks what the API counts as open", () => {
       .filter((item) => item.open)
       .map((item) => item.name);
 
-  expect(open(true, { checks: [joined, same] })).toEqual(["The whole invoice", "Tax", "Total"]);
-  expect(open(true, { checks: [joined], decision: { id: "d" } })).toEqual(["Tax", "Total"]);
-  expect(open(true, { checks: [same] })).toEqual(["Tax", "Total"]);
-  // Something that is missing may still be on a page that is being read.
-  expect(open(false, { checks: [joined] })).toEqual(["Total"]);
-  expect(open(true, { line_items: missing })).toEqual(["Tax", "Total", "Lines"]);
+  expect(open("done", { checks: [joined, same] })).toEqual(["The whole invoice", "Tax", "Total"]);
+  expect(open("done", { checks: [joined], decision: { id: "d" } })).toEqual(["Tax", "Total"]);
+  expect(open("done", { checks: [same] })).toEqual(["Tax", "Total"]);
+  // Any value can still be settled by a page that is being read.
+  expect(open("processing", { checks: [joined] })).toEqual([]);
+  expect(open("failed", {})).toEqual(["Tax", "Total"]);
+  expect(open("done", { line_items: missing })).toEqual(["Tax", "Total", "Lines"]);
 });
 
 const unheaded = (value: Value): Value => ({
@@ -281,6 +294,7 @@ test("a line value with a fault is asked about alone", () => {
   const faulty = doubtful("7", "The AI read 7, but OCR read 1");
   faulty.checks?.push({ name: "layout", result: "not_checked", detail: "Nothing says so" });
   const items = itemsOf({
+    status: "done",
     complete: true,
     next: null,
     lost_corrections: [],
@@ -290,6 +304,194 @@ test("a line value with a fault is asked about alone", () => {
     "A line without column headings",
     "Quantity",
   ]);
+});
+
+const lookAgain = () => act(() => vi.advanceTimersByTimeAsync(2100));
+
+test("asks nothing while the file is being read, then begins by itself", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  found = { invoices: [invoice], status: "processing", complete: false };
+  state = { status: "processing" };
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: "Questions come when the whole file has been read" });
+  expect(screen.getByRole("status").textContent).toBe("The file is still being read");
+  expect(group()).toBeNull();
+  // What was read can be looked at, and doesn't pass for confirmed.
+  const total = screen.getByRole("button", { name: /Total/, hidden: true });
+  expect(total.textContent).toContain("Not confirmed yet");
+  fireEvent.click(total);
+  expect(screen.getByText(/^Not confirmed yet\. Questions come/)).toBeDefined();
+  expect(screen.queryByRole("button", { name: /Accept/ })).toBeNull();
+  await press("s");
+  expect(group()).toBeNull();
+
+  found = { invoices: [invoice] };
+  state = {};
+  await lookAgain();
+  expect(await screen.findByRole("heading", { name: "Tax" })).toBeDefined();
+  expect(screen.getByRole("status").textContent).toBe("2 questions left");
+});
+
+test("a paused file says when it goes on, and still asks about a lost correction", async () => {
+  const lost = { id: "c", field: "total", before: "1", value: "2", page: 2, sheet: null, cell: null };
+  found = { invoices: [invoice], status: "processing", complete: false, lost_corrections: [lost] };
+  state = { status: "processing", paused_until: "2026-07-02T07:00:00Z", paused_why: "Used up" };
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: "Your correction of “Total”" });
+  expect(screen.getByRole("status").textContent).toMatch(
+    /^1 question left\. Paused\. Used up\. It goes on by itself after /,
+  );
+  await press("s");
+  expect(screen.getByRole("heading", { name: "You skipped 1 question" })).toBeDefined();
+  expect(screen.getByText(/^More questions come when/)).toBeDefined();
+});
+
+test("stops asking when someone reads the file again, and goes on afterwards", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: "Tax" });
+  reply = () => {
+    found = { invoices: [invoice], status: "processing", complete: false };
+    state = { status: "processing" };
+    return Response.json({ detail: "changed" }, { status: 409 });
+  };
+  await press("a");
+  await screen.findByRole("heading", { name: /^Questions come/ });
+  // This page had stopped looking at the file, because it was finished.
+  found = { invoices: [invoice] };
+  state = {};
+  await lookAgain();
+  expect(await screen.findByRole("heading", { name: "Tax" })).toBeDefined();
+});
+
+test("begins by itself without taking the focus from All values", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  found = { invoices: [invoice], status: "processing", complete: false };
+  state = { status: "processing" };
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: /^Questions come/ });
+  const total = screen.getByRole("button", { name: /Total/, hidden: true });
+  document.querySelector("details")!.open = true;
+  const other = screen.getByRole("button", { name: /Tax/ });
+  other.focus();
+  found = { invoices: [invoice] };
+  state = {};
+  await lookAgain();
+  await screen.findByRole("heading", { name: "Tax" });
+  expect(document.activeElement).toBe(other);
+  // Choosing a value there still moves to its question.
+  total.focus();
+  fireEvent.click(total);
+  expect(document.activeElement).toBe(group());
+});
+
+test("stops asking when the file is read again, also when the answer still works", async () => {
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: "Tax" });
+  const accept = reply;
+  reply = (body) => {
+    const response = accept(body);
+    // The old invoices stay while the file is read again.
+    found = { ...found, status: "processing", complete: false };
+    state = { status: "processing" };
+    return response;
+  };
+  await press("a");
+  await screen.findByRole("heading", { name: /^Questions come/ });
+});
+
+test("begins by itself also when the connection drops at that moment", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  found = { invoices: [invoice], status: "processing", complete: false };
+  state = { status: "processing" };
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: /^Questions come/ });
+  found = { invoices: [invoice] };
+  state = {};
+  lost = 2;
+  await lookAgain();
+  // What was there stays.
+  expect(screen.getByRole("heading", { name: /^Questions come/ })).toBeDefined();
+  expect(screen.getByRole("status").textContent).toMatch(/Reconnecting…$/);
+  expect(screen.queryByRole("alert")).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(3100));
+  expect(await screen.findByRole("heading", { name: "Tax" })).toBeDefined();
+  expect(screen.getByRole("status").textContent).toBe("2 questions left");
+});
+
+const at = (page: number, value: Value, top = 0.2): Value => ({
+  ...value,
+  place: { kind: "page", page, box: { ...box, top } },
+});
+const onPage = (id: string, page: number, total: Value): Invoice => ({
+  ...invoice,
+  id,
+  pages: [page],
+  tax: at(page, good("1.00"), 0.1),
+  total: at(page, total),
+});
+
+/** Begins to fix the total of page 2 while the file is being read. */
+async function fixing(...pages: Invoice[]) {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  found = { invoices: pages, status: "processing", complete: false };
+  state = { status: "processing" };
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: /^Questions come/ });
+  fireEvent.click(screen.getByRole("button", { name: /Invoice 2, Total/, hidden: true }));
+  await press("f");
+  const input = screen.getByLabelText<HTMLInputElement>("The right value");
+  fireEvent.change(input, { target: { value: "95" } });
+  return input;
+}
+
+test("a half-typed fix follows its value into the invoice it is joined with", async () => {
+  const [first, second] = [onPage("a", 1, missing), onPage("b", 2, doubtful("950.00"))];
+  const input = await fixing(first, second);
+  found = { invoices: [{ ...first, id: "whole", revision: 7, pages: [1, 2], total: second.total }] };
+  state = {};
+  await lookAgain();
+  await screen.findByText("1 question left");
+  expect(screen.getByLabelText("The right value")).toBe(input);
+  expect([input.value, document.activeElement]).toEqual(["95", input]);
+  await act(async () => void fireEvent.submit(input));
+  expect(sent).toEqual([
+    [
+      "PATCH",
+      "/invoices/whole",
+      { revision: 7, field: "total", line: null, action: "change", value: "95" },
+    ],
+  ]);
+});
+
+test("a half-typed fix never ends up on the value that took its place", async () => {
+  const [first, second] = [onPage("a", 1, missing), onPage("b", 2, doubtful("950.00"))];
+  await fixing(first, second);
+  // The first one on page 2 is another invoice now, so it has the same key as before.
+  const other = { ...second, id: "c", total: at(2, doubtful("12.00"), 0.7) };
+  found = { invoices: [{ ...first, id: "whole", pages: [1] }, other] };
+  state = {};
+  await lookAgain();
+  await screen.findByText("2 questions left");
+  expect(screen.queryByLabelText("The right value")).toBeNull();
+  await press("f");
+  expect(screen.getByLabelText<HTMLInputElement>("The right value").value).toBe("12.00");
+});
+
+test("a value is only the same one when nothing else could be it", () => {
+  const items = (...invoices: Invoice[]) =>
+    itemsOf({ status: "done", complete: true, next: null, lost_corrections: [], invoices });
+  const total = (list: ReturnType<typeof items>) => list.find((one) => one.field === "total")!;
+  const before = total(items(onPage("a", 2, doubtful("950.00"))));
+
+  const same = items(onPage("b", 2, good("950.00")));
+  expect(sameValue(same, before)).toBe(total(same));
+  // Another reading, another spot, two that fit, and one without a spot.
+  expect(sameValue(items(onPage("b", 2, good("960.00"))), before)).toBeNull();
+  expect(sameValue(items(onPage("b", 3, good("950.00"))), before)).toBeNull();
+  expect(sameValue([...same, ...same], before)).toBeNull();
+  const nowhere = (id: string) => items({ ...onPage(id, 2, missing), total: missing });
+  expect(sameValue(nowhere("b"), total(nowhere("a")))).toBeNull();
 });
 
 test("opens at the value that the address names, also a confirmed one, then goes on as usual", async () => {
@@ -304,4 +506,24 @@ test("a value that is gone from the file leads to the first open one", async () 
   address.query = "id=a&invoice=old&field=supplier";
   render(<ReviewView />);
   expect(await screen.findByRole("heading", { name: "Tax" })).toBeDefined();
+});
+
+test("while the file is read, a chosen value comes before the one that the address names", async () => {
+  address.query = "id=a&invoice=i&field=tax";
+  found = { invoices: [invoice], status: "processing", complete: false };
+  state = { status: "processing" };
+  render(<ReviewView />);
+  expect(await screen.findByRole("heading", { name: "Tax" })).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: /Total/, hidden: true }));
+  expect(screen.getByRole("heading", { name: "Total" })).toBeDefined();
+});
+
+test("a value chosen while nothing is asked is shown, although the address names a gone one", async () => {
+  address.query = "id=a&invoice=old&field=supplier";
+  found = { invoices: [invoice], status: "processing", complete: false };
+  state = { status: "processing" };
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: /^Questions come/ });
+  fireEvent.click(screen.getByRole("button", { name: /Total/, hidden: true }));
+  expect(screen.getByRole("heading", { name: "Total" })).toBeDefined();
 });

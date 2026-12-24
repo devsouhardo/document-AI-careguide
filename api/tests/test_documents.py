@@ -55,6 +55,8 @@ def only_headings(value: dict[str, Any]) -> bool:
 
 def questions(found: dict[str, Any]) -> int:
     """Counted from the results themselves, by the rule in docs/documents.md."""
+    if found["status"] == "processing":
+        return 0
     total = 0
     for invoice in found["invoices"]:
         lines = invoice["line_items"] if isinstance(invoice["line_items"], list) else []
@@ -63,12 +65,11 @@ def questions(found: dict[str, Any]) -> int:
             value
             for value in (*invoice.values(), *in_lines)
             if isinstance(value, dict) and value["status"] == "needs_review"
-            if found["complete"] or value["kind"] != "empty"
         ]
         together = [value for value in in_lines if value in waiting and only_headings(value)]
         total += len(waiting) - len(together) + bool(together)
         failed = [check for check in invoice["checks"] if check["result"] == "fail"]
-        total += found["complete"] and any(check["name"] != "duplicate" for check in failed)
+        total += any(check["name"] != "duplicate" for check in failed)
     return total
 
 
@@ -140,7 +141,7 @@ def test_finished_pages_are_there_before_the_others(reading: UUID) -> None:
     ready = [page["page"] for page in status["pages"] if page["state"] == "done"]
     assert (found["status"], found["complete"]) == ("processing", False)
     assert [invoice["pages"] for invoice in found["invoices"]] == [[page] for page in ready]
-    assert status["to_review"] == questions(found) > 0
+    assert status["to_review"] == 0, "Nothing is asked until the whole file has been read"
 
 
 def test_the_whole_result_replaces_the_single_pages(db: Connection, reading: UUID) -> None:

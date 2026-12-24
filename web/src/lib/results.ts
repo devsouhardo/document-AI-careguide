@@ -1,3 +1,5 @@
+import type { StoredDocument } from "./documents";
+
 export interface Check {
   name?: string;
   result: "pass" | "fail" | "not_checked";
@@ -52,6 +54,7 @@ export interface LostCorrection {
 }
 
 export interface Results {
+  status: StoredDocument["status"];
   complete: boolean;
   invoices: Invoice[];
   next: number | null;

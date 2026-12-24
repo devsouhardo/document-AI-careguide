@@ -1,3 +1,4 @@
+import { isBeingRead } from "@/lib/documents";
 import {
   type Check,
   COLUMNS,
@@ -18,6 +19,8 @@ export interface Item {
   key: string;
   /** Whether it waits for a person. */
   open: boolean;
+  /** Confirmed or decided. While the file is being read, a value can be neither open nor settled. */
+  settled: boolean;
   name: string;
   /** "Invoice 2, line 3", or nothing when there is only one invoice. */
   where: string;
@@ -42,7 +45,8 @@ export interface Item {
  * Every value in reading order. The open ones are the same that `to_review` counts, see
  * docs/documents.md, except those that are `askedIn` a joint question.
  */
-export function itemsOf({ invoices, complete, lost_corrections: lost }: Results): Item[] {
+export function itemsOf({ invoices, status, lost_corrections: lost }: Results): Item[] {
+  const asking = !isBeingRead({ status });
   const seen = new Map<string, number>();
   return [
     ...lost.map(gone),
@@ -52,17 +56,17 @@ export function itemsOf({ invoices, complete, lost_corrections: lost }: Results)
       const nth = (seen.get(page) ?? 0) + 1;
       seen.set(page, nth);
       const number = invoices.length > 1 ? `Invoice ${index + 1}` : "";
-      return inInvoice(invoice, `${page}.${nth}`, number, complete);
+      return inInvoice(invoice, `${page}.${nth}`, number, asking);
     }),
   ];
 }
 
-function inInvoice(invoice: Invoice, id: string, number: string, complete: boolean): Item[] {
+function inInvoice(invoice: Invoice, id: string, number: string, asking: boolean): Item[] {
   const { pages } = invoice;
   const one = (field: string, name: string, value: Value, line?: number): Item => ({
     key: `${id}/${line ?? ""}/${field}`,
-    // What is missing on one page may be on another that is still being read.
-    open: value.status === "needs_review" && (complete || value.kind !== "empty"),
+    open: asking && value.status === "needs_review",
+    settled: value.status === "confirmed",
     name,
     where: [number, line && `Line ${line}`].filter(Boolean).join(", "),
     shown: value.kind === "empty" ? empty(value) : (value.value ?? ""),
@@ -82,7 +86,8 @@ function inInvoice(invoice: Invoice, id: string, number: string, complete: boole
     ? [
         {
           key: `${id}//checks`,
-          open: complete && !invoice.decision,
+          open: asking && !invoice.decision,
+          settled: Boolean(invoice.decision),
           name: "The whole invoice",
           where: number,
           shown: pages.length > 1 ? `Pages ${pages.join(", ")}` : `Page ${pages[0] ?? ""}`,
@@ -115,6 +120,7 @@ function asOneQuestion(lines: Item[], key: string, where: string): Item[] {
   const joint: Item = {
     key,
     open: true,
+    settled: false,
     name: count === 1 ? "A line without column headings" : "Lines without column headings",
     where,
     shown: `${together.length} values in ${count} ${count === 1 ? "line" : "lines"}`,
@@ -184,6 +190,7 @@ function gone(one: LostCorrection): Item {
   return {
     key: `lost/${one.id}`,
     open: true,
+    settled: false,
     name: `Your correction of “${NAMES[one.field] ?? one.field}”`,
     where: "",
     shown: said(one.value),
@@ -199,6 +206,28 @@ function gone(one: LostCorrection): Item {
     pages: one.page ? [one.page] : [],
     lost: one,
   };
+}
+
+/**
+ * The same value after the file was put together again, or null when that isn't certain. Its key
+ * says little then: an invoice that is joined into an earlier one leaves its key to the next. So it
+ * must be the same text of the same field, at the same spot, and only one may fit.
+ */
+export function sameValue(items: Item[], before: Item): Item | null {
+  const known = items.find((one) => one.key === before.key && one.invoice?.id === before.invoice?.id);
+  if (known) return known;
+  const spot = spotOf(before);
+  const found = spot === null ? [] : items.filter((one) => spotOf(one) === spot);
+  return found.length === 1 ? (found[0] ?? null) : null;
+}
+
+function spotOf({ value, field, line, place }: Item): string | null {
+  if (!value || !place || (place.kind === "page" && !place.box)) return null;
+  const where =
+    place.kind === "page"
+      ? [place.page, place.box?.left, place.box?.top, place.box?.right, place.box?.bottom]
+      : [place.sheet, place.cell];
+  return JSON.stringify([field, line !== undefined, value.printed, ...where]);
 }
 
 /** The next open one after this, then from the start. Skipped ones come only when asked for. */
