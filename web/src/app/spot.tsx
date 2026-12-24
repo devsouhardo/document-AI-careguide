@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { useApi } from "@/lib/api";
 import {
   type Box,
   COLUMNS,
@@ -12,6 +11,7 @@ import {
   type Place,
   type Value,
 } from "@/lib/results";
+import { usePicture } from "@/lib/use-picture";
 
 type Printed = Pick<Value, "printed" | "label">;
 
@@ -66,12 +66,6 @@ function Pages({ item, documentId }: { item: Spotted; documentId: string }) {
   );
 }
 
-interface Picture {
-  url: string;
-  width: number;
-  height: number;
-}
-
 function Picture({ documentId, page, box }: { documentId: string; page: number; box: Box | null }) {
   const { picture, problem, broken } = usePicture(documentId, page);
   const frame = useRef<HTMLDivElement>(null);
@@ -111,6 +105,8 @@ function Picture({ documentId, page, box }: { documentId: string; page: number; 
         <img src={picture.url} alt={`Page ${page} of the file`} onError={broken} />
         {box && (
           <div
+            // Drawn again for every question, also on the same page.
+            key={`${box.left} ${box.top}`}
             ref={mark}
             className="mark"
             data-testid="mark"
@@ -125,43 +121,6 @@ function Picture({ documentId, page, box }: { documentId: string; page: number; 
       </div>
     </div>
   );
-}
-
-/** Links that were already made, because most questions are about a page that is already open. */
-const links = new Map<string, Promise<Picture>>();
-
-function usePicture(documentId: string, page: number) {
-  const api = useApi();
-  const path = `/documents/${documentId}/pages/${page}/image`;
-  const [found, setFound] = useState<{ path: string; picture: Picture | null }>();
-  const [times, setTimes] = useState(0);
-
-  useEffect(() => {
-    let left = false;
-    const link = links.get(path) ?? api<Picture>(path);
-    links.set(path, link);
-    link.then(
-      (picture) => !left && setFound({ path, picture }),
-      () => {
-        links.delete(path);
-        if (!left) setFound({ path, picture: null });
-      },
-    );
-    return () => {
-      left = true;
-    };
-  }, [api, path, times]);
-
-  // A link works for 15 minutes. After that a new one is made, but only once.
-  const broken = useCallback(() => {
-    links.delete(path);
-    if (times > 0) return setFound({ path, picture: null });
-    setTimes(times + 1);
-  }, [path, times]);
-
-  const now = found?.path === path ? found : undefined;
-  const problem = now && !now.picture ? "The picture of this page couldn’t be loaded" : null;
-  return { picture: now?.picture ?? null, problem, broken };
 }
 
 /** The row the value is in, with its cell marked. */

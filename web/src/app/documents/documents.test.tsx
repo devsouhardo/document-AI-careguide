@@ -40,7 +40,13 @@ beforeEach(() => {
     }
     if (init?.method === "DELETE") return deleted();
     if (url.includes("/results")) {
-      return Response.json({ complete: true, invoices: [], next: null });
+      return Response.json({
+        status: "done",
+        complete: true,
+        invoices: [],
+        next: null,
+        lost_corrections: [],
+      });
     }
     asked(url);
     const reply = replies.length > 1 ? replies.shift() : replies[0];
@@ -107,6 +113,47 @@ test("says in words where every file is, and how much is left to check", async (
   ]);
   expect(screen.getByText(/deleted for good 7 days after you upload them/)).toBeDefined();
   expect(rows.getByRole("link", { name: "1.pdf" }).getAttribute("href")).toBe("/documents?id=1");
+});
+
+test("adds up what is left, and how the files are divided", async () => {
+  answers(
+    list([
+      { id: "1", filename: "1.pdf", to_review: 12 },
+      { id: "2", filename: "2.pdf", error: "Partly done. Page 4 could not be read", to_review: 1 },
+      { id: "3", filename: "3.pdf", error: "Partly done. Page 4 could not be read" },
+      { id: "4", filename: "4.pdf", status: "failed", error: "This file is locked" },
+      { id: "5", filename: "5.pdf", status: "processing" },
+      { id: "6", filename: "6.pdf" },
+    ]),
+  );
+  render(<DocumentList />);
+  expect((await screen.findByRole("heading", { level: 1 })).textContent).toMatch(/^13.*questions left$/);
+  expect(screen.getByText("In 2 of 6 files. 2 other files couldn’t be read completely.")).toBeDefined();
+  expect(screen.getByRole("link", { name: "Answer 12 questions" }).getAttribute("href")).toBe(
+    "/review?id=1",
+  );
+
+  // A file that was read only partly isn't finished.
+  const groups = within(screen.getByRole("group", { name: "Show only" }));
+  expect(groups.getAllByRole("button").map((one) => one.textContent)).toEqual([
+    "To check 2",
+    "Problems 2",
+    "In progress 1",
+    "Finished 1",
+  ]);
+});
+
+test("never says that all is done about a file that was read only partly", async () => {
+  answers(list([{ error: "Partly done. Page 4 could not be read" }]));
+  render(<DocumentList />);
+  expect(await screen.findByRole("heading", { name: "No questions left" })).toBeDefined();
+  expect(screen.getByText("But 1 file couldn’t be read completely.")).toBeDefined();
+});
+
+test("says when older files aren't in the numbers", async () => {
+  answers(list([{ to_review: 1 }], "a"));
+  render(<DocumentList />);
+  expect(await screen.findByText("In the newest 1 files.")).toBeDefined();
 });
 
 test("keeps looking while a file is being read, then stops", async () => {

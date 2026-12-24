@@ -18,6 +18,13 @@ test("a visitor gets from the start to a flagged value, and puts the demo back",
   await again();
   await isUsable(page);
 
+  const finished = page.getByRole("button", { name: "Finished 2" });
+  await finished.click();
+  await expect(list.getByRole("link")).toHaveText(["supplier-invoices.pdf", "ledger.xlsx"]);
+  await isUsable(page);
+  await finished.click();
+  await expect(list.getByRole("listitem")).toHaveCount(3);
+
   const start = page.getByRole("link", { name: /^Answer \d+ questions$/ });
   const questions = await start.textContent();
   await start.click();
