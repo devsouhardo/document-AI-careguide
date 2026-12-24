@@ -659,7 +659,7 @@ def reads(db: Connection, monkeypatch: pytest.MonkeyPatch) -> Callable[..., UUID
     for module, name in ((gemini, "ask"), (ocr, "ask"), (ocr, "understand")):
         # So that it is put back after the test.
         monkeypatch.setattr(module, name, getattr(module, name))
-    e2e_api._use_saved_replies()
+    e2e_api.use_saved_replies()
     monkeypatch.setattr("app.documents.start_worker", lambda: None)
 
     def read(content: bytes, kind: str = "application/pdf") -> UUID:

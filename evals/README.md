@@ -29,6 +29,8 @@ make eval-compare BEFORE=evals/runs/one.json AFTER=evals/runs/two.json
 
 [`search/`](search/README.md) runs known searches and reports what they find. It uses saved vectors, and runs in CI too.
 
+[`agents/`](agents/README.md) gives an AI agent real tasks and traps, and checks its answers. CI checks the saved ones, and live runs are started by hand.
+
 ## On the live site
 
 Upload a file from `fixtures/` that has an `.answers.json`, wait until it is done, and copy its ID from the address:

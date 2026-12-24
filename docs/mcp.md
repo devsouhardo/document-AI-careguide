@@ -100,3 +100,4 @@ The official Python SDK, `mcp`, speaks the protocol over streamable HTTP. It ser
 2. Add it to `TOOLS`. If it shows values, its description must say that only `confirmed` ones are facts.
 3. Add it to the tries in `test_no_tool_approves_or_changes_a_value`, which fails until then.
 4. Test its answer, wrong input and another person's document in [`test_mcp.py`](../api/tests/test_mcp.py), which asks through the SDK's own client over HTTP.
+5. Run `make agents SAVE=1`. The report then says that the saved answers are out of date, also after a changed description. [`evals/agents/`](../evals/agents/README.md) says how to ask a live agent again.

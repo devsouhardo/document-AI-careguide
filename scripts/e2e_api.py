@@ -48,14 +48,14 @@ def main() -> None:
         ),
     }
     get_settings.cache_clear()
-    _use_saved_replies()
+    use_saved_replies()
     if sys.argv[1:] == ["worker"]:
         _work()
     else:
         _serve(server)
 
 
-def _use_saved_replies() -> None:
+def use_saved_replies() -> None:
     from evals.run import OCR, REPLIES
 
     from app.extraction import gemini

@@ -2,7 +2,7 @@
 .DEFAULT_GOAL := help
 .PHONY: help install dev dev-api dev-web worker db migrate db-diagram db-stop fixtures \
 	lint lint-api lint-web typecheck typecheck-api typecheck-web \
-	eval eval-compare evals-lock planted grouping comparisons readings searches live-report \
+	eval eval-compare evals-lock planted grouping comparisons readings searches agents live-report \
 	test test-api test-web e2e build secrets audit check
 
 GITLEAKS := ghcr.io/gitleaks/gitleaks:v8.30.1
@@ -61,6 +61,10 @@ readings: ## Compare reading scans with and without OCR's text (SAVE=1 keeps it)
 
 searches: ## Run known searches and report what they find (SAVE=1 keeps it)
 	cd api && PYTHONPATH=.:.. uv run python -m evals.search.measure $(if $(SAVE),--save) $(if $(ASK),--ask)
+
+agents: ## Check what agents answered to real tasks (SAVE=1 keeps it, ASK=1 asks live AI)
+	cd api && PYTHONPATH=.:.. uv run python -m evals.agents.measure $(if $(SAVE),--save) \
+		$(if $(ASK),--ask --model=$(MODEL) --tasks=$(TASKS) --most=$(MOST))
 
 evals-lock: ## Accept a corrected label in the unseen set
 	cd api && PYTHONPATH=.:.. uv run python -c "from evals.files import DATA, lock; (DATA / 'unseen.lock').write_text(lock())"
