@@ -36,7 +36,7 @@ Only the values are searched, not the full text of the pages. The page still say
 
 Each invoice has one vector, made by `gemini-embedding-2` from its supplier, customer and line descriptions. The search text gets one too, and the closest ones are results. Two limits keep noise out: a result must be alike enough, and almost as alike as the best one. At most the 20 closest are added to those found by words. [`evals/search/`](../evals/search/README.md) shows how well this works.
 
-The two lists are joined by rank: a result scores `1 / (60 + its place)` in each list it is in. A search for a number only, such as `NW-1042`, has no meaning to compare and asks no AI.
+The two lists are joined by rank: a result scores `1 / (60 + its place)` in each list it is in. An invoice is in the list of words only if it has every word, or the exact number: `1042` or `NW-1042` for NW-1042. One with only some of the words comes after all matches by meaning, because one word says less than the meaning of all of them. A search for a number only, such as `NW-1042`, has no meaning to compare and asks no AI.
 
 **When the AI isn't available** (no key, a limit, an error, or no answer in 3 seconds), the results match the words only. `meaning.state` is then `unavailable` and `why` says why. The website shows both. `not_ready` counts invoices that have no vector yet.
 

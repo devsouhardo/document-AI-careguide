@@ -139,6 +139,20 @@
   "results": []
  },
  {
+  "kind": "meaning",
+  "q": "fixing a leaking pipe",
+  "note": "The lab's pipette tips begin with one of the words",
+  "right": 1,
+  "found": 1,
+  "found_by_words_alone": 0,
+  "others": 1,
+  "right_first": true,
+  "results": [
+   "sample.pdf 3",
+   "sample.pdf 2"
+  ]
+ },
+ {
   "kind": "filters",
   "supplier": "alder",
   "currency": "EUR",
@@ -220,8 +234,8 @@
   "results": [
    "mixed-15.pdf 5",
    "mixed-15.pdf 6",
-   "mixed-15.pdf 3",
-   "mixed-10.pdf 3"
+   "mixed-10.pdf 3",
+   "mixed-15.pdf 3"
   ]
  },
  {
@@ -233,8 +247,8 @@
   "others": 2,
   "right_first": true,
   "results": [
-   "mixed-15.pdf 11",
    "mixed-15.pdf 4",
+   "mixed-15.pdf 11",
    "mixed-15.pdf 8",
    "mixed-10.pdf 8",
    "sample.pdf 1",

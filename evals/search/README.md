@@ -25,6 +25,7 @@ doppler run -- make searches ASK=1          # after changing a search or the tex
 | meaning | “fontanero” | 1 of 1 | 0 | yes | 0 |
 | meaning | “food delivered for a meeting” | 4 of 4 | 0 | **no** | 2 |
 | meaning | “car insurance” | 0 of 0 | 0 | yes | 0 |
+| meaning | “fixing a leaking pipe” | 1 of 1 | 0 | yes | 1 |
 | filters | supplier alder, currency EUR | 2 of 2 | 2 | yes | 0 |
 | filters | date_from 2026-03-01, date_to 2026-03-31, amount_min 1000.00 | 3 of 3 | 3 | yes | 0 |
 | filters | “desk lamp”, amount_max 820.80, currency EUR | 2 of 2 | 2 | yes | 0 |
@@ -39,9 +40,9 @@ doppler run -- make searches ASK=1          # after changing a search or the tex
 - **By words and with filters: all 9 are right**, with nothing else in the results.
 - **By meaning: all the right ones are found, but not always alone or first.** In "food delivered for a meeting" a courier comes before two of the caterer's invoices. That courier's invoice does have a "Lunch platter" on it, but it isn't the supplier we meant. "print shop" also finds a paper supplier and a caterer with leaflets. "gardener" finds the garden company first, and then 8 others, all with "Hedge trimming" on them.
 - **"hotel stay" should find nothing, and finds a cafe.** The search by meaning can't say "there is none" reliably.
-- **Words alone find none of the first 6 by meaning**, nor "plumber", "gardener" and "breakfast". For "courier service" and "print shop" they do, because the suppliers' names have those words.
+- **Words alone find none of the first 7 by meaning**, nor "plumber", "gardener" and "breakfast". For "courier service" and "print shop" they do, because the suppliers' names have those words.
 
-The last six, marked "new", were written after the two limits in [`find.py`](../../api/app/search/find.py) were chosen, and the limits weren't changed for them. The others were used to choose them, so they flatter the search. "car insurance" also led to a rule: "car" no longer finds "care", because only four letters or more may be the start of a word.
+The last six, marked "new", were written after the two limits in [`find.py`](../../api/app/search/find.py) were chosen, and the limits weren't changed for them. The others were used to choose them, so they flatter the search. "car insurance" also led to a rule: "car" no longer finds "care", because only four letters or more may be the start of a word. "fixing a leaking pipe" was added later, because it found a lab supplier with "Pipette tips" before the plumber. Since then, an invoice with only some of the words comes after those found by meaning.
 
 ## How it is measured
 
