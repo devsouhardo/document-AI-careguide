@@ -18,6 +18,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 from statistics import median
 from typing import Any
@@ -549,16 +550,19 @@ def misreadings(db: Db, pages: int) -> dict[str, int]:
     }
 
 
-ANSWERS = json.loads(Path(f"{FILE}.answers.json").read_text())["invoices"]
+@cache
+def answers() -> Any:
+    """What the file really says. It isn't in git, so it is only opened for a run."""
+    return json.loads(Path(f"{FILE}.answers.json").read_text())["invoices"]
 
 
 def total(page: int) -> str:
-    return str(ANSWERS[page - 1]["total"]["value"])
+    return str(answers()[page - 1]["total"]["value"])
 
 
 def unlike(page: int) -> bool:
     """With one line of one piece, its price is the total."""
-    return bool(ANSWERS[page - 1]["line_items"][0]["unit_price"]["value"] != total(page))
+    return bool(answers()[page - 1]["line_items"][0]["unit_price"]["value"] != total(page))
 
 
 def database(db: Db) -> dict[str, Any]:
