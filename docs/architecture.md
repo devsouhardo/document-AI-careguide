@@ -77,17 +77,17 @@ flowchart TD
 
 ## What was tested
 
-Tests run on every push, and a deployment waits for them. Measurements are run by hand and saved, and a test fails when a saved report no longer matches what the code does.
+Tests run on every push, and a deployment waits for them. Measurements are run by hand and saved, and a test fails when a report and the numbers saved for it differ.
 
 | Question | Answer | Where |
 | --- | --- | --- |
 | How well does it read documents it has never seen? | 30 files, read once: 83% of the values right, 1 silent error, and 88% sent to a person | [`evals/report.md`](../evals/report.md) |
-| Do the checks notice a wrong value? | Mistakes planted in correct readings, and counted | [`evals/planted/`](../evals/planted/REPORT.md) |
-| Are the pages of a mixed file joined correctly? | 500 mixed files with 1,689 invoices | [`evals/grouping/`](../evals/grouping/README.md) |
-| Does a comparison find every difference? | Differences planted between files, and counted | [`evals/comparisons/`](../evals/comparisons/REPORT.md) |
-| Does the search find what a person means? | 21 known searches | [`evals/search/`](../evals/search/README.md) |
-| Does an AI agent use the tools correctly, and resist traps? | 14 tasks, asked several times | [`evals/agents/`](../evals/agents/REPORT.md) |
-| Does it hold up with 1,000 pages? | One file, with a stand-in for Gemini and a worker killed halfway | [`evals/large/`](../evals/large/REPORT.md) |
+| Do the checks notice a wrong value? | 2,291 of 2,291 planted mistakes were noticed | [`evals/planted/`](../evals/planted/REPORT.md) |
+| Are the pages of a mixed file joined correctly? | 170 of 1,689 invoices in mixed files were grouped wrongly, and every one was flagged | [`evals/grouping/`](../evals/grouping/README.md) |
+| Does a comparison find every difference? | 0 of 7,396 planted differences were missed | [`evals/comparisons/`](../evals/comparisons/REPORT.md) |
+| Does the search find what a person means? | All right ones are found in 21 known searches. Some searches by meaning show others too | [`evals/search/`](../evals/search/README.md) |
+| Does an AI agent use the tools correctly, and resist traps? | 49 of 52 answers were right, and the 5 traps held every time | [`evals/agents/`](../evals/agents/REPORT.md) |
+| Does it hold up with 1,000 pages? | Every page has an outcome after 72 minutes, with a stand-in for Gemini and a worker killed on the way. The worker held at most 256 MB | [`evals/large/`](../evals/large/REPORT.md) |
 | Does a crash lose or double anything? | The worker is stopped at every point of every step | [`api/tests/crash/`](../api/tests/crash/) |
 | Can people see each other's files? | Every endpoint is called as a stranger | [security.md](security.md) |
 | Do the pages work, also by keyboard, on a phone and in the dark? | The main paths in a real browser | [browser-tests.md](browser-tests.md) |
@@ -104,13 +104,13 @@ Tests run on every push, and a deployment waits for them. Measurements are run b
 
 ## Beyond the free tier
 
-What stops first, in this order, and what to change. Only the first column is fact. The changes have not been tried.
+What stops first, in this order, and what to change. Only the left column was measured or is a limit that is set today. The changes on the right have not been tried.
 
 | What stops it today | What to change |
 | --- | --- |
-| **500 AI requests a day** for the first reading, for everybody together, and 15 a minute. A page takes one or more | A Gemini key with billing, then higher `ai_limits` in [`settings.py`](../api/app/settings.py). Google then also [stops using the documents](https://ai.google.dev/gemini-api/terms) to improve its products |
+| **500 AI requests a day** for the first reading, for everybody together, and 15 a minute. A page takes one or more. In the [run with 1,000 pages](../evals/large/REPORT.md#time), nearly all of the 72 minutes went to that limit | A Gemini key with billing, then higher `ai_limits` in [`settings.py`](../api/app/settings.py). Google then also [stops using the documents](https://ai.google.dev/gemini-api/terms) to improve its products |
 | **900 scanned pages a month** | Raise `ocr_pages_a_month`. Document AI has no spend cap, so this number is the only brake |
-| **1 GB of database** | A paid Neon plan. Files are deleted after 7 days, so the size follows the uploads of a week. [`evals/large/`](../evals/large/REPORT.md) says what 1,000 pages take |
+| **1 GB of database** | A paid Neon plan. Files are deleted after 7 days, so the size follows the uploads of a week. [1,000 pages took 57 MB](../evals/large/REPORT.md#database-and-storage) |
 | **4 tasks at once in a worker**, which is enough for 15 requests a minute | Raise `tasks_at_once`, or start more workers. They already share the queue safely (`test_workers_together_never_take_the_same_task` in [`test_worker.py`](../api/tests/test_worker.py)). More memory would let one worker do several of the [large steps](jobs.md#several-tasks-at-once) at once |
 | **2 instances of the API** | Raise it in [`deploy.yml`](../.github/workflows/deploy.yml). The limit of requests a minute is counted in each instance, so with many of them it belongs in the database or in front of the API |
 | **100 accounts** in Clerk's development mode | A domain of our own and a production app in Clerk. See [auth.md](auth.md#the-live-site-uses-clerks-development-mode) |
