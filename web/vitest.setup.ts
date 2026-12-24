@@ -22,3 +22,4 @@ window.IntersectionObserver = class {
   }
 } as unknown as typeof IntersectionObserver;
 Element.prototype.scrollIntoView = () => {};
+Element.prototype.scrollTo = () => {};

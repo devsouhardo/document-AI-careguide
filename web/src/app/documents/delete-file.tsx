@@ -6,29 +6,18 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ApiError, sayWhy, useApi } from "@/lib/api";
 import type { StoredDocument } from "@/lib/documents";
 
-/** Deletes a file after asking once more, here in the page. */
-export function DeleteFile({ file }: { file: StoredDocument }) {
+/** Asks once more, here in the page, and then deletes the file. */
+export function DeleteFile({ file, onClose }: { file: StoredDocument; onClose: () => void }) {
   const api = useApi();
   const router = useRouter();
-  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const question = useId();
-  const start = useRef<HTMLButtonElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
-  const asked = useRef(false);
-
-  // The focus follows the question, and goes back when it is answered with no.
-  useEffect(() => {
-    if (asking) keep.current?.focus();
-    else if (asked.current) start.current?.focus();
-    asked.current = asking;
-  }, [asking]);
+  useEffect(() => keep.current?.focus(), []);
 
   const cancel = () => {
-    if (busy) return;
-    setAsking(false);
-    setProblem(null);
+    if (!busy) onClose();
   };
   const remove = async () => {
     if (busy) return;
@@ -46,15 +35,6 @@ export function DeleteFile({ file }: { file: StoredDocument }) {
     router.push("/");
   };
 
-  if (!asking) {
-    return (
-      <p>
-        <button ref={start} type="button" className="plain" onClick={() => setAsking(true)}>
-          Delete this file
-        </button>
-      </p>
-    );
-  }
   return (
     <div
       role="group"

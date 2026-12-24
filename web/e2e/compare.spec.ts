@@ -196,7 +196,8 @@ test("a file that is read again is checked from its comparison once it is ready"
   const address = page.url();
   await page.getByRole("link", { name: "sample.pdf", exact: true }).click();
   await person.orders({ hold: [3] });
-  await page.getByText("Read the whole file again", { exact: true }).click();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: /^Read the file again/ }).click();
   await page.getByRole("button", { name: "Read all 5 pages again" }).click();
   await expect(page.getByText(/^Reading/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Compare with another file" })).toHaveCount(0);

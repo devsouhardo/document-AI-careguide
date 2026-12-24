@@ -74,39 +74,6 @@ button {
   border: 1px solid var(--line);
 }
 
-.invoice h2 {
-  margin: 1rem 0 0;
-  font-size: 1rem;
-}
-
-.invoice dl {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: 0.75rem 1rem;
-  margin: 0.75rem 0;
-}
-
-.invoice dt,
-.invoice th {
-  font-size: 0.8125rem;
-  font-weight: 400;
-  color: var(--quiet);
-}
-
-.invoice dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.invoice small {
-  display: block;
-  color: var(--quiet);
-}
-
-.invoice .bad {
-  color: var(--bad);
-}
-
 .lines {
   overflow-x: auto;
 }
@@ -139,20 +106,6 @@ button {
 
 .sheets summary {
   cursor: pointer;
-}
-
-.pages {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
-  align-items: center;
-  margin: 0.5rem 0 0;
-  color: var(--quiet);
-}
-
-.pages button {
-  padding: 0.25rem 0.75rem;
-  font-size: 0.875rem;
 }
 
 /* --- Files and their pages ------------------------------------------------------------------ */
@@ -194,73 +147,7 @@ main h1 {
   background: var(--press);
 }
 
-.summary {
-  margin: 0;
-}
-
-.summary[data-step="failed"] {
-  color: var(--bad);
-}
-
-.progress {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
-  gap: 0.5rem;
-  margin: 1rem 0;
-  padding: 0;
-  list-style: none;
-}
-
-.progress li {
-  padding: 0.5rem 0.75rem;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-}
-
-.progress [data-state="waiting"] {
-  border-style: dashed;
-}
-
-.progress [data-state="done"] > span {
-  color: var(--good);
-}
-
-.progress [data-state="reading"] {
-  border-color: var(--ink);
-}
-
-.progress [data-state="failed"] {
-  color: var(--bad);
-  border-color: var(--bad);
-  border-width: 2px;
-}
-
-.progress small {
-  display: block;
-  color: var(--quiet);
-}
-
-.again {
-  margin: 1rem 0;
-}
-
-.again summary {
-  color: var(--accent);
-  cursor: pointer;
-}
-
-.again details {
-  margin-top: 0.75rem;
-}
-
-.again label {
-  display: block;
-  margin-bottom: 0.75rem;
-}
-
 .delete {
-  margin: 1rem 0;
   padding: 1rem;
   overflow-wrap: anywhere;
   background: var(--card);

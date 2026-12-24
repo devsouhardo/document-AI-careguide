@@ -212,14 +212,15 @@ test("shows each page in words, and why one failed", async () => {
     }),
   );
   render(<DocumentView />);
-  const progress = within(await screen.findByRole("region", { name: "Progress" }));
-  expect(progress.getAllByRole("listitem").map((page) => page.textContent)).toEqual([
-    "✓ Page 1Finished",
-    "✕ Page 2Failed",
-    "… Page 3Reading",
-    "· Page 4Waiting",
+  const pages = within(await screen.findByRole("region", { name: "Pages" }));
+  expect(pages.getAllByRole("listitem").map((page) => page.textContent)).toEqual([
+    "Page 1Finished",
+    "Page 2Failed",
+    "Page 3Reading",
+    "Page 4Waiting",
   ]);
-  expect(progress.getByText("Page 2: The AI didn't answer (tried 5 times)")).toBeDefined();
+  fireEvent.click(pages.getByRole("button", { name: /^Page 2/ }));
+  expect(await screen.findByText("Page 2: The AI didn't answer (tried 5 times)")).toBeDefined();
   expect(screen.getByText("Reading, 1 of 4 pages finished")).toBeDefined();
   expect(screen.getByText("Questions come when the whole file has been read.")).toBeDefined();
   expect(screen.queryByRole("link", { name: /Answer/ })).toBeNull();
@@ -259,10 +260,13 @@ test.each([
 test("reads everything again, with fresh readings only when asked", async () => {
   answers(status({ can_read_again: true }));
   render(<DocumentView />);
-  const all = { name: "Read all 2 pages again", hidden: true };
-  fireEvent.click(await screen.findByRole("button", all));
+  const all = { name: "Read all 2 pages again" };
+  await choose("Read the file again");
+  fireEvent.click(screen.getByRole("button", all));
   await pass(10);
-  fireEvent.click(screen.getByRole("checkbox", { hidden: true }));
+  expect(screen.queryByRole("button", all)).toBeNull();
+  await choose("Read the file again");
+  fireEvent.click(screen.getByRole("checkbox"));
   fireEvent.click(screen.getByRole("button", all));
   await pass(10);
   expect(sent.map(([, body]) => body)).toEqual([
@@ -271,6 +275,12 @@ test("reads everything again, with fresh readings only when asked", async () => 
   ]);
 });
 
+/** Opens the menu and takes one entry of it. */
+async function choose(name: string) {
+  fireEvent.click(await screen.findByRole("button", { name: "More" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: new RegExp(`^${name}`) }));
+  await pass(50);
+}
 const press = (name: string) => act(async () => screen.getByRole("button", { name }).click());
 
 test("deletes only after asking once more, and goes back to the list", async () => {
@@ -278,17 +288,15 @@ test("deletes only after asking once more, and goes back to the list", async () 
   deleted = () => (calls(), new Response(null, { status: 204 }));
   answers(status({}));
   render(<DocumentView />);
-  await screen.findByText(new RegExp(`${KEPT}. Then the file is deleted for good`));
-
-  await press("Delete this file");
+  await choose("Delete this file");
   const keep = screen.getByRole("button", { name: "Keep it" });
   expect(document.activeElement).toBe(keep);
   expect(screen.getByRole("group", { name: /^Delete a.pdf for good\?/ })).toBeDefined();
   fireEvent.keyDown(keep, { key: "Escape" });
-  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Delete this file" }));
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "More" }));
   expect(calls).not.toHaveBeenCalled();
 
-  await press("Delete this file");
+  await choose("Delete this file");
   await press("Delete for good");
   expect(calls).toHaveBeenCalledOnce();
   expect(push).toHaveBeenCalledWith("/");
@@ -297,8 +305,7 @@ test("deletes only after asking once more, and goes back to the list", async () 
 test("says why a file wasn't deleted, and takes one that is gone as deleted", async () => {
   answers(status({}));
   render(<DocumentView />);
-  await screen.findByRole("button", { name: "Delete this file" });
-  await press("Delete this file");
+  await choose("Delete this file");
   deleted = () => Response.json({ detail: "Not now" }, { status: 503 });
   await press("Delete for good");
   expect(screen.getByRole("alert").textContent).toBe("Not now");
