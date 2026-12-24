@@ -112,7 +112,7 @@ export function LeaveDemo() {
     <SignOutButton>
       <Button variant="ghost" size="sm">
         <LogOut aria-hidden="true" />
-        Leave
+        <span className="max-sm:sr-only">Leave</span>
       </Button>
     </SignOutButton>
   );

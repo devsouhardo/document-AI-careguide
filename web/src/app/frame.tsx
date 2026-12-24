@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
 import { DemoLabel, LeaveDemo, OpenDemo, useIsDemo } from "./demo";
+import { ThemeMenu } from "./theme-menu";
 
 const PAGES = [
   ["/", "Files", Files],
@@ -51,7 +52,7 @@ export function Frame({
           >
             <Highlighter />
           </span>
-          <span className={cn(isAnswering && "max-sm:sr-only")}>Careguide</span>
+          <span className={cn(isAnswering && "max-sm:sr-only", isDemo && "max-[26rem]:sr-only")}>Careguide</span>
         </Link>
         <Show when="signed-in">
           <nav
@@ -86,11 +87,14 @@ export function Frame({
               </Link>
             ))}
           </nav>
-          <div className="ml-auto flex items-center gap-1">
-            {isDemo && <DemoLabel className={isAnswering ? "max-lg:hidden" : undefined} />}
-            {isDemo ? <LeaveDemo /> : <UserButton />}
-          </div>
         </Show>
+        <div className="ml-auto flex items-center gap-1">
+          <Show when="signed-in">
+            {isDemo && <DemoLabel className={isAnswering ? "max-lg:hidden" : undefined} />}
+          </Show>
+          <ThemeMenu />
+          <Show when="signed-in">{isDemo ? <LeaveDemo /> : <UserButton />}</Show>
+        </div>
       </header>
       <main
         className={cn(

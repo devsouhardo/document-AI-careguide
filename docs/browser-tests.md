@@ -24,6 +24,7 @@ Everything is the real thing (website, API, database, storage, queue and worker)
 | [`search.spec.ts`](../web/e2e/search.spec.ts) | Finding an invoice, opening it at its page, and that a corrected text is no longer found |
 | [`connect.spec.ts`](../web/e2e/connect.spec.ts) | Making a key by keyboard, using the copied setup, seeing the call, cancelling the key, and in light and dark |
 | [`demo.spec.ts`](../web/e2e/demo.spec.ts) | Getting from the first screen of the demo to a flagged value, putting the demo back, uploading a sample, and in light and dark |
+| [`theme.spec.ts`](../web/e2e/theme.spec.ts) | Choosing light or dark by keyboard, that a page never starts in the other colors, and that the head fits a small phone |
 | [`agent.spec.ts`](../web/e2e/agent.spec.ts) | An agent uploads and suggests with a full key, and the person accepts or dismisses by keyboard |
 
 The saved replies prove that the parts fit together, not that Google still answers the same. The [live check](deploy.md#the-check-after-each-deployment) after each deployment covers that.
