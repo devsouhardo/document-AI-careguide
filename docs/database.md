@@ -256,6 +256,7 @@ erDiagram
         text error
         timestamp_with_time_zone created_at
         timestamp_with_time_zone finished_at
+        boolean alone
     }
     line_items {
         uuid id

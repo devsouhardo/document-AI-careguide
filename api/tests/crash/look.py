@@ -106,6 +106,8 @@ def tries(db: Connection) -> dict[tuple[str, int | None], int]:
 
 
 def counted(db: Connection) -> dict[str, int]:
-    """Our own count of what was used, by name."""
-    rows = db.execute("SELECT name, used FROM usage_counts").fetchall()
+    """Our own count of what was used, by name. Midnight may have passed, so of all days."""
+    rows = db.execute(
+        "SELECT name, sum(used)::integer AS used FROM usage_counts GROUP BY name"
+    ).fetchall()
     return {row["name"]: row["used"] for row in rows}
