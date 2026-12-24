@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import type { AccessKey, AgentCall } from "@/lib/agents";
+import { type AccessKey, type AgentCall, AGENTS, setupOf } from "@/lib/agents";
 
 import { ConnectView } from "./connect-view";
 
@@ -50,30 +50,76 @@ afterEach(() => {
 
 const make = (name = "Laptop") => {
   fireEvent.change(screen.getByLabelText("Name of the key"), { target: { value: name } });
-  fireEvent.click(screen.getByRole("button", { name: "Make a key" }));
+  fireEvent.click(screen.getByRole("button", { name: "Connect Claude Code" }));
 };
 
-test("a new key is shown, is in both setups, and is gone when the page is opened again", async () => {
+test("one press makes a key, copies the command, and forgets the key when the page is left", async () => {
+  const clipboard = vi.fn(async () => {});
+  vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText: clipboard } }));
   const { unmount } = render(<ConnectView />);
   await screen.findByText("None yet.");
-  expect(document.body.textContent).toContain("Bearer YOUR_KEY");
 
   make();
-  const notice = await screen.findByRole("region", { name: /Copy the key for “Laptop” now/ });
-  expect(notice.textContent).toContain(SECRET);
-  expect(document.activeElement?.textContent).toContain("Copy the key");
+  const last = await screen.findByRole("region", { name: "Finish connecting “Laptop”" });
+  expect(document.activeElement?.textContent).toContain("Finish connecting");
   expect(sent).toEqual([["POST", "/agent-keys", { name: "Laptop", access: "read_only" }]]);
-  const setup = screen.getByRole("region", { name: "Set up your agent" });
-  expect(setup.textContent).toContain(
+  const command =
+    "claude mcp remove --scope user careguide; " +
     "claude mcp add --transport http --scope user careguide http://localhost:8000/mcp " +
-      `--header "Authorization: Bearer ${SECRET}"`,
-  );
-  expect(setup.textContent).toContain(`"Authorization": "Bearer ${SECRET}"`);
+    `--header "Authorization: Bearer ${SECRET}"`;
+  expect(last.textContent).toContain(command);
+  expect(clipboard).toHaveBeenCalledExactlyOnceWith(command);
+  expect(within(last).getByText("Copied")).toBeDefined();
+  // The same by hand.
+  expect(last.textContent).toContain(`"Authorization": "Bearer ${SECRET}"`);
 
   unmount();
   render(<ConnectView />);
   await screen.findByText("Laptop");
   expect(document.body.textContent).not.toContain(SECRET);
+});
+
+test("says by itself when the agent has made its first call", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  render(<ConnectView />);
+  make();
+  await screen.findByText("This page notices it by itself.");
+  keys = [{ ...laptop, last_used_at: "2026-03-14T09:05:00Z" }];
+  await vi.advanceTimersByTimeAsync(3100);
+  expect(await screen.findByRole("heading", { name: "Connected" })).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Done" }));
+  expect(document.body.textContent).not.toContain(SECRET);
+  vi.useRealTimers();
+});
+
+test("each agent gets the key in the form it takes", () => {
+  const { link: cursor } = setupOf("cursor", SECRET);
+  const config = new URL(cursor ?? "").searchParams.get("config") ?? "";
+  const headers = { Authorization: `Bearer ${SECRET}` };
+  const url = "http://localhost:8000/mcp";
+  expect(JSON.parse(atob(config))).toEqual({ url, headers });
+
+  const { link: code } = setupOf("vs-code", SECRET);
+  const about = JSON.parse(decodeURIComponent(code?.replace("vscode:mcp/install?", "") ?? ""));
+  expect(about).toEqual({ name: "careguide", type: "http", url, headers });
+
+  expect(setupOf("codex", SECRET).command).toContain(
+    `http_headers = { Authorization = "Bearer ${SECRET}" }`,
+  );
+  expect(setupOf("gemini", SECRET).command).toContain(`--header "Authorization: Bearer ${SECRET}"`);
+  for (const { id } of AGENTS) expect(setupOf(id, SECRET).text).toContain(SECRET);
+});
+
+test("a key is named after its agent, and the second one is counted", async () => {
+  keys = [{ ...laptop, name: "Cursor", last_used_at: "2026-03-14T09:05:00Z" }];
+  render(<ConnectView />);
+  await screen.findByRole("button", { name: "Cancel key “Cursor”" });
+  const name = () => (screen.getByLabelText("Name of the key") as HTMLInputElement).value;
+  expect(name()).toBe("Claude Code");
+  fireEvent.click(screen.getByRole("radio", { name: /^Cursor/ }));
+  expect(name()).toBe("Cursor 2");
+  expect(screen.getByRole("radio", { name: /^Cursor\s*Connected$/ })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Connect Cursor" })).toBeDefined();
 });
 
 test("cancelling a key takes it off the page, also the one just made", async () => {
@@ -95,16 +141,16 @@ test("says why no key was made, and shows none", async () => {
 
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toBe("You can have 10 keys. Cancel one first");
-  expect(document.body.textContent).toContain("YOUR_KEY");
+  expect(screen.queryByRole("region", { name: /^Finish connecting/ })).toBeNull();
 });
 
 test("asks once for two clicks, and says that a comparison is saved", async () => {
   render(<ConnectView />);
   expect(document.body.textContent).toContain("A comparison it makes is saved");
-  expect(screen.getByLabelText(/^Full\. It can also upload files and suggest corrections/)).toBeDefined();
+  expect(screen.getByRole("radio", { name: /^Full\s*Also upload files and suggest corrections/ })).toBeDefined();
   make();
-  fireEvent.click(screen.getByRole("button", { name: "Make a key" }));
-  await screen.findByRole("region", { name: /Copy the key/ });
+  fireEvent.click(screen.getByRole("button", { name: "Connect Claude Code" }));
+  await screen.findByRole("region", { name: /^Finish connecting/ });
   expect(sent).toHaveLength(1);
 });
 
@@ -116,15 +162,14 @@ test("waits its turn when there were too many requests, and makes one key", asyn
   render(<ConnectView />);
   make();
   await waitFor(() => expect(sent).toHaveLength(1));
-  const button = screen.getByRole("button", { name: "Make a key" });
+  const button = screen.getByRole("button", { name: "Connect Claude Code" });
   expect(button.getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(button);
   refuse = null;
 
-  await screen.findByRole("region", { name: /Copy the key/ });
+  await screen.findByRole("region", { name: /^Finish connecting/ });
   expect(sent).toHaveLength(2);
   expect(screen.queryByRole("alert")).toBeNull();
-  expect(button.getAttribute("aria-disabled")).toBe("false");
 });
 
 test("makes no key for somebody who left while it waited, but still cancels one", async () => {
