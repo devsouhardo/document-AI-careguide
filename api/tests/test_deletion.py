@@ -9,6 +9,8 @@ from uuid import UUID, uuid4
 import httpx2 as httpx
 import pytest
 from fastapi.testclient import TestClient
+from google.cloud.storage import Blob
+from pydantic import ValidationError
 
 from app import storage, worker
 from app.db import Connection
@@ -16,7 +18,7 @@ from app.documents import deletion
 from app.files import steps as files
 from app.files.sheets import CSV
 from app.main import app
-from app.settings import ROOT, get_settings
+from app.settings import ROOT, Settings, get_settings
 from tests.auth import headers
 from tests.crash.look import SHARED, look, tables
 from tests.crash.stage import SHEET, Point, Stage, Stop, add_file
@@ -211,6 +213,15 @@ def test_the_time_is_a_setting_and_everyone_is_told(
     assert count(db, "documents") == 0
 
 
+@pytest.mark.parametrize("days", [0, -1, ""])
+def test_a_wrong_time_stops_the_app_and_deletes_nothing(
+    monkeypatch: pytest.MonkeyPatch, days: object
+) -> None:
+    monkeypatch.setenv("FILES_KEPT_DAYS", str(days))
+    with pytest.raises(ValidationError, match="files_kept_days"):
+        Settings()
+
+
 def test_the_buckets_own_rule_never_comes_first() -> None:
     """It deletes what is left of files that this app has lost track of, not files in use."""
     rules = json.loads((ROOT / "infra" / "file-cleanup.json").read_text())["rule"]
@@ -253,6 +264,33 @@ def test_one_file_that_cannot_be_deleted_does_not_stop_the_others(
 
     worker.run({})
     assert (stored(), count(db, "documents")) == (set(), 0)
+
+
+def test_an_object_that_storage_will_not_delete_is_tried_again(
+    db: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    document = add_stored(db)
+    for page in range(1, 4):
+        storage.bucket().blob(files.image_key(document, page)).upload_from_string(b"page")
+    stuck = files.image_key(document, 2)
+    real = Blob.delete
+
+    def delete_blob(blob: Blob, **options: Any) -> None:
+        if blob.name == stuck:
+            raise OSError("try later")
+        real(blob, **options)
+
+    delete(document)
+    storage.bucket().blob(stuck).upload_from_string(b"page")
+    db.execute("UPDATE deletions SET erased_at = NULL")
+    with monkeypatch.context() as patch:
+        patch.setattr(Blob, "delete", delete_blob)
+        deletion.clean_up()
+    assert stored() == {stuck}
+    assert db.execute("SELECT erased_at FROM deletions").fetchall() == [{"erased_at": None}]
+
+    deletion.clean_up()
+    assert stored() == set()
 
 
 def test_a_stop_right_after_the_database_loses_no_file(

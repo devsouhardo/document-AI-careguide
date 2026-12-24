@@ -7,6 +7,7 @@ task, not the worker.
 import contextlib
 import logging
 import multiprocessing
+import os
 import resource
 import signal
 import sys
@@ -92,6 +93,11 @@ def _ready() -> Connection:
 def _serve(pipe: Connection, memory: int) -> None:
     """What runs in the other process: one piece of work after another."""
     signal.signal(signal.SIGINT, signal.SIG_IGN)
+    # The libraries warn about a file with its own words, such as the value of a cell, and this
+    # process has nothing else to say: what happens goes back through the pipe.
+    with open(os.devnull, "w") as nowhere:
+        os.dup2(nowhere.fileno(), 1)
+        os.dup2(nowhere.fileno(), 2)
     if sys.platform == "linux":
         resource.setrlimit(resource.RLIMIT_DATA, (memory, memory))
     # The worker went away when nothing more can be received.

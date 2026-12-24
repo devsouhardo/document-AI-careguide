@@ -7,11 +7,13 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import openpyxl
 import pytest
 from fastapi.testclient import TestClient
 
 from app import worker
 from app.db import Connection
+from app.files import apart, sheets
 from app.files.steps import OPEN
 from app.jobs import Job, Save, add
 from app.main import app
@@ -98,6 +100,26 @@ def test_a_worker_that_breaks_prints_no_message() -> None:
     assert ended.returncode == 1
     assert "OperationalError" in ended.stderr
     assert "port 1" not in ended.stderr
+
+
+def test_opening_a_file_prints_nothing_from_it(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    book = openpyxl.Workbook()
+    assert book.active
+    # Far too large for a date. The library warns about that, and quotes the value.
+    book.active["A1"] = 98765432.19
+    book.active["A1"].number_format = "yyyy-mm-dd"
+    book.save(tmp_path / "a.xlsx")
+    # A new process, so that what it prints is captured here.
+    apart.stop()
+
+    kind = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    apart.run(sheets.read, tmp_path / "a.xlsx", kind)
+    apart.stop()
+
+    printed = capfd.readouterr()
+    assert "98765432" not in printed.out + printed.err
 
 
 def test_no_module_logs_a_message_of_an_error() -> None:

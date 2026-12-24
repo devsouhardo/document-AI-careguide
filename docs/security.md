@@ -66,6 +66,7 @@ Files are deleted for good **7 days** after their upload (`files_kept_days`), or
 | Rule | Test in [`test_logs.py`](../api/tests/test_logs.py) |
 | --- | --- |
 | Our logs hold no text from a file, no file name and no key | `test_reading_correcting_searching_and_deleting_logs_nothing_private` |
+| The libraries that open a file may warn with words from it, so the process that runs them prints nothing | `test_opening_a_file_prints_nothing_from_it` |
 | Of an error, only its type and where it happened are logged, because its message may quote a file | `test_a_request_that_breaks_is_logged_without_its_message`, `test_a_step_that_breaks_is_logged_without_its_message`, `test_a_worker_that_breaks_prints_no_message` |
 | The address of a request to the API never holds words, only IDs and numbers. That is why the search is a `POST` | `test_an_address_never_holds_words` |
 
