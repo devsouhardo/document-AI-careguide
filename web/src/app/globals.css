@@ -604,6 +604,28 @@ main h1 {
   background: none;
 }
 
+.covers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.covers button {
+  min-height: 2.75rem;
+}
+
+.covered {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.covered:not(:empty) {
+  margin-bottom: 1rem;
+}
+
 .question [role="alert"] {
   margin-bottom: 1rem;
   color: var(--bad);
@@ -793,7 +815,7 @@ kbd {
   background: var(--card);
 }
 
-.everything :is(span, strong) {
+.everything :is(span, strong, small) {
   min-width: 0;
   overflow-wrap: anywhere;
 }

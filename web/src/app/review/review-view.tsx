@@ -18,10 +18,10 @@ import {
 import type { Invoice } from "@/lib/results";
 import { RECONNECTING, usePolled } from "@/lib/use-polled";
 
-import { useResults } from "../result/use-results";
+import { useResults, withChanges } from "../result/use-results";
 import { Spot } from "../spot";
 import { Question } from "./question";
-import { type Item, itemsOf, nextOpen, sameValue } from "./questions";
+import { type Item, itemsOf, nextOpen, sameValue, whereAll } from "./questions";
 
 const newsIn = (data: DocumentStatus) => nextLook([data]);
 
@@ -76,6 +76,8 @@ function Questions({
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Which invoices the last answer settled, when it was more than one.
+  const [covered, setCovered] = useState<string | null>(null);
 
   // The results decide, not `file`: they say what the values below belong to.
   const waits = results.data !== null && isBeingRead(results.data);
@@ -133,6 +135,7 @@ function Questions({
   };
   const answer = async (of: Item, body: object) => {
     setBusy(true);
+    setCovered(null);
     try {
       if (of.lost) {
         await api(`/corrections/${of.lost.id}`, { method: "DELETE" });
@@ -146,22 +149,38 @@ function Questions({
       const { invoice, field, line = null, together } = of;
       if (!invoice) return;
       const { id, revision } = invoice;
-      const changed = together
-        ? await api<Invoice>(`/invoices/${id}/accept`, {
+      const sameName = together?.[0]?.field === "supplier";
+      // Always exactly the ones that were shown.
+      const changed = sameName
+        ? await api<Invoice[]>(`/documents/${file.id}/accept-supplier`, {
             method: "POST",
-            // Exactly the ones that were shown.
             body: JSON.stringify({
-              revision,
-              values: together.map((one) => ({ line: one.line, field: one.field })),
+              invoices: together.map((one) => ({
+                id: one.invoice?.id,
+                revision: one.invoice?.revision,
+              })),
             }),
           })
-        : await api<Invoice>(`/invoices/${id}`, {
-            method: "PATCH",
-            body: JSON.stringify({ revision, field, line, ...body }),
-          });
+        : [
+            together
+              ? await api<Invoice>(`/invoices/${id}/accept`, {
+                  method: "POST",
+                  body: JSON.stringify({
+                    revision,
+                    values: together.map((one) => ({ line: one.line, field: one.field })),
+                  }),
+                })
+              : await api<Invoice>(`/invoices/${id}`, {
+                  method: "PATCH",
+                  body: JSON.stringify({ revision, field, line, ...body }),
+                }),
+          ];
+      if (sameName) setCovered(`${whereAll(together)}: “${of.shown}” is settled`);
       results.replace(changed);
+      // Another answer about this supplier opens the invoices that the old one settled.
+      if (field === "supplier" && of.value?.decision) results.reload();
       // A correction can settle other questions about the same invoice, or open new ones.
-      const invoices = results.data?.invoices.map((one) => (one.id === changed.id ? changed : one));
+      const invoices = results.data && withChanges(results.data.invoices, changed);
       go(results.data && invoices ? itemsOf({ ...results.data, invoices }) : [], of.key, skipped);
     } catch (error) {
       const moved = error instanceof ApiError && (error.status === 404 || error.status === 409);
@@ -195,6 +214,9 @@ function Questions({
             .join(". ")}
         </span>
       </div>
+      <p className="covered" aria-live="polite">
+        {covered}
+      </p>
       {item ? (
         <div className="review">
           <Question
@@ -271,6 +293,12 @@ function End({
   );
 }
 
+function stateOf({ open, settled, value, note }: Item): string {
+  if (open) return "To check";
+  if (!settled) return "Not confirmed yet";
+  return (value?.decision?.because_of && note) || "Confirmed";
+}
+
 /** Every value, also the confirmed ones, for whoever wants to look or fix one of them. */
 function Everything({
   items,
@@ -298,7 +326,7 @@ function Everything({
             >
               <span>{[item.where, item.name].filter(Boolean).join(", ")}</span>
               <strong>{item.shown}</strong>
-              <small>{item.open ? "To check" : item.settled ? "Confirmed" : "Not confirmed yet"}</small>
+              <small>{stateOf(item)}</small>
             </button>
           </li>
         ))}

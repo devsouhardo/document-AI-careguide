@@ -41,16 +41,20 @@ export function useResults(documentId: string, version: string) {
     );
   }, [api, documentId, version, times]);
 
-  /** Puts in an invoice as the API sent it back after a change. */
-  const replace = useCallback((changed: Invoice) => {
+  /** Puts in the invoices that the API sent back after a change. */
+  const replace = useCallback((changed: Invoice[]) => {
     setData(
       (now) =>
         now && {
           ...now,
-          invoices: now.invoices.map((one) => (one.id === changed.id ? changed : one)),
+          invoices: withChanges(now.invoices, changed),
         },
     );
   }, []);
 
   return { data, problem, reconnecting, reload, replace };
+}
+
+export function withChanges(invoices: Invoice[], changed: Invoice[]): Invoice[] {
+  return invoices.map((one) => changed.find(({ id }) => id === one.id) ?? one);
 }

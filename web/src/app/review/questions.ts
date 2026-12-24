@@ -6,10 +6,12 @@ import {
   entries,
   FIELDS,
   type Invoice,
+  listed,
   type LostCorrection,
   NAMES,
   type Place,
   type Results,
+  settledBy,
   type Value,
 } from "@/lib/results";
 
@@ -35,6 +37,8 @@ export interface Item {
   line?: number;
   value?: Value;
   lost?: LostCorrection;
+  /** What an answer about it settled besides, or which answer settled it. */
+  note?: string;
   /** The values that one answer covers. All of them are shown. */
   together?: Item[];
   /** The key of the joint question this value is part of, so that it isn't counted twice. */
@@ -48,7 +52,7 @@ export interface Item {
 export function itemsOf({ invoices, status, lost_corrections: lost }: Results): Item[] {
   const asking = !isBeingRead({ status });
   const seen = new Map<string, number>();
-  return [
+  const items = [
     ...lost.map(gone),
     ...invoices.flatMap((invoice, index) => {
       // Two invoices can be on one page.
@@ -59,6 +63,85 @@ export function itemsOf({ invoices, status, lost_corrections: lost }: Results): 
       return inInvoice(invoice, `${page}.${nth}`, number, asking);
     }),
   ];
+  return onceForEachName(items.map((item) => ({ ...item, note: noteOn(item, invoices) })));
+}
+
+/** Which answer settled this supplier, or what an answer about it settled besides. */
+function noteOn({ field, value }: Item, invoices: Invoice[]): string | undefined {
+  if (field !== "supplier" || !value?.decision) return undefined;
+  const settled = settledBy(invoices, value);
+  if (settled) return settled;
+  const { id } = value.decision;
+  const covered = invoices.flatMap(({ supplier }, index) =>
+    supplier.decision?.because_of === id ? [index + 1] : [],
+  );
+  if (covered.length === 0) return undefined;
+  const which = `invoice${covered.length === 1 ? "" : "s"} ${listed(covered)}`;
+  return `Your answer also settled ${which}. If you change it, you are asked about ${
+    covered.length === 1 ? "that one" : "those"
+  } again`;
+}
+
+/** Puts one question before the first supplier of those with exactly the same name. */
+function onceForEachName(items: Item[]): Item[] {
+  const names = Map.groupBy(
+    items.filter((item) => item.open && onlyUnconfirmed(item)),
+    (item) => item.shown,
+  );
+  const joint = new Map<Item, Item>();
+  for (const [name, together] of names) {
+    const [first] = together;
+    if (!first || together.length < 2) continue;
+    const pages = together.flatMap(({ place }) => (place?.kind === "page" ? [place.page] : []));
+    const question: Item = {
+      key: `supplier/${name}`,
+      open: true,
+      settled: false,
+      name: first.name,
+      where: whereAll(together),
+      shown: name,
+      why: [
+        "Nothing else in the file confirms this. Each of these invoices shows exactly this name, " +
+          `so your answer settles all ${together.length}. If one is wrong, choose it to fix it`,
+      ],
+      place: first.place,
+      pages: [...new Set(pages)],
+      invoice: first.invoice,
+      together,
+    };
+    for (const item of together) joint.set(item, question);
+  }
+  return items.flatMap((item) => {
+    const question = joint.get(item);
+    if (!question) return [item];
+    const others = question.together?.filter((one) => one !== item) ?? [];
+    const alone = {
+      ...item,
+      askedIn: question.key,
+      why: [...item.why, `${whereAll(others)} ${others.length === 1 ? "has" : "have"} the same ` +
+        "name. Your answer here is only about this one"],
+    };
+    return question.together?.[0] === item ? [question, alone] : [alone];
+  });
+}
+
+/** "Invoices 1, 2 and 7" */
+export function whereAll(items: Item[]): string {
+  const numbers = items.map(({ where }) => where.replace("Invoice ", ""));
+  return `Invoice${numbers.length === 1 ? "" : "s"} ${listed(numbers)}`;
+}
+
+/** The same rule as `asked_once` in api/app/checks/suppliers.py. */
+function onlyUnconfirmed({ field, value }: Item): boolean {
+  const checks = value?.checks ?? [];
+  return (
+    field === "supplier" &&
+    value?.kind === "printed" &&
+    value.place?.kind === "page" &&
+    value.place.box !== null &&
+    checks.some(({ name, result }) => name === "as_printed" && result === "pass") &&
+    checks.every(({ result }) => result !== "fail")
+  );
 }
 
 function inInvoice(invoice: Invoice, id: string, number: string, asking: boolean): Item[] {

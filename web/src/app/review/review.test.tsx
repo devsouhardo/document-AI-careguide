@@ -527,3 +527,139 @@ test("a value chosen while nothing is asked is shown, although the address names
   fireEvent.click(screen.getByRole("button", { name: /Total/, hidden: true }));
   expect(screen.getByRole("heading", { name: "Total" })).toBeDefined();
 });
+
+/** Three invoices whose supplier nothing confirms, on pages of their own. */
+function same(...names: string[]): Invoice[] {
+  const checks = [
+    { name: "label", result: "not_checked" as const, detail: "There is no label" },
+    { name: "as_printed", result: "pass" as const, detail: null },
+  ];
+  return names.map((name, index) => ({
+    ...invoice,
+    id: `i${index + 1}`,
+    revision: index + 4,
+    tax: good("9.00"),
+    total: good("949.00"),
+    pages: [index + 1],
+    supplier: {
+      ...good(name),
+      place: { kind: "page", page: index + 1, box },
+      status: "needs_review",
+      checks,
+    },
+  }));
+}
+
+test("asks once about a supplier that several invoices show, and says what the answer covers", async () => {
+  found = { invoices: same("Acme Ltd", "ACME LTD", "Acme Ltd") };
+  reply = (body) => {
+    const [first, ...others] = (body.invoices as { id: string }[]).map(({ id }) => id);
+    const settled = (found.invoices ?? []).map((one) => {
+      if (one.id !== first && !others.includes(one.id)) return one;
+      const decision = one.id === first ? { id: "d" } : { id: `d${one.id}`, because_of: "d" };
+      const supplier: Value = { ...one.supplier, status: "confirmed", decision };
+      return { ...one, supplier, revision: one.revision + 1 };
+    });
+    found = { invoices: settled };
+    return Response.json(settled.filter(({ id }) => id !== "i2"));
+  };
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: "Supplier" });
+  expect(screen.getByRole("status").textContent).toBe("2 questions left");
+  expect(group().textContent).toContain("Invoices 1 and 3");
+  const covers = within(screen.getByRole("list", { name: "Your answer covers" }));
+  expect(covers.getAllByRole("button").map((one) => one.textContent)).toEqual([
+    "Invoice 1, page 1",
+    "Invoice 3, page 3",
+  ]);
+
+  await press("a");
+  expect(sent).toEqual([
+    [
+      "POST",
+      "/documents/a/accept-supplier",
+      { invoices: [{ id: "i1", revision: 4 }, { id: "i3", revision: 6 }] },
+    ],
+  ]);
+  expect(screen.getByText("Invoices 1 and 3: “Acme Ltd” is settled")).toBeDefined();
+  expect(group().textContent).toContain("Invoice 2");
+  expect(group().textContent).toContain("ACME LTD");
+
+  const row = (name: RegExp) => screen.getByRole("button", { name });
+  expect(row(/^Invoice 1, Supplier/).textContent).toContain("Confirmed");
+  expect(row(/^Invoice 3, Supplier/).textContent).toContain("Settled by your answer about invoice 1");
+  expect(row(/^Invoice 3, Supplier/).textContent).not.toContain("Confirmed");
+  fireEvent.click(row(/^Invoice 1, Supplier/));
+  expect(group().textContent).toContain("Your answer also settled invoice 3");
+});
+
+test("one of several invoices can be looked at and fixed alone", async () => {
+  found = { invoices: same("Acme Ltd", "Acme Ltd", "Acme Ltd") };
+  reply = (body) => {
+    const [first, second, third] = found.invoices as [Invoice, Invoice, Invoice];
+    const supplier = { ...second.supplier, value: String(body.value), decision: { id: "d" } };
+    const changed: Invoice = { ...second, supplier: { ...supplier, status: "confirmed" }, revision: 6 };
+    found = { invoices: [first, changed, third] };
+    return Response.json(changed);
+  };
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: "Supplier" });
+  expect(screen.queryByRole("button", { name: /Fix/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Invoice 2, page 2" }));
+  expect(group().textContent).toContain("Invoices 1 and 3 have the same name");
+  expect(screen.getByRole("status").textContent).toBe("1 question left");
+
+  await press("f");
+  fireEvent.change(screen.getByLabelText("The right value"), { target: { value: "Bee" } });
+  await act(async () => void fireEvent.submit(document.querySelector("form") as HTMLFormElement));
+  expect(sent.map(([method, path]) => [method, path])).toEqual([["PATCH", "/invoices/i2"]]);
+  // Back to the question about the rest.
+  expect(group().textContent).toContain("Invoices 1 and 3");
+  expect(screen.getByRole("status").textContent).toBe("1 question left");
+});
+
+test("a supplier with any other doubt is a question of its own", () => {
+  const [first, second, third] = same("Acme Ltd", "Acme Ltd", "Acme Ltd") as [Invoice, Invoice, Invoice];
+  const wrong = { name: "two_readings", result: "fail" as const, detail: "OCR read Acne" };
+  second.supplier.checks = [...(second.supplier.checks ?? []), wrong];
+  third.supplier.checks = [];
+  const items = itemsOf({
+    status: "done",
+    complete: true,
+    next: null,
+    lost_corrections: [],
+    invoices: [first, second, third],
+  });
+  expect(items.filter((item) => item.together)).toEqual([]);
+  expect(items.filter((item) => item.open).map((item) => item.where)).toEqual([
+    "Invoice 1",
+    "Invoice 2",
+    "Invoice 3",
+  ]);
+});
+
+test("changing an answer looks again at the invoices that it had settled", async () => {
+  const [first, second] = same("Acme Ltd", "Acme Ltd") as [Invoice, Invoice];
+  const settled = (one: Invoice, decision: Value["decision"]): Invoice => ({
+    ...one,
+    supplier: { ...one.supplier, status: "confirmed", decision },
+  });
+  found = {
+    invoices: [settled(first, { id: "d" }), settled(second, { id: "e", because_of: "d" })],
+  };
+  reply = () => {
+    const changed = settled(first, { id: "f" });
+    changed.supplier.value = "Acme Inc";
+    // The API has opened the other one, and answers with the one that was changed.
+    found = { invoices: [changed, { ...second, revision: 9 }] };
+    return Response.json(changed);
+  };
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: "Everything is checked" });
+  fireEvent.click(screen.getByRole("button", { name: /^Invoice 1, Supplier/ }));
+  expect(group().textContent).toContain("you are asked about that one again");
+  await press("f");
+  await act(async () => void fireEvent.submit(document.querySelector("form") as HTMLFormElement));
+  await waitFor(() => expect(screen.getByRole("status").textContent).toBe("1 question left"));
+  await waitFor(() => expect(group().textContent).toContain("Invoice 2"));
+});
