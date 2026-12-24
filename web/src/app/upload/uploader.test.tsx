@@ -1,7 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { Uploader } from "./uploader";
+import { Arriving } from "./arriving";
+import { Upload } from "./upload-panel";
+import { useUploads } from "./use-uploads";
 
 const auth = vi.hoisted(() => ({ getToken: async () => "their-token" }));
 vi.mock("@clerk/react", () => ({ useAuth: () => auth }));
@@ -87,6 +89,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** As on the page of the files. */
+function Uploader({ onUploaded, isOpen = true }: { onUploaded: () => void; isOpen?: boolean }) {
+  const { uploads, add, cancel, retry } = useUploads(onUploaded);
+  return (
+    <>
+      <Upload add={add} isOpen={isOpen} />
+      <Arriving uploads={uploads} cancel={cancel} retry={retry} />
+    </>
+  );
+}
+
 function choose(...names: string[]) {
   const files = names.map((name) => new File([name], name));
   fireEvent.change(screen.getByLabelText("Choose files"), { target: { files } });
@@ -122,6 +135,24 @@ test("files can be dropped, and each gets its own link and headers", async () =>
   await waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(2));
   expect(FakeStorage.sentTo("a.pdf")).toHaveLength(1);
   expect(FakeStorage.sentTo("b.pdf")[0]?.headers).toEqual({ "X-A": "1" });
+});
+
+test("behind the button, dropped files wait until the warning was in sight", async () => {
+  render(<Uploader onUploaded={onUploaded} isOpen={false} />);
+  expect(screen.queryByText(/people at Google may see them/)).toBeNull();
+  const drop = () =>
+    fireEvent.drop(document.body, { dataTransfer: { files: [new File(["a"], "a.pdf"), new File(["b"], "b.pdf")] } });
+
+  drop();
+  expect(await screen.findByText(/people at Google may see them/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(asked).toEqual([]);
+
+  drop();
+  fireEvent.click(await screen.findByRole("button", { name: "Upload 2 files" }));
+  await waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
 test("shows progress, and canceling one file stops only that one", async () => {

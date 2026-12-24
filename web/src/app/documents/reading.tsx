@@ -11,7 +11,8 @@ import {
   timeLeft,
 } from "@/lib/documents";
 
-import { PAPER } from "./sheet";
+/** What a sheet of paper looks like. */
+const PAPER = "relative aspect-[210/297] w-full overflow-hidden rounded-md bg-card shadow-sheet";
 
 /** How far a file is that is still being read, and that nobody has to wait here for it. */
 export function Reading({ file, hasResults }: { file: DocumentStatus; hasResults: boolean }) {

@@ -6,11 +6,11 @@ Anyone can press "Open the demo" on the [live site](https://careguide.snuggycat.
 
 | File | State |
 | --- | --- |
-| `mixed-15-pages.pdf` | Read, and partly checked: 3 invoices are done and 14 questions are open. The first screen leads there |
+| `mixed-15-pages.pdf` | Read, and partly checked: 3 invoices are done and 14 questions are open. It is at the top of the list |
 | `supplier-invoices.pdf` | Read and checked |
 | `ledger.xlsx` | The same invoices as a spreadsheet, checked. One total differs, and comparing the two finds it |
 
-All of them are [drawn test files](../fixtures/README.md) with other names. Four more can be uploaded with one press, which does use the AI. They are in `web/public/samples`, and everybody sees those buttons:
+All of them are [drawn test files](../fixtures/README.md) with other names. Four more can be uploaded with one press, which does use the AI. They are in `web/public/samples`, and everybody finds these buttons under "Upload":
 
 | Button | What it shows |
 | --- | --- |
@@ -21,8 +21,8 @@ All of them are [drawn test files](../fixtures/README.md) with other names. Four
 
 ## Everyone shares one account
 
-- Whoever opens the demo sees what others uploaded. A note above every page says so.
-- "Start the demo over" puts it back for everyone, at most 50 times a day (`demo_resets_a_day`). Every file and every [access key](mcp.md#keys) that visitors made is deleted.
+- Whoever opens the demo sees what others uploaded. The label "Shared demo" at the top says so when it is pressed.
+- "Start the demo over", behind the same label, puts it back for everyone, at most 50 times a day (`demo_resets_a_day`). Every file and every [access key](mcp.md#keys) that visitors made is deleted.
 - The first worker of each day does the same, and so does every deployment.
 - The [limits for one person](security.md#limits) hold for all visitors together. When they are used up, only new uploads wait.
 

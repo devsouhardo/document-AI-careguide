@@ -68,6 +68,7 @@ const file: StoredDocument = {
   page_count: 2,
   created_at: "2026-03-14T09:30:05Z",
   error: null,
+  invoices: 3,
   to_review: 0,
   kept_until: "2026-07-08T12:00:00Z",
 };
@@ -83,7 +84,7 @@ test("says in words where every file is, and how much is left to check", async (
     list([
       { id: "1", filename: "1.pdf", to_review: 12 },
       { id: "2", filename: "2.pdf" },
-      { id: "3", filename: "3.pdf", status: "processing" },
+      { id: "3", filename: "3.pdf", status: "processing", invoices: null },
       {
         id: "7",
         filename: "7.pdf",
@@ -94,12 +95,14 @@ test("says in words where every file is, and how much is left to check", async (
       {
         id: "4",
         filename: "4.pdf",
+        invoices: null,
         status: "processing",
         paused_until: until,
         paused_why: "Today's free AI readings are used up",
       },
-      { id: "5", filename: "5.pdf", error: "Partly done. Page 4 could not be read", to_review: 1 },
-      { id: "6", filename: "6.pdf", status: "failed", error: "This file is locked" },
+      { id: "5", filename: "5.pdf", error: "Partly done. Page 4 could not be read", invoices: 1, to_review: 1 },
+      { id: "6", filename: "6.pdf", status: "failed", error: "This file is locked", invoices: null },
+      { id: "8", filename: "8.pdf", error: "Partly done. Page 4 could not be read" },
     ]),
   );
   render(<DocumentList />);
@@ -111,58 +114,19 @@ test("says in words where every file is, and how much is left to check", async (
     minute: "2-digit",
   });
   expect(rows.getAllByRole("listitem").map((row) => row.textContent?.replace(KEPT, "|"))).toEqual([
-    "1.pdfDone, 2 pages12 questions|",
-    "2.pdfDone, 2 pagesNothing to check|",
-    "3.pdfReading|",
-    "7.pdfReading, 3 of 9 pagesLess than a minute left|",
+    // What is going on first, and then what waits for an answer.
+    "3.pdfReading",
+    "7.pdfReading, 3 of 9 pagesLess than a minute left",
+    "1.pdf3 invoices|Answer 12 questions",
+    "5.pdfPartly done. Page 4 could not be read1 invoice|Answer 1 question",
+    "2.pdf3 invoices|Checked",
     `4.pdfPaused. Today's free AI readings are used up. It goes on by itself after ${when}|`,
-    "5.pdfPartly done. Page 4 could not be read1 question|",
+    // Neither is ever called checked.
     "6.pdfThis file is locked|",
+    "8.pdfPartly done. Page 4 could not be read3 invoices|",
   ]);
-  expect(screen.getByText(/deleted for good 7 days after you upload them/)).toBeDefined();
   expect(rows.getByRole("link", { name: "1.pdf" }).getAttribute("href")).toBe("/documents?id=1");
-});
-
-test("adds up what is left, and how the files are divided", async () => {
-  answers(
-    list([
-      { id: "1", filename: "1.pdf", to_review: 12 },
-      { id: "2", filename: "2.pdf", error: "Partly done. Page 4 could not be read", to_review: 1 },
-      { id: "3", filename: "3.pdf", error: "Partly done. Page 4 could not be read" },
-      { id: "4", filename: "4.pdf", status: "failed", error: "This file is locked" },
-      { id: "5", filename: "5.pdf", status: "processing" },
-      { id: "6", filename: "6.pdf" },
-    ]),
-  );
-  render(<DocumentList />);
-  expect((await screen.findByRole("heading", { level: 1 })).textContent).toMatch(/^13.*questions left$/);
-  expect(screen.getByText("In 2 of 6 files. 2 other files couldn’t be read completely.")).toBeDefined();
-  expect(screen.getByRole("link", { name: "Answer 12 questions" }).getAttribute("href")).toBe(
-    "/review?id=1",
-  );
-
-  // A file that was read only partly isn't finished.
-  const groups = within(screen.getByRole("group", { name: "Show only" }));
-  expect(groups.getAllByRole("button").map((one) => one.textContent)).toEqual([
-    "All 6",
-    "To check 2",
-    "Problems 2",
-    "In progress 1",
-    "Finished 1",
-  ]);
-});
-
-test("never says that all is done about a file that was read only partly", async () => {
-  answers(list([{ error: "Partly done. Page 4 could not be read" }]));
-  render(<DocumentList />);
-  expect(await screen.findByRole("heading", { name: "No questions left" })).toBeDefined();
-  expect(screen.getByText("But 1 file couldn’t be read completely.")).toBeDefined();
-});
-
-test("says when older files aren't in the numbers", async () => {
-  answers(list([{ to_review: 1 }], "a"));
-  render(<DocumentList />);
-  expect(await screen.findByText("In the newest 1 files.")).toBeDefined();
+  expect(rows.getByRole("link", { name: "Answer 12 questions" }).getAttribute("href")).toBe("/review?id=1");
 });
 
 test("keeps looking while a file is being read, then stops", async () => {
@@ -170,7 +134,7 @@ test("keeps looking while a file is being read, then stops", async () => {
   render(<DocumentList />);
   await screen.findByText("Reading");
   await pass(4100);
-  expect(screen.getByText("Done, 2 pages")).toBeDefined();
+  expect(screen.getByText("Checked")).toBeDefined();
   await pass(60_000);
   expect(asked).toHaveBeenCalledTimes(3);
 });
@@ -347,5 +311,5 @@ test("too many requests are waited for, without a word about the connection", as
   expect(screen.queryByText(/Reconnecting/)).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
   await pass(1100);
-  expect(await screen.findByText("Done, 2 pages")).toBeDefined();
+  expect(await screen.findByText("Checked")).toBeDefined();
 });

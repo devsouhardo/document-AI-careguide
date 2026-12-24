@@ -79,6 +79,20 @@ def to_review(db: Connection, documents: Collection[UUID]) -> dict[UUID, int]:
     return dict.fromkeys(documents, 0) | {row["document_id"]: row["questions"] for row in rows}
 
 
+def invoices(db: Connection, documents: Collection[UUID]) -> dict[UUID, int]:
+    """How many invoices each file has. One that is still being read is left out, because its pages
+    can still be joined."""
+    rows = db.execute(
+        """
+        SELECT documents.id, count(invoices.id) AS invoices
+        FROM documents LEFT JOIN invoices ON document_id = documents.id
+        WHERE documents.id = ANY(%s) AND status = 'done' GROUP BY documents.id
+        """,
+        [list(documents)],
+    ).fetchall()
+    return {row["id"]: row["invoices"] for row in rows}
+
+
 def questions(
     db: Connection, documents: Collection[UUID], limit: int, skip: int
 ) -> list[dict[str, Any]]:

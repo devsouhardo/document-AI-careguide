@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import { ArrowLeft, Search, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -29,11 +30,26 @@ const FILTERS: [part: string, name: string][] = [
 const FIELD =
   "mt-1 block h-10 w-full rounded-lg border border-[var(--edge)] bg-card px-2.5 font-sans text-base text-foreground pointer-coarse:h-11";
 
+const FORM = "search";
+
 /**
- * Finds invoices among the files. What is searched for is in the address, so it can be reloaded and
- * kept. The results take the place of the children, which stay as they are, with their uploads.
+ * The head of the files, with a search among their invoices. What is searched for is in the
+ * address, so it can be reloaded and kept. The results take the place of the children, which stay
+ * as they are, with their uploads.
  */
-export function SearchView({ isShown, children }: { isShown: boolean; children?: ReactNode }) {
+export function SearchView({
+  title,
+  isShown,
+  action,
+  children,
+}: {
+  title: string;
+  /** Whether there is anything to search. */
+  isShown: boolean;
+  /** The main thing to do here, beside the search. */
+  action?: ReactNode;
+  children?: ReactNode;
+}) {
   const router = useRouter();
   const params = useSearchParams();
   const query = queryOf((part) => params.get(part));
@@ -64,64 +80,71 @@ export function SearchView({ isShown, children }: { isShown: boolean; children?:
   const set = FILTERS.filter(([part]) => params.get(part)?.trim());
   const without = (gone: string) => queryOf((part) => (part === gone ? null : params.get(part)));
 
+  const isActive = isShown || query !== "";
   return (
-    <>
-      {(isShown || query) && (
-        <form
-          ref={form}
-          role="search"
-          onSubmit={submit}
-          // The browser can't point at a wrong value in a filter that is out of sight.
-          onInvalidCapture={() => setIsOpen(true)}
-          className="grid grid-cols-1 gap-3"
-        >
-          <div className="flex gap-2">
-            <div className="relative min-w-0 flex-1">
-              <label className="sr-only" htmlFor="words">
-                Words, or what the invoice is about
-              </label>
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3.5 size-4.5 -translate-y-1/2 text-muted-foreground"
-              />
-              <input
-                id="words"
-                name="q"
-                type="search"
-                enterKeyHint="search"
-                maxLength={200}
-                placeholder="Find an invoice by supplier, number or what it is about"
-                // Emptying it brings the files back.
-                onChange={(event) => {
-                  if (!event.target.value && params.get("q")) router.push(addressFor(without("q")));
-                }}
-                className="h-11 w-full rounded-xl border border-[var(--edge)] bg-card pr-3 pl-10 font-sans text-base text-ellipsis text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring [&::-webkit-search-cancel-button]:hidden"
-              />
-            </div>
-            <Button type="submit" variant="outline" className="h-11 rounded-xl max-sm:sr-only">
-              Search
-            </Button>
+    <div className="grid grid-cols-1 gap-5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-4">
+        <h1 className="m-0 flex-1 text-3xl tracking-tighter">{title}</h1>
+        {isActive && (
+          <form
+            id={FORM}
+            ref={form}
+            role="search"
+            onSubmit={submit}
+            className="group relative max-sm:order-1 max-sm:basis-full sm:w-80 lg:w-96"
+          >
+            <label className="sr-only" htmlFor="words">
+              Words, or what the invoice is about
+            </label>
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3.5 size-4.5 -translate-y-1/2 text-muted-foreground"
+            />
+            <input
+              id="words"
+              name="q"
+              type="search"
+              enterKeyHint="search"
+              maxLength={200}
+              placeholder="Find an invoice"
+              // Emptying it brings the files back.
+              onChange={(event) => {
+                if (!event.target.value && params.get("q")) router.push(addressFor(without("q")));
+              }}
+              className="h-11 w-full rounded-xl border border-[var(--edge)] bg-card pr-12 pl-10 font-sans text-base text-ellipsis text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring [&::-webkit-search-cancel-button]:hidden"
+            />
+            {/* Out of sight until somebody searches, but always in reach. */}
             <Button
-              variant="outline"
+              variant="ghost"
+              aria-label="Filters"
+              title="Filters"
               aria-expanded={isOpen}
               aria-controls="filters"
               onClick={() => setIsOpen(!isOpen)}
-              className="h-11 rounded-xl"
+              className={cn(
+                "absolute top-1 right-1 size-9 px-0 pointer-coarse:size-9",
+                !isOpen && !query && "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
+              )}
             >
               <SlidersHorizontal aria-hidden="true" className="size-4" />
-              <span className="max-sm:sr-only">Filters</span>
             </Button>
-          </div>
-          <div
-            id="filters"
-            hidden={!isOpen}
-            className="grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-card p-4 shadow-sheet not-[[hidden]]:grid sm:grid-cols-4 sm:p-5"
-          >
+          </form>
+        )}
+        {action}
+      </div>
+      {isActive && (
+        <div
+          id="filters"
+          hidden={!isOpen}
+          // The browser can't point at a wrong value in a filter that is out of sight.
+          onInvalidCapture={() => setIsOpen(true)}
+          className="grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-card p-4 shadow-sheet not-[[hidden]]:grid sm:grid-cols-4 sm:p-5"
+        >
             <Field label="Supplier" className="col-span-2">
-              <input name="supplier" maxLength={200} className={FIELD} />
+              <input form={FORM} name="supplier" maxLength={200} className={FIELD} />
             </Field>
             <Field label="Status" className="col-span-2">
-              <select name="status" className={FIELD}>
+              <select form={FORM} name="status" className={FIELD}>
                 <option value="">Any</option>
                 {Object.entries(STATUSES).map(([value, name]) => (
                   <option key={value} value={value}>
@@ -131,15 +154,16 @@ export function SearchView({ isShown, children }: { isShown: boolean; children?:
               </select>
             </Field>
             <Field label="From date" className="max-sm:col-span-2">
-              <input name="date_from" type="date" className={FIELD} />
+              <input form={FORM} name="date_from" type="date" className={FIELD} />
             </Field>
             <Field label="To date" className="max-sm:col-span-2">
-              <input name="date_to" type="date" className={FIELD} />
+              <input form={FORM} name="date_to" type="date" className={FIELD} />
             </Field>
             <Amount name="amount_min" label="Total from" />
             <Amount name="amount_max" label="Total to" />
             <Field label="Currency">
               <input
+                form={FORM}
                 name="currency"
                 className={`${FIELD} uppercase`}
                 maxLength={3}
@@ -148,13 +172,14 @@ export function SearchView({ isShown, children }: { isShown: boolean; children?:
               />
             </Field>
             <div className="col-span-full">
-              <Button type="submit" variant="outline">
+              <Button form={FORM} type="submit" variant="outline">
                 Apply filters
               </Button>
             </div>
-          </div>
-          {query && (
-            <div className="flex flex-wrap items-center gap-2 text-[0.8125rem]">
+        </div>
+      )}
+      {query && (
+        <div className="flex flex-wrap items-center gap-2 text-[0.8125rem]">
               <Link
                 href="/"
                 className={buttonVariants({ variant: "outline", size: "sm", className: "rounded-full" })}
@@ -175,15 +200,11 @@ export function SearchView({ isShown, children }: { isShown: boolean; children?:
               <X aria-hidden="true" className="size-3.5" />
             </Link>
           ))}
-            </div>
-          )}
-        </form>
+        </div>
       )}
       {query && <Hits key={`${again} ${query}`} query={query} />}
-      <div hidden={Boolean(query)} className="grid-cols-1 gap-6 not-[[hidden]]:grid">
-        {children}
-      </div>
-    </>
+      <div hidden={query !== ""}>{children}</div>
+    </div>
   );
 }
 
@@ -209,6 +230,7 @@ function Amount({ name, label }: { name: string; label: string }) {
   return (
     <Field label={label}>
       <input
+        form={FORM}
         name={name}
         inputMode="decimal"
         maxLength={40}

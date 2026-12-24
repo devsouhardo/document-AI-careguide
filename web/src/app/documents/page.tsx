@@ -6,7 +6,7 @@ import { DocumentView } from "./document-view";
 /** One file, named in the address as `?id=`, because the site is static files. */
 export default function DocumentPage() {
   return (
-    <Frame width="wide">
+    <Frame width="full">
       <Suspense>
         <DocumentView />
       </Suspense>

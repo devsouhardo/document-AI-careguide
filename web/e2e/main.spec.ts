@@ -78,7 +78,7 @@ test("upload the 5-page file, watch its progress and see the results", async ({ 
 
   await person.step("back in the list", async () => {
     await page.getByRole("link", { name: "Files", exact: true }).last().click();
-    await expect(row(page, "sample.pdf")).toContainText(/Done, 5 pages\d+ questions/);
+    await expect(row(page, "sample.pdf")).toContainText(/Answer \d+ questions/);
   });
 });
 
@@ -109,7 +109,7 @@ test("a corrupted file doesn't stop the good one beside it", async ({ person, pa
   await person.step("upload both", async () => {
     await page.goto("/");
     await person.upload("bad-corrupted.pdf", "sample.pdf");
-    await expect(row(page, "sample.pdf")).toContainText("Done, 5 pages");
+    await expect(row(page, "sample.pdf")).toContainText(/Answer \d+ questions/);
     await expect(row(page, "bad-corrupted.pdf")).toContainText("damaged");
   });
 
@@ -163,7 +163,7 @@ test("a second person can't open the first person's file", async ({ person, page
   await stranger.signIn();
   await stranger.step("the list is empty", async () => {
     await stranger.page.goto(new URL("/", address).href);
-    await expect(stranger.page.getByText("Nothing here yet.")).toBeVisible();
+    await expect(stranger.page.getByText("Nothing private yet.")).toBeVisible();
   });
   for (const place of ["documents", "review"]) {
     await stranger.step(`the address of ${place} leads nowhere`, async () => {
@@ -178,9 +178,9 @@ test("a second person can't open the first person's file", async ({ person, page
 test("delete a file by keyboard while it is being read", async ({ person, page }) => {
   await person.orders({ hold: [4, 5] });
   await page.goto("/");
-  await expect(page.getByText(/deleted for good 7 days after you upload them/)).toBeVisible();
+  await expect(page.getByText(/deleted for good after 7 days/)).toBeVisible();
   await person.upload("sample.pdf");
-  await expect(row(page, "sample.pdf")).toContainText("Kept until");
+  await expect(row(page, "sample.pdf")).toContainText("Reading");
   await page.getByRole("link", { name: "sample.pdf" }).click();
   await expect(page.getByText("Reading, 3 of 5 pages finished")).toBeVisible();
   const address = page.url();
@@ -208,7 +208,7 @@ test("delete a file by keyboard while it is being read", async ({ person, page }
     await expect(page.getByRole("button", { name: "Keep it" })).toBeFocused();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
-    await expect(page.getByText("Nothing here yet.")).toBeVisible();
+    await expect(page.getByText("Nothing private yet.")).toBeVisible();
   });
 
   await person.step("and so is its page", async () => {

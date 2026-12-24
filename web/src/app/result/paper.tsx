@@ -45,8 +45,8 @@ export function Paper({
     >
       <div
         data-near={isPicked}
-        // On a computer the whole page fits, except one as long as a till receipt.
-        className="relative mx-auto w-full bg-card max-lg:data-[near=true]:w-[max(100%,44rem)] lg:w-[clamp(55%,(100dvh-8.5rem)*var(--shape),100%)]"
+        // On a computer the whole page fits, unless that would make its words too small.
+        className="relative mx-auto w-full bg-card max-lg:data-[near=true]:w-[max(100%,44rem)] lg:w-[clamp(min(100%,30rem),(100dvh-12.5rem)*var(--shape),100%)]"
         style={{ aspectRatio: `${width} / ${height}`, "--shape": width / height } as React.CSSProperties}
       >
         {picture ? (

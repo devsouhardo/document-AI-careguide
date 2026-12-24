@@ -42,7 +42,10 @@ beforeEach(() => {
   }
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 test("asks a visitor to sign in, and offers them no upload", () => {
   person.signedIn = false;
@@ -53,10 +56,12 @@ test("asks a visitor to sign in, and offers them no upload", () => {
   expect(screen.queryByLabelText("Choose files")).toBeNull();
 });
 
-test("offers uploading to a signed-in person", () => {
+test("offers uploading to a signed-in person", async () => {
+  vi.stubGlobal("fetch", async () => Response.json({ documents: [], next: null, kept_days: 7 }));
   render(<Home />);
 
-  expect(screen.getByLabelText("Choose files")).toBeDefined();
+  // With no files, there is nothing else to show.
+  expect(await screen.findByLabelText("Choose files")).toBeDefined();
   expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
 });
 
@@ -79,15 +84,16 @@ test("says so when the demo can't be opened", async () => {
   expect(signIn.finalize).not.toHaveBeenCalled();
 });
 
-test("only the demo says that others see it, and offers no way to change the account", () => {
+test("only the demo says that others see it, and offers no way to change the account", async () => {
   render(<Home />);
-  expect(screen.queryByRole("complementary", { name: "Demo" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Shared demo" })).toBeNull();
   expect(screen.getByRole("button", { name: "Account" })).toBeDefined();
   cleanup();
 
   person.email = "demo@example.com";
   render(<Home />);
-  expect(screen.getByRole("complementary", { name: "Demo" }).textContent).toMatch(/Others see/);
+  fireEvent.click(screen.getByRole("button", { name: "Shared demo" }));
+  expect((await screen.findByRole("dialog", { name: "Demo" })).textContent).toMatch(/Others see/);
   expect(screen.getByRole("button", { name: "Start the demo over" })).toBeDefined();
   expect(screen.queryByRole("button", { name: "Account" })).toBeNull();
 });

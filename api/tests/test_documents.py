@@ -197,6 +197,22 @@ def test_only_the_pages_read_again_say_how_long_it_takes(
     assert get(f"/documents/{reading}")["reading"] == {"pages_finished": 3, "seconds_left": None}
 
 
+def test_a_file_says_how_many_invoices_it_has_once_it_is_read(
+    db: Connection, reading: UUID
+) -> None:
+    assert get(f"/documents/{reading}")["invoices"] is None, "Its pages can still be joined"
+    worker.run()
+
+    [listed] = get("/documents")["documents"]
+    assert listed["invoices"] == len(get(f"/documents/{reading}/results")["invoices"]) > 0
+
+    # Nothing found is a number. A file that couldn't be read has none.
+    db.execute("DELETE FROM invoices")
+    assert get(f"/documents/{reading}")["invoices"] == 0
+    db.execute("UPDATE documents SET status = 'failed', error = 'x'")
+    assert get(f"/documents/{reading}")["invoices"] is None
+
+
 def test_the_whole_result_replaces_the_single_pages(db: Connection, reading: UUID) -> None:
     worker.run()
 

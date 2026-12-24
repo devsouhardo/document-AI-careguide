@@ -308,7 +308,7 @@ def test_a_document_never_shows_its_owner_or_where_it_is_stored(db: Connection) 
     body = client.get(f"/documents/{add_document(db)}", headers=headers()).json()
 
     shown = {"id", "filename", "status", "page_count", "error", "created_at", "kept_until"}
-    assert body.keys() == shown | {"paused_until", "paused_why", "reading", "to_review"}
+    assert body.keys() == shown | {"paused_until", "paused_why", "reading", "invoices", "to_review"}
 
 
 def test_sign_in_that_cannot_be_checked_is_not_a_pass(monkeypatch: pytest.MonkeyPatch) -> None:

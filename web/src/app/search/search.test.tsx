@@ -58,7 +58,7 @@ const finds = (results: Partial<Hit>[], more: Partial<Found> = {}) => {
 };
 const look = async (query: string) => {
   address.query = query;
-  render(<SearchView isShown />);
+  render(<SearchView title="Files" isShown />);
   await screen.findByText(/invoices?$/);
 };
 const rows = () => within(screen.getByRole("region", { name: "Results" })).getAllByRole("link");
@@ -115,7 +115,7 @@ test("says which part is not ready, and names words that are missing", async () 
 
 test("filters go into the address as they were typed, and nothing is searched before", async () => {
   address.query = "";
-  render(<SearchView isShown />);
+  render(<SearchView title="Files" isShown />);
   fireEvent.change(screen.getByLabelText("Total from"), { target: { value: " 0.10 " } });
   fireEvent.change(screen.getByLabelText("Status"), { target: { value: "confirmed" } });
   await act(async () => void fireEvent.submit(screen.getByRole("search")));
@@ -126,7 +126,7 @@ test("filters go into the address as they were typed, and nothing is searched be
 test("the results take the place of the files, and emptying the words brings them back", async () => {
   finds([{}]);
   address.query = "q=cedar&currency=USD";
-  render(<SearchView isShown>The files</SearchView>);
+  render(<SearchView title="Files" isShown>The files</SearchView>);
   await screen.findByText("1 invoice");
   // They are still there, because an upload may be going on among them.
   expect(screen.getByText("The files").hidden).toBe(true);
@@ -135,7 +135,7 @@ test("the results take the place of the files, and emptying the words brings the
 
   cleanup();
   address.query = "";
-  render(<SearchView isShown>The files</SearchView>);
+  render(<SearchView title="Files" isShown>The files</SearchView>);
   expect(screen.getByText("The files").hidden).toBe(false);
 });
 
@@ -175,14 +175,14 @@ test("a cell stands for the page in a spreadsheet", async () => {
 test("a search that is refused says why", async () => {
   reply = () => Response.json({ detail: "Not now" }, { status: 503 });
   address.query = "q=x";
-  render(<SearchView isShown />);
+  render(<SearchView title="Files" isShown />);
   expect((await screen.findByRole("alert")).textContent).toBe("Not now");
 });
 
 test("the same search can be tried again after an error or without the meaning", async () => {
   reply = () => Response.json({ detail: "Not now" }, { status: 503 });
   address.query = "q=tap";
-  render(<SearchView isShown />);
+  render(<SearchView title="Files" isShown />);
   await screen.findByRole("alert");
   const again = () => act(async () => void fireEvent.submit(screen.getByRole("search")));
 
