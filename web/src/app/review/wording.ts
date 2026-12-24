@@ -8,6 +8,8 @@ export interface Wording {
   question: string;
   /** What to compare. */
   look: string;
+  /** The same while a person types, when nothing is left to compare. */
+  typing?: string;
   /** The answer that keeps what is shown. */
   yes: string;
   /** The answer that lets a person type. Null when this can't be put right on the card. */
@@ -114,7 +116,12 @@ export function wordingOf(item: Item): Wording {
       isTyping: true,
     };
   }
-  return { question: `Is this the right ${thing}?`, look: `Compare it with ${spotOf(item)[1]}.`, ...RIGHT };
+  return {
+    question: `Is this the right ${thing}?`,
+    look: `Compare it with ${spotOf(item)[1]}.`,
+    typing: `Type it as it is printed ${spotOf(item).join(" ")}.`,
+    ...RIGHT,
+  };
 }
 
 /** What it is called where a person types it. */

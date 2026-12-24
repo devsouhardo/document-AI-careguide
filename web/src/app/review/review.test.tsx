@@ -912,6 +912,7 @@ test("each kind of question says what to compare and what its answers do", () =>
   expect(asked({ total: doubtful("950.00") }, "printed")).toEqual({
     question: "Is this the right total?",
     look: "Compare it with the marked spot on page 1.",
+    typing: "Type it as it is printed at the marked spot on page 1.",
     yes: "Yes, it's right",
     no: "No, change it",
     which: "Invoice 1 from Northwind, page 1",

@@ -220,7 +220,7 @@ export function Question({
       )}
       {wording && (
         <p id={`${id}look`} className="look">
-          {fixing && value?.kind === "printed" ? "It should say what the page says there." : wording.look}
+          {(fixing && wording.typing) || wording.look}
         </p>
       )}
       {wording?.otherwise && (

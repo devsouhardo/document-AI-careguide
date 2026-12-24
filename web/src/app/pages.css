@@ -732,9 +732,22 @@ kbd {
   }
 
   .review .paper[data-whole="true"] {
-    height: 28dvh;
+    height: 22dvh;
     overflow: auto;
     aspect-ratio: auto;
+  }
+
+  /* What is around the value says which invoice it is, so some of that is in sight. */
+  .review .paper > div {
+    width: calc(max(100% * var(--near, 1), 36rem) * var(--zoom, 1));
+  }
+
+  .review .paper[data-whole="true"] > div {
+    width: calc(100% * var(--near, 1) * var(--zoom, 1));
+  }
+
+  .review .paper[data-fit="true"] > div {
+    width: 100%;
   }
 
   .how-far {

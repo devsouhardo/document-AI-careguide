@@ -52,8 +52,8 @@ export function Spot({
 const ZOOMS = [1, 1.5, 2, 3];
 /** A step before the first one, where that shows a part of the page: all of its width. */
 const FIT = -1;
-/** How wide the page is at least drawn, in pixels. The same as in pages.css. */
-const LEAST = 768;
+/** How wide a page is at least drawn, in pixels: beside the question, and above it. As in pages.css. */
+const LEAST = { beside: 768, above: 576 };
 
 function Pages({
   item,
@@ -73,12 +73,16 @@ function Pages({
   const figure = useRef<HTMLElement>(null);
   const [isNarrow, setIsNarrow] = useState(false);
   useEffect(() => {
-    const look = () => setIsNarrow((figure.current?.clientWidth ?? LEAST) < LEAST);
+    const look = () => {
+      const isBeside = window.matchMedia("(min-width: 60rem)").matches;
+      const { clientWidth: width = LEAST.beside } = figure.current ?? {};
+      setIsNarrow(width < (isBeside ? LEAST.beside : LEAST.above));
+    };
     look();
     window.addEventListener("resize", look);
     return () => window.removeEventListener("resize", look);
   }, []);
-  const least = canZoom && isNarrow ? FIT : 0;
+  const least = canZoom && isNarrow && (box || area) ? FIT : 0;
   const step = Math.max(zoom, least);
   return (
     <figure ref={figure} className="spot">
@@ -183,6 +187,7 @@ function Picture({
           {
             aspectRatio: `${picture.width} / ${picture.height}`,
             "--zoom": zoom,
+            "--near": near(box ?? area),
           } as React.CSSProperties
         }
       >
@@ -203,6 +208,15 @@ function Picture({
       </div>
     </div>
   );
+}
+
+/**
+ * On a phone, several lines or one invoice of several fill the width, or their words would be too
+ * small. One value alone stays with what is around it.
+ */
+function near(part: Box | null): number {
+  const width = part ? part.right - part.left : 1;
+  return width > 0.3 ? Math.min(Math.max(0.85 / width, 1), 2.25) : 1;
 }
 
 function at({ left, top, right, bottom }: Box) {
