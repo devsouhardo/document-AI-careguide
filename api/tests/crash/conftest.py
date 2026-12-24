@@ -1,12 +1,13 @@
 from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
 from app import worker
 from app.db import Connection
+from app.jobs import limits
 from tests.crash.look import Seen, counted, look, tries
 from tests.crash.stage import Kept, Stage, add_file
 
@@ -25,6 +26,15 @@ class Whole:
 @pytest.fixture(autouse=True)
 def short_naps(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(worker, "NAP", timedelta(milliseconds=20))
+
+
+@pytest.fixture(autouse=True)
+def always_noon(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Midnight is far away for every test. Shortly before it, a pause until tomorrow is a short
+    one, and nobody is told about it."""
+    now = datetime.now(UTC)
+    noon = now.replace(hour=12, minute=0, second=0, microsecond=0)
+    monkeypatch.setattr(limits, "GOOGLE", timezone(noon - now))
 
 
 @pytest.fixture(scope="session", autouse=True)

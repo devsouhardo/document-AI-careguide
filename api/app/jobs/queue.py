@@ -46,7 +46,7 @@ class Job:
     page_number: int | None
     kind: str
     attempts: int
-    # Whether the last worker that had it is gone. It may have been this task that ended it.
+    # Whether a worker died while it had this task. It may have been this task that ended it.
     died: bool = False
 
 
@@ -96,24 +96,24 @@ def claim(skip: Iterable[str] = (), *, beside: bool = False) -> Job | None:
     """Take the next task that is due, of any kind but these. SKIP LOCKED means two workers never
     take the same one.
 
-    A task whose worker died comes first. To run `beside` others it is refused, and so is every
-    task after it, or its turn alone would never come.
+    A task whose worker died comes first, also after a pause or another try. To run `beside` others
+    it is refused, and so is every task after it, or its turn alone would never come.
 
     The search can wait, so its tasks come after all others, also those whose worker died."""
     with connect() as db:
         row = db.execute(
             f"""
             WITH next AS (
-                SELECT id AS next_id, status = 'running' AS died FROM jobs
+                SELECT id AS next_id, alone OR status = 'running' AS died FROM jobs
                 WHERE ((status = 'waiting' AND run_after <= now())
                     OR (status = 'running' AND claimed_until < now()))
                     AND kind <> ALL(%(skip)s) AND {READY}
-                ORDER BY kind = '{EMBED}', status = 'running' DESC, run_after,
+                ORDER BY kind = '{EMBED}', alone OR status = 'running' DESC, run_after,
                     page_number NULLS FIRST
                 LIMIT 1 FOR UPDATE SKIP LOCKED
             )
             UPDATE jobs SET status = 'running', attempts = attempts + 1,
-                claim_id = %(claim)s, claimed_until = now() + %(lasts)s
+                claim_id = %(claim)s, claimed_until = now() + %(lasts)s, alone = died
             FROM next WHERE id = next_id AND NOT (died AND %(beside)s)
             RETURNING id, claim_id, owner_id, document_id, page_number, kind, attempts, died
             """,  # noqa: S608 - READY and EMBED are the fixed texts above
@@ -147,7 +147,7 @@ def finish(job: Job, save: Save) -> bool:
         save(db)
         db.execute(
             "UPDATE jobs SET status = 'done', claim_id = NULL, claimed_until = NULL, error = NULL, "
-            "finished_at = now() WHERE id = %s",
+            "alone = false, finished_at = now() WHERE id = %s",
             [job.id],
         )
         record(db, job, f"{job.kind}_done")
@@ -163,12 +163,13 @@ def fail(job: Job, message: str, *, retry: bool) -> bool:
             return False
         db.execute(
             "UPDATE jobs SET status = %s, claim_id = NULL, claimed_until = NULL, error = %s, "
-            "run_after = now() + %s, finished_at = CASE WHEN %s THEN NULL ELSE now() END "
-            "WHERE id = %s",
+            "run_after = now() + %s, alone = alone AND %s, "
+            "finished_at = CASE WHEN %s THEN NULL ELSE now() END WHERE id = %s",
             [
                 "waiting" if again else "failed",
                 message,
                 WAITS[job.attempts - 1] if again else timedelta(0),
+                again,
                 again,
                 job.id,
             ],

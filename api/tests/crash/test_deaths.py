@@ -14,7 +14,7 @@ from app import worker
 from app.db import Connection, connect
 from app.extraction import gemini
 from app.files.steps import EXTRACT
-from app.jobs import Job, Save, add, queue
+from app.jobs import Job, JobError, Save, add, limits, queue
 from app.settings import ROOT
 from tests.crash.conftest import Whole
 from tests.crash.killed import AT_ONCE
@@ -138,6 +138,48 @@ def test_a_task_whose_worker_died_has_nothing_beside_it(db: Connection, meanwhil
     assert meanwhile or order[0] == 6
     assert not beside
     assert sorted(order, key=repr) == sorted(range(1, 9), key=repr)
+
+
+@pytest.mark.parametrize("ends", ["pause", "retry"])
+def test_a_task_whose_worker_died_stays_alone(
+    db: Connection, monkeypatch: pytest.MonkeyPatch, ends: str
+) -> None:
+    """It doesn't get to its end the first time, and is claimed again while others are waiting."""
+    monkeypatch.setattr(queue, "WAITS", (timedelta(0),) * len(queue.WAITS))
+    add(db, "ana", add_document(db), "note", range(1, 9))
+    db.execute(
+        "UPDATE jobs SET status = 'running', attempts = 1, claim_id = gen_random_uuid(), "
+        "claimed_until = now() - interval '1 second' WHERE page_number = 6"
+    )
+    turns = 0
+    under_way: set[int | None] = set()
+    beside: set[int | None] = set()
+    lock = threading.Lock()
+
+    def step(job: Job) -> Save:
+        nonlocal turns
+        with lock:
+            under_way.add(job.page_number)
+            turns += job.page_number == 6
+            unfinished = job.page_number == 6 and turns < 3
+        # Long enough for another thread to join, if it were allowed to.
+        threading.Event().wait(0.3 if job.page_number == 6 else 0.02)
+        with lock:
+            if 6 in under_way:
+                beside.update(under_way - {6})
+            under_way.discard(job.page_number)
+        if unfinished and ends == "pause":
+            raise limits.Paused(limits.BUSY, limits.now())
+        if unfinished:
+            raise JobError("busy", retry=True)
+        return lambda db: None
+
+    assert worker.run({"note": step}, threads=4) == 8
+
+    assert turns == 3
+    assert not beside
+    # Once it is done, the mark is gone too.
+    assert db.execute("SELECT count(*) AS n FROM jobs WHERE alone").fetchone() == {"n": 0}
 
 
 def test_vectors_that_end_every_worker_hold_nothing_up(
