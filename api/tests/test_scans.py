@@ -32,3 +32,12 @@ def test_a_scan_that_finds_something_fails() -> None:
     assert "$(GITLEAKS) git" in secrets
     for forgiving in ("|| true", "--exit-code", "--exit-zero", "--audit-level", "--ignore "):
         assert forgiving not in audit + secrets
+
+
+def test_a_deployment_is_checked_and_an_unchecked_one_never_counts_as_working() -> None:
+    deploy = (ROOT / ".github" / "workflows" / "deploy.yml").read_text()
+    check, works = deploy.split("\n  check:\n")[1].split("\n  works:\n")
+    assert "needs: web\n" in check
+    assert "run: make live-check\n" in check
+    assert "if: needs.check.outputs.works == 'yes'\n" in works
+    assert "continue-on-error" not in deploy

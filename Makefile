@@ -3,7 +3,7 @@
 .PHONY: help install demo demo-snapshot dev dev-api dev-web worker db migrate db-diagram db-stop fixtures \
 	lint lint-api lint-web typecheck typecheck-api typecheck-web \
 	eval eval-compare evals-lock planted grouping comparisons readings searches agents live-report \
-	test test-api test-web e2e build secrets audit check
+	test test-api test-web e2e live-check build secrets audit check
 
 GITLEAKS := ghcr.io/gitleaks/gitleaks:v8.30.1
 
@@ -119,6 +119,10 @@ e2e: db ## Test the main paths in a real browser (E2E="-g name" for some of them
 	cd web && E2E=1 NEXT_PUBLIC_API_URL=http://localhost:8100 \
 		NEXT_PUBLIC_DEMO_EMAIL=demo+clerk_test@example.com pnpm build
 	cd web && pnpm exec playwright test $(E2E)
+
+live-check: ## Upload one scan to the live site and check what it reads (SITE_ORIGIN=...)
+	cd web && pnpm exec playwright install --only-shell chromium
+	cd web && pnpm exec playwright test --config e2e/live/playwright.config.ts
 
 build: ## Build the static website into web/out
 	cd web && pnpm build
