@@ -1,0 +1,750 @@
+"""What an agent can ask. Each tool calls the functions behind the website's own endpoints, so both
+give the same answers and keep the same limits.
+
+None of them can reach a function that changes a value. A test tries.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any, Literal
+from uuid import UUID
+
+from fastapi import HTTPException, Response
+from pydantic import BaseModel, ConfigDict, Field
+
+from app import documents
+from app.auth import load
+from app.comparisons import model as compared
+from app.comparisons.router import Two, compare_files
+from app.comparisons.store import unread
+from app.corrections.decide import NO_LINES, doubts
+from app.corrections.router import InvoiceFound, LostCorrection, found, lost
+from app.corrections.spots import value_at
+from app.db import Connection, connect
+from app.documents import progress
+from app.mcp.answers import (
+    MOST,
+    Answer,
+    LineNext,
+    Next,
+    Part,
+    Spot,
+    Value,
+    cut,
+    fitting,
+    size,
+    some,
+    unconfirmed,
+)
+from app.results import revisions
+from app.schema.result import HEADER, LINE, CellPlace, EmptyValue, PagePlace
+from app.search import find
+from app.search.find import SHOWN, ByMeaning, Match, MatchedField, Result, Search
+
+
+class Refused(Exception):
+    """The call can't be answered. The message is for the agent, in our own words."""
+
+
+class Ask(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+SKIP = Field(default=0, ge=0, le=100_000, description="From `next`, to get more")
+FACTS = (
+    "Only a `value` with status `confirmed` may be taken as fact. Say so whenever you use an "
+    "`unconfirmed_value`."
+)
+MORE = "When `next` isn't null, there is more: call again with it added to the same arguments."
+
+
+# --- search_invoices -------------------------------------------------------------------------
+
+
+class FoundBy(Part):
+    by: Literal["words", "meaning"]
+    field: MatchedField | None = Field(description="Where the words are. Null for `meaning`")
+    line: int | None
+    value: Value | None = Field(description="The text of that line. Null for the other fields")
+
+
+class InvoiceHit(Part):
+    invoice_id: UUID
+    document_id: UUID
+    filename: str
+    file_is_read: bool = Field(description="False while the file is still being read")
+    everything_confirmed: bool
+    invoice_number: Value
+    invoice_date: Value
+    supplier: Value
+    customer: Value
+    currency: Value
+    total: Value
+    found_by: list[FoundBy]
+    words_missing: list[str] = Field(description="Searched words that this invoice doesn't have")
+
+
+class Hits(Part):
+    invoices: list[InvoiceHit]
+
+
+class SearchAnswer(Answer):
+    next: Next | None
+    words_skipped: list[str] = Field(description="Words that weren't looked for")
+    meaning: ByMeaning
+    from_documents: Hits
+
+
+def search_invoices(owner: str, asked: Search) -> SearchAnswer:
+    answer = find(owner, asked)
+    hits = fitting(map(_hit, answer.results), MOST - 6_000)
+    after = answer.next
+    if len(hits) < len(answer.results):
+        after = asked.skip + len(hits)
+    return SearchAnswer(
+        next=None if after is None else Next(skip=after),
+        unconfirmed_values=unconfirmed(*hits),
+        words_skipped=some(answer.words_skipped),
+        meaning=answer.meaning,
+        from_documents=Hits(invoices=hits),
+    )
+
+
+def _hit(one: Result) -> InvoiceHit:
+    spot = Spot(document=one.document_id, invoice=one.invoice_id)
+    shown = {name: getattr(one, name) for name in SHOWN}
+    return InvoiceHit(
+        invoice_id=one.invoice_id,
+        document_id=one.document_id,
+        filename=cut(one.filename),
+        file_is_read=one.complete,
+        everything_confirmed=one.status == "confirmed",
+        **{
+            name: spot.value(name, seen.value, seen.status, seen.reason, seen.place)
+            for name, seen in shown.items()
+        },
+        found_by=[_found_by(spot, match) for match in one.matches],
+        words_missing=some(one.words_missing),
+    )
+
+
+def _found_by(spot: Spot, match: Match) -> FoundBy:
+    value = None
+    if match.field == "description" and match.status:
+        on_line = spot.model_copy(update={"line": match.line})
+        value = on_line.value("description", match.text, match.status, None, match.place)
+    return FoundBy(by=match.by, field=match.field, line=match.line, value=value)
+
+
+# --- get_document ----------------------------------------------------------------------------
+
+
+class WhichDocument(Ask):
+    document_id: UUID = Field(description="From `search_invoices` or `list_review_items`")
+    skip: int = SKIP
+
+
+class InvoiceInFile(Part):
+    position: int = Field(description="Which invoice of the file, counted from 1")
+    invoice_id: UUID
+    pages: list[int]
+    invoice_number: Value
+    invoice_date: Value
+    supplier: Value
+    currency: Value
+    total: Value
+
+
+class DocumentSeen(Part):
+    document_id: UUID
+    filename: str
+    status: Literal["uploading", "processing", "done", "failed"]
+    page_count: int | None
+    problem: str | None = Field(description="Why it failed, or which part of it did")
+    waits_because: str | None = Field(description="Set while a daily limit holds it up")
+    not_read: list[str] = Field(description="Parts that may hold an invoice nobody has read")
+    questions_left: int = Field(
+        description="What a person should still check in the whole file. Nothing is asked while it "
+        "is being read"
+    )
+    invoice_count: int
+    invoices: list[InvoiceInFile]
+    open: str
+
+
+class DocumentAnswer(Answer):
+    next: Next | None
+    file_is_read: bool = Field(
+        description="False while pages are still being read. The invoices can then still change"
+    )
+    from_documents: DocumentSeen
+
+
+def get_document(owner: str, asked: WhichDocument) -> DocumentAnswer:
+    document = documents.get_document(asked.document_id, owner)
+    results = documents.get_results(asked.document_id, owner, 100, asked.skip)
+    with connect() as db:
+        missing = unread(db, document.id)
+    every = (
+        _in_file(document.id, position, invoice)
+        for position, invoice in enumerate(results.invoices, start=asked.skip + 1)
+    )
+    shown = fitting(every, MOST - 12_000)
+    after = asked.skip + len(shown)
+    return DocumentAnswer(
+        next=Next(skip=after) if after < results.count else None,
+        file_is_read=results.complete,
+        unconfirmed_values=unconfirmed(*shown),
+        from_documents=DocumentSeen(
+            document_id=document.id,
+            filename=cut(document.filename),
+            status=results.status,
+            page_count=document.page_count,
+            problem=document.error and cut(document.error),
+            waits_because=document.paused_why,
+            not_read=some(missing),
+            questions_left=document.to_review,
+            invoice_count=results.count,
+            invoices=shown,
+            open=Spot(document=document.id).link(),
+        ),
+    )
+
+
+def _in_file(document: UUID, position: int, invoice: InvoiceFound) -> InvoiceInFile:
+    spot = Spot(document=document, invoice=invoice.id)
+    names = ("invoice_number", "invoice_date", "supplier", "currency", "total")
+    return InvoiceInFile(
+        position=position,
+        invoice_id=invoice.id,
+        pages=list(invoice.pages),
+        **{name: spot.read(name, getattr(invoice, name)) for name in names},
+    )
+
+
+# --- get_invoice -----------------------------------------------------------------------------
+
+
+class WhichInvoice(Ask):
+    invoice_id: UUID = Field(description="From `search_invoices` or `get_document`")
+    skip_lines: int = SKIP
+
+
+class LineShown(Part):
+    line: int
+    description: Value
+    quantity: Value
+    unit_price: Value
+    amount: Value
+
+
+class OtherAmount(Part):
+    """An amount that the document prints beside the total. Nothing has confirmed it."""
+
+    kind: Literal["discount", "charge", "rounding"]
+    unconfirmed_value: str
+
+
+class InvoiceSeen(Part):
+    invoice_id: UUID
+    document_id: UUID
+    filename: str
+    pages: list[int] = Field(description="Empty for a spreadsheet")
+    invoice_number: Value
+    invoice_date: Value
+    supplier: Value
+    customer: Value
+    currency: Value
+    subtotal: Value
+    tax: Value
+    total: Value
+    other_amounts: list[OtherAmount]
+    doubts: list[str] = Field(
+        description="What is wrong with the invoice as a whole, such as a possible duplicate"
+    )
+    doubts_accepted: bool = Field(description="Whether a person looked at the doubts")
+    line_count: int
+    no_lines: Value | None = Field(description="Set when there are no lines, and says why")
+    lines: list[LineShown]
+
+
+class InvoiceAnswer(Answer):
+    next: LineNext | None
+    file_is_read: bool = Field(
+        description="False while pages are still being read. The invoice can then still change"
+    )
+    from_documents: InvoiceSeen
+
+
+def get_invoice(owner: str, asked: WhichInvoice) -> InvoiceAnswer:
+    with connect() as db, db.transaction():
+        # One moment for all of it, also while a worker is saving.
+        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+        document = load(
+            db, "documents", load(db, "invoices", asked.invoice_id, owner)["document_id"], owner
+        )
+        (invoice,) = found(db, document["id"], asked.invoice_id)
+    spot = Spot(document=document["id"], invoice=invoice.id)
+    lines = invoice.line_items if isinstance(invoice.line_items, tuple) else ()
+    head: dict[str, Any] = {
+        "invoice_id": invoice.id,
+        "document_id": document["id"],
+        "filename": cut(document["filename"]),
+        "pages": list(invoice.pages),
+        **{name: spot.read(name, getattr(invoice, name)) for name in HEADER},
+        "other_amounts": [
+            OtherAmount(kind=extra.kind, unconfirmed_value=cut(f"{extra.value:f}"))
+            for extra in invoice.extras
+        ],
+        "doubts": some(doubts(invoice)),
+        "doubts_accepted": invoice.decision is not None,
+        "line_count": len(lines),
+        "no_lines": spot.read(NO_LINES, invoice.line_items)
+        if isinstance(invoice.line_items, EmptyValue)
+        else None,
+    }
+    every = (
+        LineShown(line=at, **_line(spot, at, line))
+        for at, line in enumerate(lines[asked.skip_lines :], start=asked.skip_lines + 1)
+    )
+    shown = fitting(every, MOST - 1_500 - size(InvoiceSeen(**head, lines=[])))
+    after = asked.skip_lines + len(shown)
+    whole = InvoiceSeen(**head, lines=shown)
+    return InvoiceAnswer(
+        next=LineNext(skip_lines=after) if after < len(lines) else None,
+        file_is_read=document["status"] == "done",
+        unconfirmed_values=unconfirmed(whole) + len(whole.other_amounts),
+        from_documents=whole,
+    )
+
+
+def _line(spot: Spot, at: int, line: Any) -> dict[str, Value]:
+    here = spot.model_copy(update={"line": at})
+    return {name: here.read(name, getattr(line, name)) for name in LINE}
+
+
+# --- list_review_items -----------------------------------------------------------------------
+
+
+class WhichItems(Ask):
+    document_id: UUID | None = Field(default=None, description="Only this file. Null for all")
+    skip: int = SKIP
+
+
+class Item(Part):
+    """One question for a person."""
+
+    about: Literal["value", "lines_without_headings", "whole_invoice", "lost_correction"] = Field(
+        description="`lines_without_headings`: values whose column has no heading. "
+        "`whole_invoice`: doubts about the invoice itself. `lost_correction`: a person corrected "
+        "a value, and the file was read again and no longer has it"
+    )
+    document_id: UUID
+    filename: str
+    invoice_id: UUID | None
+    field: str
+    line: int | None
+    values: list[Value] = Field(description="Empty for a whole invoice")
+    values_not_shown: int = Field(description="How many more there are. `get_invoice` has them")
+    why: list[str]
+    open: str = Field(description="Where a person can answer it")
+
+
+class Items(Part):
+    items: list[Item]
+
+
+class ReviewAnswer(Answer):
+    next: Next | None
+    items_left: int = Field(description="How many there are in all")
+    files_being_read: int = Field(
+        description="Files that may have more once they are read. Until then nothing is asked"
+    )
+    from_documents: Items
+
+
+# Values of one joint question that are shown. A receipt can have hundreds.
+TOGETHER = 8
+AT_ONCE = 50
+
+
+def list_review_items(owner: str, asked: WhichItems) -> ReviewAnswer:
+    with connect() as db, db.transaction():
+        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+        if asked.document_id:
+            files = [load(db, "documents", asked.document_id, owner)]
+        else:
+            files = db.execute(
+                "SELECT id, filename, status FROM documents WHERE owner_id = %s", [owner]
+            ).fetchall()
+        names = {file["id"]: file["filename"] for file in files}
+        left = sum(progress.to_review(db, names).values())
+        rows = progress.questions(db, names, AT_ONCE, asked.skip)
+        items = fitting(_items(db, rows, names), MOST - 2_000)
+    after = asked.skip + len(items)
+    return ReviewAnswer(
+        next=Next(skip=after) if after < left else None,
+        items_left=left,
+        files_being_read=sum(file["status"] == "processing" for file in files),
+        unconfirmed_values=unconfirmed(*items),
+        from_documents=Items(items=items),
+    )
+
+
+def _items(db: Connection, rows: list[dict[str, Any]], names: dict[UUID, str]) -> Any:
+    """Loads each file only when its first question is needed."""
+    here: UUID | None = None
+    invoices: dict[UUID, InvoiceFound] = {}
+    gone: dict[UUID, LostCorrection] = {}
+    for row in rows:
+        document = row["document_id"]
+        if document != here:
+            here = document
+            invoices = {one.id: one for one in found(db, document)}
+            gone = {one.id: one for one in lost(db, document)}
+        if row["kind"] == "correction":
+            yield _lost_item(document, names[document], gone[row["correction_id"]])
+        else:
+            yield _item(row, names[document], invoices[row["invoice_id"]])
+
+
+def _item(row: dict[str, Any], filename: str, invoice: InvoiceFound) -> Item:
+    first = row["values"][0]
+    field, line = first["field"], first["line"]
+    spot = Spot(document=row["document_id"], invoice=invoice.id, line=line)
+    shown: dict[str, Any] = {
+        "document_id": row["document_id"],
+        "filename": cut(filename),
+        "invoice_id": invoice.id,
+        "field": field,
+        "line": line,
+        "values_not_shown": 0,
+        "open": spot.link(field),
+    }
+    if row["kind"] == "whole":
+        return Item(about="whole_invoice", values=[], why=some(doubts(invoice)), **shown)
+    values = [
+        spot.model_copy(update={"line": one["line"]}).read(
+            one["field"],
+            value_at(invoice, None if one["line"] is None else one["line"] - 1, one["field"]),
+        )
+        for one in row["values"][:TOGETHER]
+    ]
+    if row["kind"] == "value":
+        return Item(about="value", values=values, why=[], **shown)
+    shown["values_not_shown"] = len(row["values"]) - len(values)
+    why = ["The lines have no column headings that say what these values are"]
+    return Item(about="lines_without_headings", values=values, why=why, **shown)
+
+
+def _lost_item(document: UUID, filename: str, one: LostCorrection) -> Item:
+    spot = Spot(document=document)
+    place: PagePlace | CellPlace | None = None
+    if one.cell:
+        place = CellPlace(sheet=one.sheet, cell=one.cell)
+    elif one.page:
+        place = PagePlace(page=one.page, box=None)
+    return Item(
+        about="lost_correction",
+        document_id=document,
+        filename=cut(filename),
+        invoice_id=None,
+        field=one.field,
+        line=None,
+        values=[spot.value(one.field, one.value, "needs_review", None, place)],
+        values_not_shown=0,
+        why=["A person corrected this, and the file was read again. The value is no longer there"],
+        open=spot.link(),
+    )
+
+
+# --- compare_documents -----------------------------------------------------------------------
+
+
+class WhichTwo(Ask):
+    left_document_id: UUID
+    right_document_id: UUID
+    skip: int = SKIP
+    skip_lines: int = SKIP
+
+
+class Pair(Part):
+    field: str
+    left: Value | None
+    right: Value | None
+    why: str | None = Field(description="Why a person should look. Null for a certain difference")
+
+
+class SideInvoice(Part):
+    position: int
+    invoice_id: UUID
+    invoice_number: Value
+    invoice_date: Value
+    supplier: Value
+    total: Value
+
+
+class PairOfLines(Part):
+    status: Literal["different", "missing_left", "missing_right", "unsure"]
+    left: LineShown | None
+    right: LineShown | None
+    differences: list[Pair]
+    doubts: list[Pair]
+    reasons: list[str]
+    candidates: list[int] = Field(description="Lines of the other side that fit equally well")
+
+
+class PairOfInvoices(Part):
+    status: Literal["matched", "different", "missing_left", "missing_right", "unsure"] = Field(
+        description="`missing_left` is only in the right file, and `missing_right` only in the "
+        "left. `unsure` is a question for a person, and never a match"
+    )
+    left: SideInvoice | None
+    right: SideInvoice | None
+    differences: list[Pair]
+    doubts: list[Pair]
+    reasons: list[str]
+    notes: list[str]
+    not_compared: list[str] = Field(
+        description="Fields for which one of the files, a spreadsheet, has no column"
+    )
+    candidates: list[int] = Field(description="Invoices of the other side that fit equally well")
+    lines_compared: int
+    lines_to_look_at: int = Field(description="Lines that aren't the same and confirmed")
+    lines: list[PairOfLines] = Field(description="Those lines, or as many as fit")
+
+
+class ComparedFile(Part):
+    document_id: UUID
+    filename: str
+    not_read: list[str] = Field(
+        description="An invoice that seems to be missing may be in one of these parts"
+    )
+    open: str
+
+
+class Comparison(Part):
+    left: ComparedFile
+    right: ComparedFile
+    counts: compared.Counts
+    invoices: list[PairOfInvoices]
+
+
+class CompareAnswer(Answer):
+    next: Next | None
+    open: str = Field(description="The whole comparison on the website")
+    from_documents: Comparison
+
+
+def compare_documents(owner: str, asked: WhichTwo) -> CompareAnswer:
+    two = Two(left_document_id=asked.left_document_id, right_document_id=asked.right_document_id)
+    try:
+        answer = compare_files(two, owner, Response())
+    except HTTPException as error:
+        # Its message can hold the name of a file, which isn't ours to say.
+        if error.status_code == 409:
+            raise Refused(
+                "One of these files is still being read or couldn't be read, so they can't be "
+                "compared. `get_document` says how far each one is"
+            ) from error
+        if error.status_code == 422:
+            raise Refused("Choose two different files") from error
+        raise
+    with connect() as db:
+        spots = {
+            side: [
+                Spot(document=file.document_id, invoice=invoice)
+                for invoice, _ in revisions(db, file.document_id)
+            ]
+            for side, file in (("left", answer.left), ("right", answer.right))
+        }
+
+    def file(side: Any) -> ComparedFile:
+        return ComparedFile(
+            document_id=side.document_id,
+            filename=cut(side.filename),
+            not_read=some(side.unread),
+            open=Spot(document=side.document_id).link(),
+        )
+
+    head: dict[str, Any] = {
+        "left": file(answer.left),
+        "right": file(answer.right),
+        "counts": answer.counts,
+    }
+    room = MOST - 2_000 - size(Comparison(**head, invoices=[]))
+    left = answer.invoices[asked.skip :]
+    after = Next(skip=asked.skip)
+    shown: list[PairOfInvoices] = []
+    for at, one in enumerate(left):
+        skip_lines = asked.skip_lines if at == 0 else 0
+        whole = _entry(one, spots, skip_lines, room)
+        lines_after = skip_lines + len(whole.lines)
+        if shown and (size(whole) > room or lines_after < len(one.lines)):
+            break
+        shown.append(whole)
+        room -= size(whole) + 1
+        if lines_after < len(one.lines):
+            # Only the first one can be too long for an answer of its own.
+            after = Next(skip=asked.skip, skip_lines=lines_after)
+            break
+        after = Next(skip=asked.skip + at + 1)
+    is_all = after.skip >= len(answer.invoices)
+    site = Spot(document=answer.left.document_id).link().split("/documents?")[0]
+    return CompareAnswer(
+        next=None if is_all else after,
+        unconfirmed_values=unconfirmed(*shown),
+        open=f"{site}/compare?id={answer.id}",
+        from_documents=Comparison(**head, invoices=shown),
+    )
+
+
+type Spots = dict[str, list[Spot]]
+
+
+def _entry(
+    one: compared.ComparedInvoice, spots: Spots, skip_lines: int, room: int
+) -> PairOfInvoices:
+    # The comparison was just made, so its positions still point at these invoices.
+    left = spots["left"][one.left.position - 1] if one.left else None
+    right = spots["right"][one.right.position - 1] if one.right else None
+    entry = PairOfInvoices(
+        status=one.status,
+        left=_side(left, one.left),
+        right=_side(right, one.right),
+        differences=_pairs(left, right, one.differences),
+        doubts=_pairs(left, right, one.doubts),
+        reasons=some(one.reasons),
+        notes=some(one.notes),
+        not_compared=list(one.not_compared),
+        candidates=list(one.candidates),
+        lines_compared=one.lines_compared,
+        lines_to_look_at=len(one.lines),
+        lines=[],
+    )
+    lines = fitting(
+        (_lines(left, right, line) for line in one.lines[skip_lines:]), room - size(entry)
+    )
+    return entry.model_copy(update={"lines": lines})
+
+
+def _side(spot: Spot | None, seen: compared.InvoiceSeen | None) -> SideInvoice | None:
+    if spot is None or seen is None or spot.invoice is None:
+        return None
+    names = ("invoice_number", "invoice_date", "supplier", "total")
+    return SideInvoice(
+        position=seen.position,
+        invoice_id=spot.invoice,
+        **{name: _seen(spot, name, getattr(seen, name)) for name in names},
+    )
+
+
+def _lines(left: Spot | None, right: Spot | None, one: compared.ComparedLine) -> PairOfLines:
+    here = left and left.model_copy(update={"line": one.left and one.left.line})
+    there = right and right.model_copy(update={"line": one.right and one.right.line})
+
+    def side(spot: Spot | None, seen: compared.LineSeen | None) -> LineShown | None:
+        if spot is None or seen is None:
+            return None
+        return LineShown(
+            line=seen.line, **{name: _seen(spot, name, getattr(seen, name)) for name in LINE}
+        )
+
+    return PairOfLines(
+        status=one.status,
+        left=side(here, one.left),
+        right=side(there, one.right),
+        differences=_pairs(here, there, one.differences),
+        doubts=_pairs(here, there, one.doubts),
+        reasons=some(one.reasons),
+        candidates=list(one.candidates),
+    )
+
+
+def _pairs(left: Spot | None, right: Spot | None, findings: Any) -> list[Pair]:
+    return [
+        Pair(
+            field=one.field,
+            left=_seen(left, one.field, one.left) if left and one.left else None,
+            right=_seen(right, one.field, one.right) if right and one.right else None,
+            why=one.why and cut(one.why),
+        )
+        for one in findings
+    ]
+
+
+def _seen(spot: Spot, field: str, seen: compared.Seen) -> Value:
+    return spot.value(field, seen.value, seen.status, seen.reason, seen.place)
+
+
+# --- All of them -----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Tool:
+    name: str
+    title: str
+    description: str
+    asks: type[BaseModel]
+    answers: type[BaseModel]
+    run: Callable[[str, Any], Answer]
+
+
+TOOLS = {
+    tool.name: tool
+    for tool in (
+        Tool(
+            "search_invoices",
+            "Search invoices",
+            "Find this person's invoices by words, by what they are about, and by supplier, date, "
+            "total, currency or status. Without arguments, the newest come first. Use it to get "
+            "the `invoice_id` and `document_id` that the other tools need. An invoice whose total "
+            "or date couldn't be read is not found by a filter on it, so a search doesn't prove "
+            f"that something doesn't exist. {FACTS} {MORE}",
+            Search,
+            SearchAnswer,
+            search_invoices,
+        ),
+        Tool(
+            "get_document",
+            "Look at a file",
+            "How far one uploaded file has been read, which parts of it couldn't be read, and the "
+            "invoices in it with their main values. `get_invoice` has everything about one of "
+            f"them. {FACTS} {MORE}",
+            WhichDocument,
+            DocumentAnswer,
+            get_document,
+        ),
+        Tool(
+            "get_invoice",
+            "Look at an invoice",
+            "Every value of one invoice and its lines, each with its status and where it is in "
+            "the document. An ID stops working when the file is read again: search once more "
+            f"then. {FACTS} {MORE}",
+            WhichInvoice,
+            InvoiceAnswer,
+            get_invoice,
+        ),
+        Tool(
+            "list_review_items",
+            "List what a person should check",
+            "The questions that wait for a person, for one file or all of them, with the reason "
+            "for each and a link to answer it. You can't answer them: no tool approves or changes "
+            f"a value. {FACTS} {MORE}",
+            WhichItems,
+            ReviewAnswer,
+            list_review_items,
+        ),
+        Tool(
+            "compare_documents",
+            "Compare two files",
+            "What two uploaded files, such as a supplier's PDF and a spreadsheet, agree on and "
+            "what they don't. Only `matched` and `different` rest on confirmed values. `unsure` "
+            "is a question for a person: never call it a match or a difference. Both files must "
+            f"have been read. {FACTS} {MORE}",
+            WhichTwo,
+            CompareAnswer,
+            compare_documents,
+        ),
+    )
+}

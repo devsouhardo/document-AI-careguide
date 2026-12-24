@@ -89,7 +89,7 @@ test("the header fits every phone, also in a wide font", async ({ person, page }
   for (const spacing of ["normal", "0.1em"]) {
     // About a fifth wider than Arial, which is more than Verdana.
     await page.addStyleTag({ content: `* { letter-spacing: ${spacing} }` });
-    for (const width of [320, 360, 390, 412, 480, 481]) {
+    for (const width of [320, 360, 390, 412, 480, 576, 577]) {
       await page.setViewportSize({ width, height: 800 });
       const outside = await header.evaluate((element) => {
         const { left, right } = element.getBoundingClientRect();

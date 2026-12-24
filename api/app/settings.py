@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     pages_a_day_each: int = 200
     # How many searches by meaning one person can make in a day. Searching by words has no limit.
     searches_a_day_each: int = 200
+    # How many times a day one person's agents can call a tool, with all their keys together.
+    agent_calls_a_day_each: int = 2000
     # The Document AI processor that reads scans, as projects/.../locations/.../processors/...
     # Without it only pages with their own text can be read.
     ocr_processor: str = ""

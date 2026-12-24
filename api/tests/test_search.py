@@ -96,6 +96,7 @@ def test_every_result_says_why_and_where(db: Connection) -> None:
     keep(db)
 
     (paper,) = search(q="envelopes")["results"]
+    assert paper["matches"][0].pop("place")["page"] == 1
     assert paper["matches"] == [
         {
             "by": "words",
@@ -124,6 +125,8 @@ def test_every_value_has_its_status_and_nothing_is_made_up(db: Connection) -> No
 
     (cafe,) = search(q="corner cafe")["results"]
 
+    place = cafe["total"].pop("place")
+    assert (place["kind"], place["page"], place["box"] is None) == ("page", 5, False)
     assert cafe["total"] == {"value": "24.00", "status": "confirmed", "reason": None}
     assert cafe["supplier"]["status"] == "needs_review"
     assert cafe["currency"]["value"] is None

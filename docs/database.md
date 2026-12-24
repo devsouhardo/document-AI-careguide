@@ -29,6 +29,8 @@ Tests use their own databases, named `careguide_test_...`, which are rebuilt on 
 | `ai_calls` | Every AI request, and the replies that can be reused |
 | `sheets` | What became of each sheet of a spreadsheet, and the rows that weren't used |
 | `ocr_results` | Which pictures were already read, and by which document |
+| `access_keys` | The hash of each key that a person made for an [agent](mcp.md) |
+| `agent_calls` | Which tool an agent called and how that ended. It names no document |
 | `usage_counts` | How much of each free allowance is used. Shared by everyone, so it has no owner |
 | `ai_limits` | What each AI model may still be asked, and until when it is paused. No owner either |
 
@@ -46,6 +48,7 @@ The [result format](result-format.md) explains `kind`, `reason`, `status` and th
 
 ```mermaid
 erDiagram
+    access_keys ||--o{ agent_calls : key_id
     comparisons ||--o{ match_decisions : comparison_id
     corrections |o--o{ evidence : correction_id
     corrections |o--o{ invoices : correction_id
@@ -68,6 +71,24 @@ erDiagram
     invoices ||--o{ invoice_checks : invoice_id
     invoices ||--o{ line_items : invoice_id
     line_items |o--o{ evidence : line_item_id
+    access_keys {
+        uuid id
+        text owner_id
+        text name
+        text key_hash
+        text access
+        timestamp_with_time_zone created_at
+        timestamp_with_time_zone last_used_at
+        timestamp_with_time_zone cancelled_at
+    }
+    agent_calls {
+        bigint id
+        text owner_id
+        uuid key_id
+        text tool
+        text outcome
+        timestamp_with_time_zone created_at
+    }
     ai_calls {
         uuid id
         text owner_id

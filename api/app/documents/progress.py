@@ -1,11 +1,12 @@
 """How far a file has got: its pages, and how much is left for a person to check."""
 
 from collections.abc import Collection
-from typing import Any
+from typing import Any, LiteralString
 from uuid import UUID
 
 from app.db import Connection
 from app.jobs.queue import OPTIONAL
+from app.schema.result import HEADER, LINE
 
 
 def newest(db: Connection, owner: str, limit: int, before: UUID | None) -> list[dict[str, Any]]:
@@ -21,6 +22,37 @@ def newest(db: Connection, owner: str, limit: int, before: UUID | None) -> list[
     ).fetchall()
 
 
+# One row for each open value, for each invoice with a doubt about the whole, and for each
+# correction that no longer fits. Rows with the same `question` are asked about together.
+_OPEN: LiteralString = """
+    WITH found AS (
+        SELECT invoices.id, document_id, correction_id
+        FROM invoices JOIN documents ON documents.id = document_id
+        WHERE document_id = ANY(%(documents)s) AND status <> 'processing'
+    ), questions AS (
+        SELECT document_id, found.id AS invoice_id, NULL::uuid AS correction_id, field,
+            line_items.position AS line,
+            CASE WHEN line_item_id IS NOT NULL
+                AND (kind = 'printed' OR reason = 'not_printed')
+                AND EXISTS (SELECT 1 FROM check_results WHERE evidence_id = evidence.id
+                    AND name = 'layout' AND result = 'not_checked')
+                AND NOT EXISTS (SELECT 1 FROM check_results WHERE evidence_id = evidence.id
+                    AND result = 'fail')
+            THEN 'lines ' || found.id ELSE 'value ' || evidence.id END AS question
+        FROM found JOIN evidence ON evidence.invoice_id = found.id
+        LEFT JOIN line_items ON line_items.id = line_item_id
+        WHERE status = 'needs_review'
+        UNION ALL
+        SELECT document_id, id, NULL, 'checks', NULL, 'whole ' || id FROM found
+        WHERE correction_id IS NULL AND EXISTS (
+            SELECT 1 FROM invoice_checks WHERE invoice_id = found.id AND result = 'fail')
+        UNION ALL
+        SELECT document_id, NULL, id, field, NULL, 'correction ' || id FROM corrections
+        WHERE document_id = ANY(%(documents)s) AND NOT placed AND dismissed_at IS NULL
+    )
+"""
+
+
 def to_review(db: Connection, documents: Collection[UUID]) -> dict[UUID, int]:
     """How many questions wait for a person in each file: one for each value and for each invoice
     as a whole. Line values that are only open because the lines have no column headings are asked
@@ -32,35 +64,40 @@ def to_review(db: Connection, documents: Collection[UUID]) -> dict[UUID, int]:
     longer fits is a person's own, so it always counts.
     """
     rows = db.execute(
-        """
-        WITH found AS (
-            SELECT invoices.id, document_id, correction_id
-            FROM invoices JOIN documents ON documents.id = document_id
-            WHERE document_id = ANY(%(documents)s) AND status <> 'processing'
-        ), questions AS (
-            SELECT DISTINCT document_id,
-                CASE WHEN line_item_id IS NOT NULL
-                    AND (kind = 'printed' OR reason = 'not_printed')
-                    AND EXISTS (SELECT 1 FROM check_results WHERE evidence_id = evidence.id
-                        AND name = 'layout' AND result = 'not_checked')
-                    AND NOT EXISTS (SELECT 1 FROM check_results WHERE evidence_id = evidence.id
-                        AND result = 'fail')
-                THEN found.id ELSE evidence.id END AS question
-            FROM found JOIN evidence ON invoice_id = found.id
-            WHERE status = 'needs_review'
-            UNION ALL
-            SELECT document_id, NULL FROM found
-            WHERE correction_id IS NULL AND EXISTS (
-                SELECT 1 FROM invoice_checks WHERE invoice_id = found.id AND result = 'fail')
-            UNION ALL
-            SELECT document_id, NULL FROM corrections WHERE document_id = ANY(%(documents)s)
-                AND NOT placed AND dismissed_at IS NULL
-        )
-        SELECT document_id, count(*) AS questions FROM questions GROUP BY document_id
-        """,
+        f"{_OPEN} SELECT document_id, count(DISTINCT question) AS questions "  # noqa: S608
+        "FROM questions GROUP BY document_id",
         {"documents": list(documents)},
     ).fetchall()
     return dict.fromkeys(documents, 0) | {row["document_id"]: row["questions"] for row in rows}
+
+
+def questions(
+    db: Connection, documents: Collection[UUID], limit: int, skip: int
+) -> list[dict[str, Any]]:
+    """The same questions that `to_review` counts, in the order in which the website asks them,
+    the newest file first. `values` has the line and field of each value that one is about."""
+    return db.execute(
+        f"""
+        {_OPEN}
+        SELECT split_part(question, ' ', 1) AS kind, questions.document_id, invoice_id,
+            questions.correction_id,
+            json_agg(json_build_object('line', line, 'field', field)
+                ORDER BY line, array_position(%(fields)s, field)) AS values
+        FROM questions JOIN documents ON documents.id = questions.document_id
+        LEFT JOIN invoices ON invoices.id = invoice_id
+        GROUP BY question, questions.document_id, invoice_id, questions.correction_id,
+            documents.created_at, position
+        ORDER BY documents.created_at DESC, questions.document_id DESC, position NULLS FIRST,
+            min(line) NULLS FIRST, min(array_position(%(fields)s, field)), question
+        LIMIT %(limit)s OFFSET %(skip)s
+        """,  # noqa: S608 - only fixed texts are put in
+        {
+            "documents": list(documents),
+            "fields": ["checks", *HEADER, "line_items", *LINE],
+            "limit": limit,
+            "skip": skip,
+        },
+    ).fetchall()
 
 
 def pages(db: Connection, document: UUID) -> list[dict[str, Any]]:

@@ -6,6 +6,9 @@ import { useCallback } from "react";
 /** Where the API is. Fixed when the site is built, because the site is static files. */
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+/** Where a person's agents ask. */
+export const MCP_URL = `${API_URL}/mcp`;
+
 /** Calls the API as the signed-in person and returns its answer, or throws an `ApiError`. */
 export type Api = <T>(path: string, init?: RequestInit) => Promise<T>;
 

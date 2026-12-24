@@ -13,9 +13,10 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field
 
+from app import results as saved
 from app.db import Connection, connect
 from app.jobs.queue import EMBED
-from app.schema.result import CalendarDate, EmptyReason, ExactDecimal, Status
+from app.schema.result import CalendarDate, EmptyReason, ExactDecimal, Place, Status
 from app.search import embeddings
 
 SHOWN = ("invoice_number", "invoice_date", "supplier", "customer", "currency", "total")
@@ -86,6 +87,7 @@ class ShownValue(BaseModel):
     )
     status: Status = Field(description="Only a `confirmed` value may be taken as fact")
     reason: EmptyReason | None = Field(description="Why there is no printed value")
+    place: Place | None = Field(description="The page and box, or the sheet and cell")
 
 
 class Match(BaseModel):
@@ -96,6 +98,7 @@ class Match(BaseModel):
     line: int | None = Field(description="Which line, counted from 1, if they are on one")
     text: str | None
     status: Status | None = Field(description="Of the value the words are in. Null for a filename")
+    place: Place | None = Field(default=None, description="Where that value is")
 
 
 class Spot(BaseModel):
@@ -364,6 +367,7 @@ def _results(
                 line=line,
                 text=text,
                 status=evidence[id, line, field]["status"] if field != "filename" else None,
+                place=saved.place_of(evidence[id, line, field]) if field != "filename" else None,
             )
             for field, line, text in [*places][:MOST_REASONS]
         ]
@@ -383,6 +387,7 @@ def _results(
                     value=_written(invoice[name]),
                     status=evidence[id, None, name]["status"],
                     reason=evidence[id, None, name]["reason"],
+                    place=saved.place_of(evidence[id, None, name]),
                 )
                 for name in SHOWN
             },
