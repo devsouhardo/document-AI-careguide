@@ -12,6 +12,19 @@ Under **Compare**, `supplier-invoices.pdf` and `ledger.xlsx` differ in one total
 
 [How it is built](docs/architecture.md) has the diagrams, the reasons for the main choices, what was tested and what wasn't. [Use of AI](docs/ai.md) has the prompts, the AI that helped to build it and credit for the data. All other pages are in [`docs/`](docs/README.md).
 
+## How well it works
+
+30 documents that it had never seen were [read once](evals/report.md) by the whole system with live AI:
+
+| | |
+| --- | --- |
+| Right values | 541 of 648 (83%) |
+| Wrong, and nobody was asked | 1 of the 81 values that weren't flagged |
+| Sent to a person | 567 of 648 (88%), most of them right |
+| Invented | 1, which was flagged |
+
+So it rarely misleads, and it asks too much to save much work yet. Amounts on photos of receipts are the weakest part. [What was tested, and what wasn't](docs/architecture.md#what-was-tested) lists the other measurements.
+
 ## Start
 
 You need [Docker](https://docs.docker.com/get-docker/), [uv](https://docs.astral.sh/uv/), [Node 24+](https://nodejs.org/), [pnpm](https://pnpm.io/installation) and `make`. uv downloads the right Python for you.

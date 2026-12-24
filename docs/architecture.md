@@ -81,7 +81,7 @@ Tests run on every push, and a deployment waits for them. Measurements are run b
 
 | Question | Answer | Where |
 | --- | --- | --- |
-| How well does it read documents it has never seen? | The final evaluation, with counts and ranges | [`evals/report.md`](../evals/report.md) |
+| How well does it read documents it has never seen? | 30 files, read once: 83% of the values right, 1 silent error, and 88% sent to a person | [`evals/report.md`](../evals/report.md) |
 | Do the checks notice a wrong value? | Mistakes planted in correct readings, and counted | [`evals/planted/`](../evals/planted/REPORT.md) |
 | Are the pages of a mixed file joined correctly? | 500 mixed files with 1,689 invoices | [`evals/grouping/`](../evals/grouping/README.md) |
 | Does a comparison find every difference? | Differences planted between files, and counted | [`evals/comparisons/`](../evals/comparisons/REPORT.md) |
