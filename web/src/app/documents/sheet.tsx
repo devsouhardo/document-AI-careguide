@@ -10,6 +10,7 @@ import { Morph } from "@/components/morph";
 import { count, day, describe, type StoredDocument } from "@/lib/documents";
 import { usePicture } from "@/lib/use-picture";
 
+import { Dot } from "../result/dot";
 import { groupOf } from "./groups";
 
 /** What every sheet of paper on the desk looks like. */
@@ -60,7 +61,8 @@ export function Sheet({ document, ref }: { document: StoredDocument; ref?: Ref<H
           {isShort ? <Morph>{describe(document)}</Morph> : describe(document)}
         </span>
         {left > 0 && (
-          <span className="absolute top-5 -right-1.5 rounded-l-sm rounded-r-md bg-brand py-1 pr-2.5 pl-2 text-xs font-semibold text-brand-foreground shadow-sm transition-transform duration-250 ease-out group-hover:-translate-y-1">
+          <span className="absolute top-5 -right-1.5 flex items-center gap-1.5 rounded-md bg-card py-1 pr-2.5 pl-2 text-xs font-semibold text-foreground shadow-sheet transition-transform duration-250 ease-out group-hover:-translate-y-1">
+            <Dot />
             {count(left, "question")}
           </span>
         )}

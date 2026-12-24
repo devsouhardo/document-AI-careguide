@@ -93,7 +93,7 @@ test("fix the wrong total by keyboard, and find it saved after a reload", async 
   });
 
   await person.step("the results have it too", async () => {
-    await page.getByRole("link", { name: "sample.pdf" }).click();
+    await page.getByRole("link", { name: "Back to the file" }).first().click();
     await openPage(page, 5);
     await expect(invoice(page, 4)).toContainText("Total24.00");
     await expect(invoice(page, 4)).not.toContainText("26.00");
@@ -124,7 +124,7 @@ test("retry a failed page without losing a correction", async ({ person, page })
 
   await person.step("correct a value on page 5", async () => {
     await fixTheTotal(page);
-    await page.getByRole("link", { name: "sample.pdf" }).click();
+    await page.getByRole("link", { name: "Back to the file" }).first().click();
   });
 
   const retry = page.getByRole("button", { name: "Retry page 2" });

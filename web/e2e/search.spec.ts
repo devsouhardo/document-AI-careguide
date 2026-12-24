@@ -40,7 +40,7 @@ test("find an invoice, open it at its page, and correct it", async ({ person, pa
     await page.goto("/search");
     await find("cedar");
     await results.getByRole("link").click();
-    await expect(page.locator("[role=group]").getByRole("heading")).toHaveText("Supplier");
+    await expect(page.locator("[role=group]").getByRole("heading", { level: 2 })).toHaveText(/supplier/i);
     await expect(page.getByRole("img", { name: /^Page 4 of the file/ })).toBeVisible();
     await expect(page.getByTestId("mark")).toBeInViewport();
   });
@@ -49,7 +49,7 @@ test("find an invoice, open it at its page, and correct it", async ({ person, pa
     await page.keyboard.press("f");
     await page.getByLabel("The right value").fill("Maple Plumbing");
     await page.keyboard.press("Enter");
-    await expect(page.locator("[role=group]").getByRole("heading")).not.toHaveText("Supplier");
+    await expect(page.locator("[role=group]").getByRole("heading", { level: 2 })).not.toHaveText(/supplier/i);
     await page.getByRole("link", { name: "Search", exact: true }).click();
     await find("cedar");
     await expect(results.getByRole("status")).toHaveText("0 invoices");

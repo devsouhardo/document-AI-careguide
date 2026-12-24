@@ -68,7 +68,7 @@ export function Paper({
             // Drawn again for every value.
             key={`${box.left} ${box.top}`}
             ref={mark}
-            className="mark rounded-xs bg-brand/45 outline-1 outline-offset-2 outline-[#7a5a00]/70"
+            className="mark"
             data-testid="mark"
             style={{
               left: percent(box.left),

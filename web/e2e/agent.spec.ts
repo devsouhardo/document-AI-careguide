@@ -81,7 +81,7 @@ test("an agent uploads and suggests, and the person accepts by keyboard", async 
   const suggested = page.getByRole("region", { name: /^Suggested by an agent/ });
   const before = Number((await left(page).textContent())?.match(/\d+/)?.[0]);
   await person.step("the suggestion", async () => {
-    await expect(question(page).getByRole("heading", { name: "Total" })).toBeVisible();
+    await expect(question(page).getByRole("heading", { name: "Is this the right total?" })).toBeVisible();
     await expect(question(page)).toBeFocused();
     await expect(suggested).toContainText("with your key “Laptop”");
     // Whatever it says, it is only text.
@@ -96,7 +96,7 @@ test("an agent uploads and suggests, and the person accepts by keyboard", async 
   // Enter alone does nothing, and the first button is the usual answer.
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
-  await expect(question(page).getByRole("button", { name: /^Accept/ })).toBeFocused();
+  await expect(question(page).getByRole("button", { name: /^Yes/ })).toBeFocused();
   await expect(left(page)).toHaveText(`${before} questions left`);
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
@@ -155,6 +155,6 @@ test("a suggestion for one of many values, dismissed by keyboard", async ({ pers
   await person.step("dismissed", () => isUsable(page));
 
   await page.goto(open);
-  await expect(question(page).getByRole("heading")).toHaveText("Quantity");
+  await expect(question(page).getByRole("heading", { level: 2 })).toHaveText("Is this the right quantity?");
   await expect(page.getByRole("region", { name: /^Suggested by/ })).toHaveCount(0);
 });

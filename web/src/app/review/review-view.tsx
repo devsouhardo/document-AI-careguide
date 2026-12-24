@@ -1,9 +1,11 @@
 "use client";
 
+import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { buttonVariants } from "@/components/ui/button";
 import { ApiError, sayWhy, useApi } from "@/lib/api";
 import {
   count,
@@ -219,11 +221,18 @@ function Questions({
 
   return (
     <>
-      <div className="where">
-        <h1>
-          <Link href={`/documents?id=${file.id}`}>{file.filename}</Link>
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Link
+          href={`/documents?id=${file.id}`}
+          className={buttonVariants({ variant: "outline", className: "pl-2.5" })}
+        >
+          <ChevronLeft aria-hidden="true" className="size-4" />
+          Back to the file
+        </Link>
+        <h1 className="m-0 min-w-0 flex-1 truncate text-base font-semibold" title={file.filename}>
+          {file.filename}
         </h1>
-        <span role="status">
+        <span role="status" className="text-sm text-muted-foreground tabular-nums max-sm:basis-full">
           {[
             open > 0 ? `${count(open, "question")} left` : !waits && "Nothing left to check",
             waits && (file.paused_until ? describe(file) : "The file is still being read"),
@@ -244,6 +253,7 @@ function Questions({
           <Question
             key={shown?.as}
             item={item}
+            documentId={file.id}
             busy={busy}
             problem={problem}
             accept={() => answer(item, { action: "accept" })}

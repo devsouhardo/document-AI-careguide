@@ -79,10 +79,10 @@
     --accent: var(--ink);
     --press: light-dark(#1c1c1c, #f0f0f0);
     --on-press: light-dark(#fff, #171717);
-    /* The highlighter. It marks where a person is needed, and nothing else. */
+    /* The highlighter. Only for the logo, because it shouts wherever there is something to read. */
     --brand: #ffd84a;
     --on-brand: #171717;
-    /* The same, but quiet: for a page full of values, where the highlighter would shout. */
+    /* Marks where a person is needed, and nothing else. */
     --attention: light-dark(#946200, #d9b45f);
     /* The others only say how something is: as text, and brighter where nothing has to be read. */
     --good: light-dark(#08734f, #5fdcae);
