@@ -176,7 +176,8 @@ def load(db: Connection, document: UUID, only: UUID | None = None) -> DocumentRe
         row.pop("id"): row
         for row in db.execute(
             "SELECT id, old_value AS before, created_by AS by, created_at AS at, "
-            "because_of "
+            "because_of, "
+            "(SELECT name FROM access_keys WHERE id = suggested_by) AS suggested_by "
             "FROM corrections WHERE document_id = %s",
             [document],
         ).fetchall()

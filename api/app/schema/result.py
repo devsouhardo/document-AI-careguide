@@ -130,6 +130,12 @@ class Decision(Model):
     before: str | None = Field(description="What had been read. Null when nothing was")
     by: str
     at: AwareDatetime
+    suggested_by: str | None = Field(
+        default=None,
+        exclude_if=lambda name: name is None,
+        description="The name of the access key whose agent had suggested the value. Left out when "
+        "the person found it themselves",
+    )
     because_of: UUID | None = Field(
         default=None,
         exclude_if=lambda answer: answer is None,

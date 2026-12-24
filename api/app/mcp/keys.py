@@ -46,7 +46,9 @@ class NewKey(BaseModel):
 class AccessKey(BaseModel):
     id: UUID
     name: str
-    access: Access = Field(description="`full` allows nothing more yet")
+    access: Access = Field(
+        description="`full` can also upload files and suggest corrections. Neither can approve"
+    )
     created_at: datetime
     last_used_at: datetime | None
 
@@ -101,7 +103,8 @@ def make_key(new: NewKey, owner: Owner) -> MadeKey:
 
 @router.delete("/agent-keys/{key_id}", status_code=204)
 def cancel_key(key_id: UUID, owner: Owner) -> Response:
-    """It stops working at once, for good. Cancelling it again changes nothing."""
+    """It stops working at once, for good, and what its agent suggested isn't shown any more.
+    Cancelling it again changes nothing."""
     with connect() as db:
         load(db, "access_keys", key_id, owner)
         db.execute(

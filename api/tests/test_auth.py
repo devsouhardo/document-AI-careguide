@@ -105,6 +105,16 @@ def add_lost_correction(db: Connection, owner: str) -> UUID:
     return UUID(str(row["id"]))
 
 
+def add_suggestion(db: Connection, owner: str) -> UUID:
+    row = db.execute(
+        "INSERT INTO suggestions (owner_id, invoice_id, field, value, reason, key_id) "
+        "VALUES (%s, %s, 'tax', '1.00', 'It says so', %s) RETURNING id",
+        [owner, add_invoice(db, owner), add_key(db, owner)],
+    ).fetchone()
+    assert row
+    return UUID(str(row["id"]))
+
+
 def add_comparison(db: Connection, owner: str) -> UUID:
     two = add_finished_document(db, owner), add_finished_document(db, owner)
     return store.make(db, owner, *two)[0]
@@ -146,6 +156,7 @@ PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
     ("PATCH", "/invoices/{invoice_id}"): add_invoice,
     ("POST", "/invoices/{invoice_id}/accept"): add_receipt,
     ("DELETE", "/corrections/{correction_id}"): add_lost_correction,
+    ("DELETE", "/suggestions/{suggestion_id}"): add_suggestion,
     # Its two files are named in the body. test_comparisons.py tries those of someone else.
     ("POST", "/comparisons"): None,
     ("GET", "/comparisons/{comparison_id}"): add_comparison,

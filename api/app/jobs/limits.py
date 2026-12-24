@@ -98,6 +98,15 @@ def take_file(db: Connection, owner_id: str) -> str | None:
     return f"You've reached today's limit of {most} files. Upload it tomorrow"
 
 
+def take_suggestion(db: Connection, owner_id: str) -> str | None:
+    """Count one suggestion of this person's agents, or say why there can't be more today."""
+    most, at = get_settings().suggestions_a_day_each, now()
+    if _reserve(db, f"suggestions:{owner_id}", day(at), most):
+        return None
+    again = f"{tomorrow(at):%Y-%m-%d %H:%M} UTC"
+    return f"This person's agents have made today's {most} suggestions. They can go on at {again}"
+
+
 def take_call(model: str) -> datetime:
     """Count one request to this model before it is sent, or raise `Paused`. Returns the time
     it is counted at."""

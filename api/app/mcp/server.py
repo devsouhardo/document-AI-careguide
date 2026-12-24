@@ -55,7 +55,8 @@ FAILED = "Something went wrong. Try again"
 INSTRUCTIONS = (
     "Careguide reads invoices and receipts, checks every value, and asks a person about what it "
     "couldn't confirm. These tools show one person's own files. They can't approve or change "
-    f"a value. {NOTICE}"
+    "a value. With a key that has full access, you can also upload a file and suggest a "
+    f"correction, which that person then accepts or dismisses. {NOTICE}"
 )
 
 
@@ -160,8 +161,8 @@ async def _list(context: Context, asked: PaginatedRequestParams | None) -> ListT
                 annotations=ToolAnnotations(
                     read_only_hint=not tool.saves,
                     destructive_hint=False,
-                    idempotent_hint=True,
-                    open_world_hint=False,
+                    idempotent_hint=tool.repeats,
+                    open_world_hint=tool.reaches_out,
                 ),
             )
             for tool in TOOLS.values()
@@ -214,8 +215,13 @@ def _answer(
     tool = TOOLS.get(name)
     if tool is None:
         return "wrong_input", None
+    if tool.needs_full and who.access != "full":
+        return "refused", _problem(
+            f"This key can only read, and `{name}` needs one with full access. The person can make "
+            f"one at {get_settings().site_origin}/connect"
+        )
     try:
-        answer = tool.run(who.owner, tool.asks.model_validate(arguments))
+        answer = tool.run(who, tool.asks.model_validate(arguments))
         # The one place that every text from a document goes through.
         shown = hidden.replace_all(answer.model_dump(mode="json"))
         text = json.dumps(shown, ensure_ascii=False, separators=(",", ":"))

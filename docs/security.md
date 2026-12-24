@@ -14,6 +14,9 @@ What the app protects, how, and which test proves it. Each of these tests fails 
 | `/mcp` is the one address that takes no token of the website. A person's [agents](mcp.md) call it from outside a browser with an access key, which opens nothing else and can't make keys | `test_only_a_working_key_gets_in` and `test_a_key_cannot_make_or_cancel_keys` in `test_mcp.py` |
 | The database has only the hash of a key. A cancelled key fails on the next call | `test_a_key_is_shown_once_and_only_its_hash_is_kept` and `test_a_cancelled_key_stops_on_the_next_call`, there too |
 | An agent can't approve or change a value, whatever a document tells it. Accepting one supplier for several invoices is only for the website | `test_no_tool_approves_or_changes_a_value` and `test_text_for_the_ai_stays_data`, there too |
+| A read-only key can't upload or suggest | `test_a_read_only_key_is_refused` in [`test_suggestions.py`](../api/tests/test_suggestions.py) |
+| What an agent suggests changes nothing until a person accepts exactly that, and the person is recorded | `test_a_suggestion_changes_nothing`, `test_only_what_the_person_saw_can_be_accepted` and `test_accepting_records_the_person_and_the_key`, there too |
+| The upload link that an agent gets isn't logged or kept | `test_the_link_is_in_the_answer_and_nowhere_else`, there too |
 | Text that nobody can see in a document is shown to the agent as `�` | `test_what_nobody_can_see_is_shown`, there too |
 | An upload link stores one new file, of one size and type, within 15 minutes | `test_the_link_is_for_one_file_size_and_type_for_a_short_time` in [`test_uploads.py`](../api/tests/test_uploads.py) |
 | A link to the picture of a page works for 15 minutes, and only its owner can get one | `test_a_page_has_a_picture_that_fits_its_boxes` in [`test_documents.py`](../api/tests/test_documents.py) |
@@ -24,6 +27,7 @@ What the app protects, how, and which test proves it. Each of these tests fails 
 | --- | --- | --- |
 | Requests in a minute for each person | 300 in each API process. The website waits and sends the request again by itself. The person's agents count too | `test_one_person_can_only_send_so_many_requests_a_minute` in `test_auth.py`, and `test_the_requests_of_a_minute_count_together_with_the_website` in `test_mcp.py` |
 | Calls of tools in a day for all agents of a person | 2,000 | `test_all_keys_of_a_person_share_one_limit` and `test_an_agent_that_goes_on_and_on_cannot_fill_the_history` in `test_mcp.py` |
+| Corrections that those agents suggest | 3 for each value, 50 waiting in a file, 200 in a day | `test_one_value_can_have_only_so_many`, `test_one_file_can_have_only_so_many` and `test_a_person_gets_only_so_many_in_a_day` in `test_suggestions.py` |
 | Wrong access keys in a minute from one address | 20 different ones in each API process | `test_wrong_keys_do_not_keep_the_database_awake` in `test_mcp.py` |
 | Uploads in a day for each person | 100, at most 20 at once, 50 MB each | `test_one_person_can_only_upload_so_many_files_a_day` and `test_files_that_cannot_be_taken_say_why_without_stopping_the_rest` in `test_uploads.py` |
 | Pages read in a day for each person | 200 | `test_a_persons_own_limit_stops_only_their_files` in [`test_limits.py`](../api/tests/test_limits.py) |
@@ -49,7 +53,7 @@ There is no export to a spreadsheet yet. One that is added must keep a value suc
 
 Files are deleted for good **7 days** after their upload (`files_kept_days`), or when their owner presses "Delete this file". Both go through [`app/documents/deletion.py`](../api/app/documents/deletion.py):
 
-1. In one transaction, the document leaves the database with everything that points at it: text, results, evidence, corrections, comparisons and their decisions, saved AI replies, vectors, tasks and history. Its ID goes into `deletions`. From here on nobody can open it.
+1. In one transaction, the document leaves the database with everything that points at it: text, results, evidence, corrections, suggestions, comparisons and their decisions, saved AI replies, vectors, tasks and history. Its ID goes into `deletions`. From here on nobody can open it.
 2. A worker empties the file's folder in storage. It holds the file itself, the pictures and words of its pages, and what OCR said. If that fails or the worker stops, the ID is still there and the next worker tries again.
 3. After a day the folder is emptied once more, because an upload link or a stopped worker could still have put something there. Then the ID goes too.
 
@@ -88,6 +92,7 @@ CI stops a deployment when it finds a secret anywhere in the git history (`make 
 - **Cloud Run's request logs.** Google keeps them for [30 days by default](https://docs.cloud.google.com/logging/quotas). They hold the address of every request with the IDs in it, the time, the person's IP address and their browser. We don't control what is in them. Searches made before the search became a `POST` are in there until they expire.
 - **The website's address.** The search page keeps the words in its own address, so that a search can be reloaded and shared. They are in the browser's history, and reach Cloudflare when the page is opened or reloaded with them.
 - **A link is for whoever has it.** Somebody who gets a copied link to a picture can open it for up to 15 minutes, or until the file is deleted.
+- **A document can still mislead an agent into a bad suggestion.** It arrives marked as an agent's, never as an answer, and the person has the page beside it. A person who accepts without looking isn't protected.
 - **Text can still mislead the AI.** Keeping it apart from our instructions makes that harder, not impossible. What protects a result are the [checks](extraction.md) and the person who answers the questions.
 - **No scan for viruses.** The kind of a file is checked and it is opened with limits, but nobody looks for malware in it.
 - **People with access to our accounts** at Google Cloud, Neon, Clerk or Doppler can read what is there. We don't encrypt files ourselves.

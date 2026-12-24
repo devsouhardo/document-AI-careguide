@@ -1,12 +1,16 @@
 """The tests run against a real database of their own, rebuilt from the migrations."""
 
 import os
+import socket
+import threading
+import time
 from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any
 
 import psycopg
 import pytest
+import uvicorn
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
@@ -108,3 +112,22 @@ def db() -> Iterator[Connection]:
 def empty_database() -> Iterator[str]:
     yield rebuild(f"{NAME}_migrations")
     drop(f"{NAME}_migrations")
+
+
+@pytest.fixture(scope="module")
+def server() -> Iterator[str]:
+    """The whole API on a port of its own, for agents. Returns where they ask."""
+    from app.main import app
+
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+    running = uvicorn.Server(uvicorn.Config(app, port=port, log_level="warning", ws="none"))
+    thread = threading.Thread(target=running.run)
+    thread.start()
+    while not running.started:
+        assert thread.is_alive()
+        time.sleep(0.01)
+    yield f"http://127.0.0.1:{port}/mcp"
+    running.should_exit = True
+    thread.join()

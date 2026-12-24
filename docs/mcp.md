@@ -1,6 +1,6 @@
 # Agents
 
-An AI agent such as Claude Code or Cursor can search and compare a person's files at `/mcp`, with the [Model Context Protocol](https://modelcontextprotocol.io). The person makes a key on the website's page `/connect`, which also has the setup for both agents.
+An AI agent such as Claude Code or Cursor can search and compare a person's files at `/mcp`, upload new ones and suggest corrections, with the [Model Context Protocol](https://modelcontextprotocol.io). The person makes a key on the website's page `/connect`, which also has the setup for both agents.
 
 ## Tools
 
@@ -11,10 +11,51 @@ An AI agent such as Claude Code or Cursor can search and compare a person's file
 | `get_invoice` | One invoice with its lines and doubts | the results of the file |
 | `list_review_items` | What a person should still check, in one file or all | the review page |
 | `compare_documents` | The differences between two files | `POST /comparisons` |
+| `start_upload` | A private link for one new file, and then that it is being read. Needs a full key | `POST /documents` and its `complete` |
+| `suggest_correction` | That a suggestion now waits for a person. Needs a full key | Nothing. A person doesn't need it |
 
-Each one in [`tools.py`](../api/app/mcp/tools.py) calls the functions behind the website's own endpoints, so the answers and a person's limits are the same. **No tool can approve or change a value**, also not [one supplier for several invoices](corrections.md#the-same-supplier-on-several-invoices). A test tries every tool while the database refuses each write to a value.
+Each one in [`tools.py`](../api/app/mcp/tools.py) calls the functions behind the website's own endpoints, so the answers and a person's limits are the same. **No tool can approve or change a value, clear a flag or delete anything.** That includes [one supplier for several invoices](corrections.md#the-same-supplier-on-several-invoices). `test_no_tool_approves_or_changes_a_value` tries every tool that the server lists while the database refuses each write to a value. It fails when a new tool isn't tried there.
 
-`compare_documents` saves its comparison, as the website does, so it is the only tool that isn't marked as read-only (`readOnlyHint`). It overwrites nothing. Asking again for the same unchanged files gives the saved one. A read-only key can use it, because it changes nothing that was read.
+`compare_documents` saves its comparison, as the website does. It overwrites nothing, and asking again for the same unchanged files gives the saved one. A read-only key can use it, because it changes nothing that was read.
+
+What each tool says about itself (`annotations`) helps a client decide when to ask first:
+
+| | `readOnlyHint` | `idempotentHint` | `openWorldHint` |
+| --- | --- | --- | --- |
+| The first four | yes | yes | no |
+| `compare_documents`, `suggest_correction` | no | yes | no |
+| `start_upload` | no | no, the second call starts the reading | yes, Google's AI reads the file |
+
+None is destructive.
+
+## Uploading
+
+A file never goes through `/mcp`. The agent calls `start_upload` twice with the same name, size and SHA-256:
+
+1. The first answer has a link, with a finished `curl` command. The agent runs it as it is, in the file's folder. The name is in it already, quoted for the shell, because a file's name can hold commands and whoever sent the file chose it.
+2. The second call checks what arrived, exactly as the [website's `complete`](uploads.md), and starts the reading. If the file hasn't arrived, the answer is a link again. So an agent can't take a file for uploaded that isn't, and gets a new link when 15 minutes are over.
+
+There is no second tool for this and no ID to remember. After that, `get_document` says how far the file is.
+
+This suits agents that can run commands where the file is, such as Claude Code and Cursor. They work out the size and hash there too. An agent without a shell or a way to send a `PUT` can't upload.
+
+- **The limits are those of the website**, and shared with it: kinds, 50 MB, 100 files a day, no file twice, and a link that stores one new file of exactly this size and type.
+- **The warning is that of the upload box**, in the tool's description and in each answer: Google's free AI reads the files and people may see them, so no private documents, and when a file is deleted.
+- **The link is a secret.** It is only in the answer. It isn't logged or kept, and the answer tells the agent not to show it. An agent's own program may still keep what it was told, and the link then works for up to 15 minutes, to store that one file.
+
+## Suggesting a correction
+
+`suggest_correction` takes one value (`invoice_id`, `field`, `line`), what it should be, a reason, and the `revision` that `get_invoice` gave. It adds a row to `suggestions` and changes nothing else: not the value, its status, a check, `to_review`, the revision, a comparison or the search. [corrections.md](corrections.md#suggestions-of-agents) says what becomes of it.
+
+These are refused, with the reason:
+
+- **A confirmed value**, whether checks or a person confirmed it. A suggestion there would ask about something that is settled. An agent that finds a mistake in one tells the person, who can change it.
+- What was read already. Agreeing would look like approving.
+- An invoice that has changed since the agent looked, or whose file is being read.
+- What the field can't hold. It is understood [as a person's own correction is](corrections.md), and an amount must be text, so it stays exact.
+- A value with a character that nobody can see. In a reason, each becomes `�`. A reason has at most 300 characters.
+
+**An agent can't flood the review.** The same suggestion again is joined with the first one, from any key. One that the person dismissed isn't taken again. A value can have 3 different ones, 50 can wait in a file, and a person's agents can make 200 in a day (`suggestions_a_day_each`). **Cancelling a key takes away everything it suggested** that wasn't accepted, so one click ends a flood. A new key can suggest it again.
 
 ## What an answer says
 
@@ -35,7 +76,7 @@ Each one in [`tools.py`](../api/app/mcp/tools.py) calls the functions behind the
 - A key is `cgk_` and 192 random bits. It is shown once. The database has only its SHA-256 hash, which is enough because a random key can't be guessed from it.
 - The hash is what gets looked up, so the time an answer takes says nothing about the key.
 - That a key works is never remembered: every call looks it up again. A cancelled one gets `401` on the next call.
-- A person has at most 10. `full` allows no more than `read_only` until there are tools that upload or suggest (#49).
+- A person has at most 10. A `read_only` key can look, search and compare. A `full` one can also upload and suggest. When a read-only key tries, the answer says so and where to make another, and the history shows it as refused.
 - `make secrets` finds a key that was committed.
 - Nobody can guess 192 bits, but a stranger's tries could keep the database awake. One with the wrong shape never reaches it, and neither does one that was wrong before. An address can try 20 other wrong keys a minute in each process, and then gets `429`. A key that worked in this process is never held back. A good key that is new to the process can have to wait up to a minute, if someone at the same address is trying keys. Someone with very many addresses isn't stopped.
 
@@ -55,6 +96,7 @@ The official Python SDK, `mcp`, speaks the protocol over streamable HTTP. It ser
 
 ## Adding a tool
 
-1. Write a function in `tools.py` that takes the owner and a model of its arguments, and calls what the website calls. Put what comes from files inside `from_documents`, and make values with `Spot`, so that their status, place and reason come along. Set `saves` if it writes anything.
-2. Add it to `TOOLS`. Its description must say that only `confirmed` values are facts.
-3. Test its answer, wrong input and another person's document in [`test_mcp.py`](../api/tests/test_mcp.py), which asks through the SDK's own client over HTTP.
+1. Write a function in `tools.py` that takes the owner and a model of its arguments, and calls what the website calls. Put what comes from files inside `from_documents`, and make values with `Spot`, so that their status, place and reason come along. Set `saves` if it writes anything, and `needs_full` if a read-only key shouldn't have it.
+2. Add it to `TOOLS`. If it shows values, its description must say that only `confirmed` ones are facts.
+3. Add it to the tries in `test_no_tool_approves_or_changes_a_value`, which fails until then.
+4. Test its answer, wrong input and another person's document in [`test_mcp.py`](../api/tests/test_mcp.py), which asks through the SDK's own client over HTTP.

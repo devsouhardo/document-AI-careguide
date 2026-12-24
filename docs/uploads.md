@@ -9,6 +9,8 @@ Files go from the browser straight to the private bucket. The API never carries 
 
 `GET /documents/{id}` then gives the status until it is `done` or `failed`.
 
+An [agent](mcp.md#uploading) with a full key does the same through one tool.
+
 ## What a link allows
 
 One new file, of exactly the promised size and type, for 15 minutes. Google refuses anything else, and refuses a second upload once the file exists. Only the owner can complete it.

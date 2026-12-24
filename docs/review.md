@@ -9,6 +9,7 @@
 - **The reason** is the detail of each failed check, such as "The lines add up to 24.00, not 26.00". When two readings disagree, that detail has both.
 - **The spot.** `GET /documents/{id}/pages/{n}/image` gives a link to the page's picture that works for 15 minutes. The mark is drawn from the value's `box`, which is in fractions of that same picture, so it also fits scans that were straightened and pages that are stored sideways. Without a box the whole page is shown and the reason said; a spot is never guessed. For a spreadsheet, the row is shown with its cell marked.
 - **An address can name one value**, as `invoice`, `field` and `line`. The page then opens there. The [search](search.md) links to it that way.
+- **What an agent suggests** is below the answers, marked with the name of its key: what was read, what it would put there and why. Its words are shown as plain text. "Use this instead" makes it a [correction by the person](corrections.md#suggestions-of-agents), and "Dismiss" takes it away and leaves the question. In a joint question, it only says for which value there is a suggestion. Choosing that value shows it alone, so nobody accepts it for the others.
 - **Answers** go to [`PATCH /invoices/{id}`](corrections.md). The invoice that comes back has been checked again, so fixing one value can settle others. If someone changed it in the meantime, the page shows it as it is now and asks again.
 
 ## Keys
@@ -19,4 +20,6 @@
 | F | Fix. Enter saves, Escape goes back |
 | S | Skip. Skipped ones are offered again at the end |
 
-They work while the question has the focus, which it gets when it appears. So a screen reader reads each new question, and typing elsewhere is safe. A key that is held down answers only once, because the next question hasn't been seen.
+A suggestion has no key, so that nobody accepts one by habit. Tab goes to the usual answers first and then to its buttons.
+
+The keys work while the question has the focus, which it gets when it appears. So a screen reader reads each new question, and typing elsewhere is safe. A key that is held down answers only once, because the next question hasn't been seen.

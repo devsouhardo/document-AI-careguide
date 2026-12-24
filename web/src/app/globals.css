@@ -661,6 +661,60 @@ main h1 {
   margin-bottom: 1rem;
 }
 
+/* What an agent says. Its text stays inside, whatever marks are stacked on its letters. */
+.suggested {
+  margin: 1rem 0;
+  padding: 0.75rem;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  border: 1px dashed var(--quiet);
+  border-radius: 0.5rem;
+}
+
+.suggested h3 {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.suggested dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+  margin: 0.5rem 0 0.75rem;
+  font-size: 0.875rem;
+}
+
+.suggested dt {
+  color: var(--quiet);
+}
+
+.suggested dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.suggested .new {
+  font-weight: 600;
+}
+
+/* Always side by side. Below each other, a second tap on “Dismiss” could take the next one. */
+.suggested .answers {
+  flex-wrap: nowrap;
+}
+
+.suggested .answers button {
+  min-width: 0;
+  padding-inline: 0.5rem;
+}
+
+.suggested:last-child {
+  margin-bottom: 0;
+}
+
+.suggested .covers {
+  margin-bottom: 0;
+}
+
 .question [role="alert"] {
   margin-bottom: 1rem;
   color: var(--bad);

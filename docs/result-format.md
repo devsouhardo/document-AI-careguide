@@ -29,7 +29,7 @@ A result covers one file: a `schema_version` and a list of `invoices`, which is 
 
 ## Decision
 
-Any value can have a `decision`, once a person accepted or changed it: `before` is what had been read, `by` and `at` say who decided and when. `because_of` is there when an [answer about another invoice](corrections.md#the-same-supplier-on-several-invoices) settled it. The `decision` is left out when there is none. A value that a person added has a `null` place, because it was never read. See [corrections.md](corrections.md).
+Any value can have a `decision`, once a person accepted or changed it: `before` is what had been read, `by` and `at` say who decided and when. `suggested_by` is there only when they accepted what an agent had suggested, and names its key. `because_of` is there when an [answer about another invoice](corrections.md#the-same-supplier-on-several-invoices) settled it. The `decision` is left out when there is none. A value that a person added has a `null` place, because it was never read. See [corrections.md](corrections.md).
 
 ## Place
 
