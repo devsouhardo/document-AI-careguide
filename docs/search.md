@@ -1,6 +1,6 @@
 # Search
 
-`POST /search` finds invoices by words, by meaning and with filters. The website's page is `/search`. Both use [`find(owner, search)`](../api/app/search/find.py), which other callers can use too.
+`POST /search` finds invoices by words, by meaning and with filters. The website's page is `/search`. Both use [`find(owner, search)`](../api/app/search/find.py), which [agents](mcp.md) use too.
 
 | Part | Finds |
 | --- | --- |
@@ -18,7 +18,7 @@ An empty value passes no filter on it, because empty isn't zero. So an invoice w
 ## What a result says
 
 - **Why it is one**, in `matches`: the field with the words and its text, or `meaning`. `words_missing` names the words it doesn't have.
-- **The status of every value.** The website marks each one that isn't confirmed with "To check".
+- **The status and place of every value**, and why it isn't confirmed. The website marks each one that isn't confirmed with "To check".
 - **Where to open it**, in `spot`: the page or cell of the value that matched. The website opens the [review page](review.md) there, with the value marked.
 
 ## By words

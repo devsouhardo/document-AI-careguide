@@ -98,7 +98,7 @@ export function day(time: string): string {
 }
 
 /** In the person's own time and language, such as "Thu 8:00 AM". */
-function moment(time: string): string {
+export function moment(time: string): string {
   return new Date(time).toLocaleString(undefined, {
     weekday: "short",
     hour: "numeric",

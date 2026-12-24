@@ -10,7 +10,11 @@ What the app protects, how, and which test proves it. Each of these tests fails 
 | --- | --- |
 | Every endpoint needs a valid token, made for our website. See [auth.md](auth.md) | `test_every_endpoint_refuses_a_bad_token` in [`test_auth.py`](../api/tests/test_auth.py) |
 | Someone else's file, result or comparison is `404`, as if it didn't exist | `test_a_second_person_finds_nothing`, there too. For the search, `test_nobody_finds_someone_elses_invoices` in [`test_search.py`](../api/tests/test_search.py) |
-| Only our website may call the API from a browser | `test_only_the_website_may_call_from_a_browser` in [`test_main.py`](../api/tests/test_main.py) |
+| Only our website may call the API from a browser | `test_only_the_website_may_call_from_a_browser` in [`test_main.py`](../api/tests/test_main.py). For `/mcp`, `test_another_website_cannot_use_a_key` in [`test_mcp.py`](../api/tests/test_mcp.py) |
+| `/mcp` is the one address that takes no token of the website. A person's [agents](mcp.md) call it from outside a browser with an access key, which opens nothing else and can't make keys | `test_only_a_working_key_gets_in` and `test_a_key_cannot_make_or_cancel_keys` in `test_mcp.py` |
+| The database has only the hash of a key. A cancelled key fails on the next call | `test_a_key_is_shown_once_and_only_its_hash_is_kept` and `test_a_cancelled_key_stops_on_the_next_call`, there too |
+| An agent can't approve or change a value, whatever a document tells it | `test_no_tool_approves_or_changes_a_value` and `test_text_for_the_ai_stays_data`, there too |
+| Text that nobody can see in a document is shown to the agent as `�` | `test_what_nobody_can_see_is_shown`, there too |
 | An upload link stores one new file, of one size and type, within 15 minutes | `test_the_link_is_for_one_file_size_and_type_for_a_short_time` in [`test_uploads.py`](../api/tests/test_uploads.py) |
 | A link to the picture of a page works for 15 minutes, and only its owner can get one | `test_a_page_has_a_picture_that_fits_its_boxes` in [`test_documents.py`](../api/tests/test_documents.py) |
 
@@ -18,7 +22,9 @@ What the app protects, how, and which test proves it. Each of these tests fails 
 
 | Limit | Default | Test |
 | --- | --- | --- |
-| Requests in a minute for each person | 300 in each API process. The website waits and sends the request again by itself | `test_one_person_can_only_send_so_many_requests_a_minute` in `test_auth.py` |
+| Requests in a minute for each person | 300 in each API process. The website waits and sends the request again by itself. The person's agents count too | `test_one_person_can_only_send_so_many_requests_a_minute` in `test_auth.py`, and `test_the_requests_of_a_minute_count_together_with_the_website` in `test_mcp.py` |
+| Calls of tools in a day for all agents of a person | 2,000 | `test_all_keys_of_a_person_share_one_limit` and `test_an_agent_that_goes_on_and_on_cannot_fill_the_history` in `test_mcp.py` |
+| Wrong access keys in a minute from one address | 20 different ones in each API process | `test_wrong_keys_do_not_keep_the_database_awake` in `test_mcp.py` |
 | Uploads in a day for each person | 100, at most 20 at once, 50 MB each | `test_one_person_can_only_upload_so_many_files_a_day` and `test_files_that_cannot_be_taken_say_why_without_stopping_the_rest` in `test_uploads.py` |
 | Pages read in a day for each person | 200 | `test_a_persons_own_limit_stops_only_their_files` in [`test_limits.py`](../api/tests/test_limits.py) |
 | Searches by meaning in a day for each person | 200 | `test_only_a_search_that_was_sent_counts_for_the_person` in `test_search.py` |
@@ -59,7 +65,7 @@ Files are deleted for good **7 days** after their upload (`files_kept_days`), or
 
 **A second safety net.** Once somebody has applied [`file-cleanup.json`](../infra/file-cleanup.json) to the bucket, the bucket itself deletes every object after 10 days. `infra/setup.sh` applies it, a deployment doesn't. Everything above works without it. It catches what the app has lost track of, for example after the database was replaced or restored. It can't be the only way, because it knows nothing of the database and Google doesn't promise when it runs. A test keeps it at least 2 days behind the app's default. Raising `files_kept_days` means raising it too.
 
-**What stays.** The history of a file (`processing_history`) goes with the file, also who corrected what. The counts for the limits stay: a person's ID, a day and a number. The bare ID of a deleted file stays for a day.
+**What stays.** The history of a file (`processing_history`) goes with the file, also who corrected what. The counts for the limits stay: a person's ID, a day and a number. So do `access_keys` (the name and hash of each key, also of cancelled ones) and `agent_calls` (which tool an agent called, when and how it ended, for 90 days). Neither says anything about a file. The bare ID of a deleted file stays for a day.
 
 ### Logs
 
@@ -86,4 +92,4 @@ CI stops a deployment when it finds a secret anywhere in the git history (`make 
 - **People with access to our accounts** at Google Cloud, Neon, Clerk or Doppler can read what is there. We don't encrypt files ourselves.
 - **Deleting an account.** Clerk keeps the account. Its files here go after 7 days as all others do.
 - **Clerk's development mode.** See [auth.md](auth.md#the-live-site-uses-clerks-development-mode).
-- **A flood of requests from strangers.** They are refused without touching the database, but nothing slows them down. The API's two instances and the spend cap in [deploy.md](deploy.md#limits-on-cost) limit what it can cost.
+- **A flood of requests from strangers.** They are refused, but nothing slows them down. Only an access key for `/mcp` with the right shape makes the API look into the database, at most 20 times a minute for each address and process. Somebody with very many addresses can do that often enough to keep the database awake, which uses up its free hours. The API's two instances and the spend cap in [deploy.md](deploy.md#limits-on-cost) limit what it can cost.

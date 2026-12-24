@@ -18,6 +18,7 @@ from app.db import Connection
 from app.files.steps import OPEN
 from app.jobs import add
 from app.main import app
+from app.mcp import keys
 from app.schema.result import DocumentResult
 from app.settings import ROOT, get_settings
 from tests.auth import headers, token
@@ -89,6 +90,10 @@ def add_comparison(db: Connection, owner: str) -> UUID:
     return store.make(db, owner, *two)[0]
 
 
+def add_key(db: Connection, owner: str) -> UUID:
+    return keys.make_key(keys.NewKey(name="Claude Code"), owner).id
+
+
 # Open to anyone, on purpose.
 PUBLIC = {
     ("GET", "/health"),
@@ -97,6 +102,9 @@ PUBLIC = {
     ("GET", "/docs/oauth2-redirect"),
     ("GET", "/redoc"),
 }
+
+# For agents, which bring a key instead of a session. test_mcp.py tries it.
+BY_KEY = {("ANY", "/mcp")}
 
 # Every other endpoint, and how to make the record it loads. None when it loads no record.
 PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
@@ -121,6 +129,11 @@ PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
     ("POST", "/comparisons"): None,
     ("GET", "/comparisons/{comparison_id}"): add_comparison,
     ("PUT", "/comparisons/{comparison_id}/decisions"): add_comparison,
+    ("GET", "/agent-keys"): None,
+    ("POST", "/agent-keys"): None,
+    ("DELETE", "/agent-keys/{key_id}"): add_key,
+    # Its own tests are in test_mcp.py.
+    ("GET", "/agent-calls"): None,
 }
 
 
@@ -179,7 +192,7 @@ def endpoints() -> set[tuple[str, str]]:
 
 
 def test_every_endpoint_is_listed_here() -> None:
-    listed = PUBLIC | PRIVATE.keys()
+    listed = PUBLIC | BY_KEY | PRIVATE.keys()
 
     assert endpoints() == listed, "Add new endpoints to PRIVATE, with the record they load"
     unproved = [key for key in PRIVATE if "{" in key[1] and PRIVATE[key] is None]

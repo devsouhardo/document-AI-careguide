@@ -25,7 +25,7 @@ TIMES = {"created_at", "finished_at", "run_after", "claimed_until", "paused_unti
     "dismissed_at",
 }
 # Not about one file. The tests look at the counts themselves.
-SHARED = {"schema_migrations", "usage_counts", "ai_limits"}
+SHARED = {"schema_migrations", "usage_counts", "ai_limits", "access_keys", "agent_calls"}
 
 type Seen = dict[str, Any]
 

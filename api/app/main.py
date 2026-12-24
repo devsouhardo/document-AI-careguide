@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from google.api_core.exceptions import GoogleAPIError
 from google.auth.exceptions import GoogleAuthError
 from requests import RequestException
+from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.auth.token import owner
@@ -15,6 +16,8 @@ from app.corrections import router as corrections
 from app.db import connect
 from app.documents import router as documents
 from app.logs import where
+from app.mcp import Agents, serving
+from app.mcp import router as agents
 from app.search import router as search
 from app.settings import get_settings
 from app.storage import bucket
@@ -48,8 +51,10 @@ class QuietErrors:
 app = FastAPI(
     title="Careguide API",
     description="Reads invoices and says which values a person should still check. Every call "
-    "needs a Clerk session token. The parts of a result are explained in "
+    "needs a Clerk session token, except `/mcp`, where agents use an access key. The parts of a "
+    "result are explained in "
     "[result-format.md](https://github.com/devsouhardo/document-AI-careguide/blob/main/docs/result-format.md).",
+    lifespan=serving,
 )
 # Inside the next one, so that the website can read this answer too.
 app.add_middleware(QuietErrors)
@@ -75,6 +80,7 @@ private.include_router(documents)
 private.include_router(corrections)
 private.include_router(comparisons)
 private.include_router(search)
+private.include_router(agents)
 
 
 @private.get("/ready")
@@ -105,3 +111,5 @@ def _storage_answers() -> bool:
 
 
 app.include_router(private)
+# For agents, which use a key of their own. It never takes the website's session.
+app.router.routes.append(Route("/mcp", Agents(), include_in_schema=False))

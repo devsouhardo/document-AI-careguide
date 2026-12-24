@@ -8,17 +8,21 @@ import unicodedata
 from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Annotated, Any, Literal, LiteralString
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, TypeAdapter
 
+from app import results as saved
+from app.comparisons.compare import why_open
 from app.db import Connection, connect
 from app.jobs.queue import EMBED
-from app.schema.result import CalendarDate, EmptyReason, ExactDecimal, Status
+from app.schema.result import CalendarDate, EmptyReason, ExactDecimal, Place, Status
 from app.search import embeddings
 
 SHOWN = ("invoice_number", "invoice_date", "supplier", "customer", "currency", "total")
+PLACE: TypeAdapter[Place | None] = TypeAdapter(Place | None)
 type MatchedField = Literal["invoice_number", "supplier", "customer", "description", "filename"]
 
 # A text that has nothing to do with a search still scores up to about 0.6, and more when the search
@@ -86,6 +90,8 @@ class ShownValue(BaseModel):
     )
     status: Status = Field(description="Only a `confirmed` value may be taken as fact")
     reason: EmptyReason | None = Field(description="Why there is no printed value")
+    place: Place | None = Field(description="The page and box, or the sheet and cell")
+    why: str | None = Field(description="Why it isn't confirmed. Null when it is")
 
 
 class Match(BaseModel):
@@ -96,6 +102,8 @@ class Match(BaseModel):
     line: int | None = Field(description="Which line, counted from 1, if they are on one")
     text: str | None
     status: Status | None = Field(description="Of the value the words are in. Null for a filename")
+    place: Place | None = Field(default=None, description="Where that value is")
+    why: str | None = Field(default=None, description="Why that value isn't confirmed")
 
 
 class Spot(BaseModel):
@@ -345,6 +353,13 @@ def _results(
             given,
         )
     }
+    checks: dict[UUID, list[SimpleNamespace]] = {}
+    for row in db.execute(
+        "SELECT evidence_id, result, detail FROM check_results WHERE evidence_id = ANY(%s) "
+        "ORDER BY position",
+        [[row["id"] for row in evidence.values() if row["status"] != "confirmed"]],
+    ):
+        checks.setdefault(row["evidence_id"], []).append(SimpleNamespace(**row))
     hits: dict[UUID, list[dict[str, Any]]] = {}
     if given["words"]:
         for row in db.execute(
@@ -353,6 +368,15 @@ def _results(
             given,
         ):
             hits.setdefault(row["id"], []).append(row)
+
+    def told(row: dict[str, Any]) -> dict[str, Any]:
+        """What is known about a value besides its text."""
+        place = PLACE.validate_python(saved.place_of(row))
+        value = SimpleNamespace(
+            kind=row["kind"], reason=row["reason"], place=place, checks=checks.get(row["id"], ())
+        )
+        why = None if row["status"] == "confirmed" else why_open(value)
+        return {"status": row["status"], "place": place, "why": why}
 
     def one(id: UUID) -> Result:
         invoice, mine = invoices[id], hits.get(id, [])
@@ -363,7 +387,7 @@ def _results(
                 field=field,
                 line=line,
                 text=text,
-                status=evidence[id, line, field]["status"] if field != "filename" else None,
+                **(told(evidence[id, line, field]) if field != "filename" else {"status": None}),
             )
             for field, line, text in [*places][:MOST_REASONS]
         ]
@@ -381,8 +405,8 @@ def _results(
             **{
                 name: ShownValue(
                     value=_written(invoice[name]),
-                    status=evidence[id, None, name]["status"],
                     reason=evidence[id, None, name]["reason"],
+                    **told(evidence[id, None, name]),
                 )
                 for name in SHOWN
             },

@@ -24,6 +24,8 @@ from app.files.sheets import CSV
 from app.jobs import add
 from app.jobs.queue import EMBED
 from app.main import app
+from app.mcp import keys
+from app.mcp import server as agents
 from app.settings import ROOT, Settings, get_settings
 from tests.auth import headers
 from tests.crash.look import SHARED, look, tables
@@ -118,6 +120,11 @@ def add_everything(
         "same, created_by) VALUES ('ana', %s, 1, 1, true, 'ana')",
         [made["id"]],
     )
+    key = keys.make_key(keys.NewKey(name="Claude Code"), "ana").key
+    who = keys.caller(key, "here")
+    assert who
+    for one in (paper, sheet):
+        assert not agents.call(who, "get_document", {"document_id": str(one)}).is_error
     return paper, sheet
 
 
@@ -142,11 +149,27 @@ def test_nothing_is_left_of_a_deleted_file(db: Connection, monkeypatch: pytest.M
     assert stored() == set()
     # What stays is a count for each limit, and the bare ID for one more day.
     names = db.execute("SELECT name FROM usage_counts").fetchall()
-    assert {row["name"] for row in names} <= {"document_ai", "pages:ana", *get_settings().ai_limits}
+    assert {row["name"] for row in names} <= {
+        "document_ai",
+        "pages:ana",
+        "agents:ana",
+        *get_settings().ai_limits,
+    }
     left = db.execute("SELECT * FROM deletions").fetchall()
     assert {row["document_id"] for row in left} == {paper, sheet}
     assert all(row["erased_at"] for row in left)
-    assert {"ai_limits", "usage_counts", "schema_migrations"} == SHARED
+    # And that an agent asked something, but not about which file.
+    calls = db.execute("SELECT * FROM agent_calls JOIN access_keys ON key_id = access_keys.id")
+    kept = str(calls.fetchall())
+    assert "get_document" in kept
+    assert not [one for one in (paper, sheet) if str(one) in kept]
+    assert {
+        "ai_limits",
+        "usage_counts",
+        "schema_migrations",
+        "access_keys",
+        "agent_calls",
+    } == SHARED
 
 
 def test_the_other_files_stay_as_they_are(db: Connection, monkeypatch: pytest.MonkeyPatch) -> None:

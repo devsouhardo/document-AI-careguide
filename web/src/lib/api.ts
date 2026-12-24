@@ -6,6 +6,9 @@ import { useCallback } from "react";
 /** Where the API is. Fixed when the site is built, because the site is static files. */
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+/** Where a person's agents ask. */
+export const MCP_URL = `${API_URL}/mcp`;
+
 /** For an answer that doesn't say how long to wait. */
 const PAUSE_SECONDS = 10;
 

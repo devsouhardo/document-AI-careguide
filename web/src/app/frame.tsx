@@ -9,6 +9,7 @@ const PAGES = [
   ["/", "Files"],
   ["/search", "Search"],
   ["/compare", "Compare"],
+  ["/connect", "Agents"],
 ] as const;
 
 /** The head of every page, and its content once the person is signed in. */
