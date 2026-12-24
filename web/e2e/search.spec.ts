@@ -86,20 +86,21 @@ test("the header fits every phone, also in a wide font", async ({ person, page }
   await page.goto("/search");
   const header = page.getByRole("banner");
   await expect(header.getByRole("link", { name: "Search", exact: true })).toBeVisible();
-  for (const spacing of ["normal", "0.1em"]) {
-    // About a fifth wider than Arial, which is more than Verdana.
+  // The second is about a fifth wider than Arial, and the last two fifths.
+  for (const spacing of ["normal", "0.1em", "0.2em"]) {
     await page.addStyleTag({ content: `* { letter-spacing: ${spacing} }` });
     for (const width of [320, 360, 390, 412, 480, 576, 577]) {
       await page.setViewportSize({ width, height: 800 });
-      const outside = await header.evaluate((element) => {
+      const outside = await header.evaluate((element, oneRow) => {
         const { left, right } = element.getBoundingClientRect();
         const parts = [...element.querySelectorAll("a, nav, :scope > :last-child")];
         const boxes = parts.map((part) => part.getBoundingClientRect());
         const over = boxes.some((box) => box.left < left + 16 || box.right > right - 16 + 0.5);
         const links = [...element.querySelectorAll("nav a")].map((a) => a.getBoundingClientRect());
-        const wrapped = links.some((box) => box.top !== links[0]?.top);
+        const wrapped = oneRow && links.some((box) => box.top !== links[0]?.top);
         return over || wrapped || document.documentElement.scrollWidth > window.innerWidth;
-      });
+        // In a font that is too wide for one row, they go on in a second one.
+      }, spacing === "normal");
       expect(outside, `${width} pixels, letter spacing ${spacing}`).toBe(false);
     }
   }
