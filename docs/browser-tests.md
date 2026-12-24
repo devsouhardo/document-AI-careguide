@@ -23,6 +23,7 @@ Everything is the real thing (website, API, database, storage, queue and worker)
 | [`compare.spec.ts`](../web/e2e/compare.spec.ts) | Comparing a PDF with a spreadsheet: finding the planted difference, both sources, by keyboard, and in light and dark |
 | [`search.spec.ts`](../web/e2e/search.spec.ts) | Finding an invoice, opening it at its page, and that a corrected text is no longer found |
 | [`connect.spec.ts`](../web/e2e/connect.spec.ts) | Making a key by keyboard, using the copied setup, seeing the call, cancelling the key, and in light and dark |
+| [`demo.spec.ts`](../web/e2e/demo.spec.ts) | Getting from the first screen of the demo to a flagged value, putting the demo back, uploading a sample, and in light and dark |
 | [`agent.spec.ts`](../web/e2e/agent.spec.ts) | An agent uploads and suggests with a full key, and the person accepts or dismisses by keyboard |
 
 The saved replies prove that the parts fit together, not that Google still answers the same. The [live check](deploy.md) after each deployment covers that.

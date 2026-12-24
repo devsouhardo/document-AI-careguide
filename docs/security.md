@@ -15,6 +15,7 @@ What the app protects, how, and which test proves it. Each of these tests fails 
 | The database has only the hash of a key. A cancelled key fails on the next call | `test_a_key_is_shown_once_and_only_its_hash_is_kept` and `test_a_cancelled_key_stops_on_the_next_call`, there too |
 | An agent can't approve or change a value, whatever a document tells it. Accepting one supplier for several invoices is only for the website | `test_no_tool_approves_or_changes_a_value` and `test_text_for_the_ai_stays_data`, there too |
 | A read-only key can't upload or suggest | `test_a_read_only_key_is_refused` in [`test_suggestions.py`](../api/tests/test_suggestions.py) |
+| Only the demo account can be put back, and only by its visitors | `test_nobody_else_can_put_anything_back` in [`test_demo.py`](../api/tests/test_demo.py) |
 | What an agent suggests changes nothing until a person accepts exactly that, and the person is recorded | `test_a_suggestion_changes_nothing`, `test_only_what_the_person_saw_can_be_accepted` and `test_accepting_records_the_person_and_the_key`, there too |
 | The upload link that an agent gets isn't logged or kept | `test_the_link_is_in_the_answer_and_nowhere_else`, there too |
 | Text that nobody can see in a document is shown to the agent as `�` | `test_what_nobody_can_see_is_shown`, there too |
@@ -31,6 +32,7 @@ What the app protects, how, and which test proves it. Each of these tests fails 
 | Wrong access keys in a minute from one address | 20 different ones in each API process | `test_wrong_keys_do_not_keep_the_database_awake` in `test_mcp.py` |
 | Uploads in a day for each person | 100, at most 20 at once, 50 MB each | `test_one_person_can_only_upload_so_many_files_a_day` and `test_files_that_cannot_be_taken_say_why_without_stopping_the_rest` in `test_uploads.py` |
 | Pages read in a day for each person | 200 | `test_a_persons_own_limit_stops_only_their_files` in [`test_limits.py`](../api/tests/test_limits.py) |
+| Putting the demo back in a day | 50 for all visitors together | `test_it_can_only_be_put_back_so_often` in [`test_demo.py`](../api/tests/test_demo.py) |
 | Searches by meaning in a day for each person | 200 | `test_only_a_search_that_was_sent_counts_for_the_person` in `test_search.py` |
 
 They are in [`settings.py`](../api/app/settings.py).
@@ -97,5 +99,6 @@ CI stops a deployment when it finds a secret anywhere in the git history (`make 
 - **No scan for viruses.** The kind of a file is checked and it is opened with limits, but nobody looks for malware in it.
 - **People with access to our accounts** at Google Cloud, Neon, Clerk or Doppler can read what is there. We don't encrypt files ourselves.
 - **Deleting an account.** Clerk keeps the account. Its files here go after 7 days as all others do.
+- **The demo.** Everyone who opens it shares one account, and sees and can delete what others uploaded. See [demo.md](demo.md#everyone-shares-one-account).
 - **Clerk's development mode.** See [auth.md](auth.md#the-live-site-uses-clerks-development-mode).
 - **A flood of requests from strangers.** They are refused, but nothing slows them down. Only an access key for `/mcp` with the right shape makes the API look into the database, at most 20 times a minute for each address and process. Somebody with very many addresses can do that often enough to keep the database awake, which uses up its free hours. The API's two instances and the spend cap in [deploy.md](deploy.md#limits-on-cost) limit what it can cost.

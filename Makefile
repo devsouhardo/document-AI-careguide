@@ -1,6 +1,6 @@
 # One command each to install, run, lint, check types and test. CI runs these same targets.
 .DEFAULT_GOAL := help
-.PHONY: help install dev dev-api dev-web worker db migrate db-diagram db-stop fixtures \
+.PHONY: help install demo demo-snapshot dev dev-api dev-web worker db migrate db-diagram db-stop fixtures \
 	lint lint-api lint-web typecheck typecheck-api typecheck-web \
 	eval eval-compare evals-lock planted grouping comparisons readings searches agents live-report \
 	test test-api test-web e2e build secrets audit check
@@ -15,8 +15,15 @@ install: ## Install everything and create .env
 	cd api && uv sync --locked
 	cd web && pnpm install --frozen-lockfile
 
-dev: migrate ## Run the database, API (:8000) and website (:3000)
+dev: migrate demo ## Run the database, API (:8000) and website (:3000)
 	$(MAKE) -j2 dev-api dev-web
+
+# Once a day, so that a restart keeps what was tried in the demo.
+demo:
+	cd api && uv run python -m app.demo.samples daily
+
+demo-snapshot: db ## Read the demo's files again and save what comes out
+	cd api && PYTHONPATH=.:.. uv run python -m scripts.seed_demo
 
 dev-api:
 	cd api && uv run uvicorn app.main:app --reload --port 8000
@@ -109,7 +116,8 @@ test-web:
 # web/ also installs the system libraries it needs.
 e2e: db ## Test the main paths in a real browser (E2E="-g name" for some of them)
 	cd web && pnpm exec playwright install --only-shell chromium
-	cd web && E2E=1 NEXT_PUBLIC_API_URL=http://localhost:8100 pnpm build
+	cd web && E2E=1 NEXT_PUBLIC_API_URL=http://localhost:8100 \
+		NEXT_PUBLIC_DEMO_EMAIL=demo+clerk_test@example.com pnpm build
 	cd web && pnpm exec playwright test $(E2E)
 
 build: ## Build the static website into web/out

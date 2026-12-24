@@ -161,6 +161,8 @@ PRIVATE: dict[tuple[str, str], Callable[[Connection, str], UUID] | None] = {
     ("POST", "/comparisons"): None,
     ("GET", "/comparisons/{comparison_id}"): add_comparison,
     ("PUT", "/comparisons/{comparison_id}/decisions"): add_comparison,
+    # Its own tests are in test_demo.py.
+    ("POST", "/demo/reset"): None,
     ("GET", "/agent-keys"): None,
     ("POST", "/agent-keys"): None,
     ("DELETE", "/agent-keys/{key_id}"): add_key,

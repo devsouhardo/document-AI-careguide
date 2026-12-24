@@ -28,16 +28,38 @@ export function Show({ when, children }: { when: "signed-in" | "signed-out"; chi
   return (usePerson() !== null) === (when === "signed-in") ? children : null;
 }
 
+/** The demo account is the person `demo` here. */
+export function useUser() {
+  const person = usePerson();
+  const emailAddress = person === "demo" ? process.env.NEXT_PUBLIC_DEMO_EMAIL : `${person}@example.com`;
+  return { user: person === null ? null : { primaryEmailAddress: { emailAddress } } };
+}
+
+const done = async () => ({ error: null });
+export function useSignIn() {
+  const finalize = async () => {
+    become("demo");
+    return { error: null };
+  };
+  return { signIn: { emailCode: { sendCode: done, verifyCode: done }, finalize } };
+}
+
+function become(person: string | null) {
+  if (person === null) localStorage.removeItem("person");
+  else localStorage.setItem("person", person);
+  location.reload();
+}
+
+export const SignOutButton = ({ children }: { children: ReactNode }) => (
+  <span onClick={() => become(null)}>{children}</span>
+);
+
 export const ClerkLoading = () => null;
 export const ClerkFailed = () => null;
 /** For looking at the site by hand. */
 export function SignInButton() {
-  const signIn = () => {
-    localStorage.setItem("person", "visitor");
-    location.reload();
-  };
   return (
-    <button type="button" onClick={signIn}>
+    <button type="button" onClick={() => become("visitor")}>
       Sign in
     </button>
   );

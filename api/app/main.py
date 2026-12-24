@@ -14,6 +14,7 @@ from app.auth.token import owner
 from app.comparisons import router as comparisons
 from app.corrections import router as corrections
 from app.db import connect
+from app.demo.router import router as demo
 from app.documents import router as documents
 from app.logs import where
 from app.mcp import Agents, serving
@@ -81,6 +82,7 @@ private.include_router(corrections)
 private.include_router(comparisons)
 private.include_router(search)
 private.include_router(agents)
+private.include_router(demo)
 
 
 @private.get("/ready")

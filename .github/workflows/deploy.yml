@@ -23,7 +23,7 @@ jobs:
       IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT }}/careguide/api:${{ github.sha }}
       CLOUDSDK_CORE_PROJECT: ${{ vars.GCP_PROJECT }}
       CLOUDSDK_RUN_REGION: ${{ vars.GCP_REGION }}
-      SETTINGS: BUCKET=${{ vars.BUCKET }},SITE_ORIGIN=${{ vars.SITE_ORIGIN }},CLERK_ISSUER=${{ vars.CLERK_ISSUER }},WORKER_JOB=projects/${{ vars.GCP_PROJECT }}/locations/${{ vars.GCP_REGION }}/jobs/careguide-worker,OCR_PROCESSOR=${{ vars.OCR_PROCESSOR }}
+      SETTINGS: BUCKET=${{ vars.BUCKET }},SITE_ORIGIN=${{ vars.SITE_ORIGIN }},CLERK_ISSUER=${{ vars.CLERK_ISSUER }},WORKER_JOB=projects/${{ vars.GCP_PROJECT }}/locations/${{ vars.GCP_REGION }}/jobs/careguide-worker,OCR_PROCESSOR=${{ vars.OCR_PROCESSOR }},DEMO_OWNER=${{ vars.DEMO_OWNER }}
       SECRETS: DATABASE_URL=DATABASE_URL:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,6 +53,9 @@ jobs:
           gcloud run deploy careguide-api --image "$IMAGE"
           --set-env-vars "$SETTINGS" --set-secrets "$SECRETS"
           --min-instances 0 --max-instances 2 --concurrency 40 --timeout 60s --cpu 1 --memory 512Mi
+      - name: Put the demo back as it was
+        run: >
+          gcloud run jobs execute careguide-worker --args=-m,app.demo.samples --task-timeout 5m --wait
       - name: Check that the API answers, and refuses a stranger
         run: |
           curl --fail --silent --show-error --retry 5 --retry-all-errors "$API_URL/health"
@@ -82,6 +85,7 @@ jobs:
         env:
           NEXT_PUBLIC_API_URL: ${{ vars.API_URL }}
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.CLERK_PUBLISHABLE_KEY }}
+          NEXT_PUBLIC_DEMO_EMAIL: ${{ vars.DEMO_EMAIL }}
       - run: pnpm exec wrangler deploy
         working-directory: web
         env:

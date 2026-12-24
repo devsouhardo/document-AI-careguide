@@ -10,6 +10,12 @@ import { type Upload, useUploads } from "./use-uploads";
 
 const KINDS = ".pdf,.jpg,.jpeg,.png,.tif,.tiff,.xlsx,.xls,.csv";
 
+/** Drawn files that anyone may upload, kept in `public/samples`. */
+const SAMPLES = [
+  ["mixed-10-pages.pdf", "10 mixed pages"],
+  ["orders-for-the-ai.pdf", "An invoice with orders for the AI"],
+] as const;
+
 /** `onUploaded` hears about every file that has arrived and is being read. */
 export function Uploader({
   onUploaded,
@@ -21,7 +27,19 @@ export function Uploader({
 }) {
   const { uploads, add, cancel, retry } = useUploads(onUploaded);
   const [over, setOver] = useState(false);
+  const [noSample, setNoSample] = useState(false);
   const inputId = useId();
+
+  const addSample = async (name: string) => {
+    setNoSample(false);
+    try {
+      const response = await fetch(`/samples/${name}`);
+      if (!response.ok) throw new Error();
+      add([new File([await response.blob()], name)]);
+    } catch {
+      setNoSample(true);
+    }
+  };
 
   const drop = (event: DragEvent) => {
     event.preventDefault();
@@ -59,6 +77,15 @@ export function Uploader({
           Don&apos;t upload private documents yet. Google&apos;s free AI reads these files, and
           people at Google may see them.
         </p>
+        <p>
+          No invoice at hand? Upload one of ours:{" "}
+          {SAMPLES.map(([name, what]) => (
+            <button key={name} type="button" className="plain" onClick={() => addSample(name)}>
+              {what}
+            </button>
+          ))}
+        </p>
+        {noSample && <p role="alert">The sample couldn&apos;t be loaded. Try again</p>}
         {keptDays !== undefined && (
           <p>
             Files are deleted for good {count(keptDays, "day")} after you upload them, with everything

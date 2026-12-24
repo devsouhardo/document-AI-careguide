@@ -42,6 +42,8 @@ def main() -> None:
         "SITE_ORIGIN": SITE,
         "OCR_PROCESSOR": "projects/p/locations/us/processors/saved",
         "GEMINI_API_KEY": "",
+        "DEMO_OWNER": "demo",
+        "DEMO_RESETS_A_DAY": "100000",
         "PAGES_A_DAY_EACH": "100000",
         "AI_LIMITS": json.dumps(
             {name: (100_000, 100_000) for name in get_settings().ai_limits},
@@ -119,6 +121,7 @@ def _serve(server: str) -> None:
     from app import documents
     from app.auth import token as sign_in
     from app.db.migrate import migrate
+    from app.demo import samples
     from app.documents import uploads
     from app.main import app
     from tests.auth import Keys, token
@@ -127,6 +130,8 @@ def _serve(server: str) -> None:
         db.execute(f"DROP DATABASE IF EXISTS {DATABASE} WITH (FORCE)")
         db.execute(f"CREATE DATABASE {DATABASE}")
     migrate(os.environ["DATABASE_URL"])
+    # Now, or the first worker would do it in the middle of a test.
+    samples.reset_daily()
     ORDERS.mkdir(exist_ok=True)
     for old in ORDERS.glob("*.json"):
         old.unlink()

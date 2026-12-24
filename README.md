@@ -2,6 +2,14 @@
 
 Upload invoices and receipts, and check only the values the system couldn't confirm. The [roadmap](https://github.com/devsouhardo/document-AI-careguide/issues) lists what is built and what comes next.
 
+## Try it
+
+1. Open the [live site](https://careguide.snuggycat.workers.dev) and press **Open the demo**. It needs no account.
+2. Press **Answer 14 questions**. The first value that couldn't be confirmed is shown beside its place on the page, with the reason.
+3. Accept it with `A`, fix it with `F` or skip it with `S`.
+
+Under **Compare**, `supplier-invoices.pdf` and `ledger.xlsx` differ in one total. [The demo](docs/demo.md) is shared by everyone and starts over every day.
+
 ## Start
 
 You need [Docker](https://docs.docker.com/get-docker/), [uv](https://docs.astral.sh/uv/), [Node 24+](https://nodejs.org/), [pnpm](https://pnpm.io/installation) and `make`. uv downloads the right Python for you.
@@ -13,7 +21,7 @@ make install
 make dev
 ```
 
-The website is at <http://localhost:3000> and the API at <http://localhost:8000/docs>. No account or key is needed.
+The website is at <http://localhost:3000> and the API at <http://localhost:8000/docs>. No account or key is needed: **Open the demo** has finished files there too.
 
 ## Commands
 
@@ -36,6 +44,7 @@ The website is at <http://localhost:3000> and the API at <http://localhost:8000/
 | `make audit` | Look for known security bugs in the dependencies |
 | `make check` | Everything CI runs |
 | `make migrate` | Update the local database to the latest schema |
+| `make demo-snapshot` | Read the demo's files again and save what comes out |
 | `make db-diagram` | Redraw the schema in `docs/database.md` |
 | `make fixtures` | Draw the test files again, with their answers |
 | `make db-stop` | Stop the database and storage, and keep their data |
@@ -87,6 +96,7 @@ Settings that aren't secret:
 | `OCR_PROCESSOR` | The Document AI processor that reads scans. Without it, only pages with their own text are read | GitHub Actions variables |
 | `CLERK_ISSUER` | The Clerk app whose tokens the API accepts | `.env.example`, GitHub Actions variables |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | The same Clerk app, for the website | `.env.example`, GitHub Actions variable `CLERK_PUBLISHABLE_KEY` |
+| `DEMO_OWNER`, `NEXT_PUBLIC_DEMO_EMAIL` | The account that anyone can open as [the demo](docs/demo.md) | `.env.example`, GitHub Actions variables `DEMO_OWNER` and `DEMO_EMAIL` |
 | `FILES_KEPT_DAYS` | After how many days a file is deleted for good, 7 without it. Raise the age in `infra/file-cleanup.json` with it | `api/app/settings.py` |
 | `STORAGE_EMULATOR_URL` | Local stand-in for the bucket | `.env.example` only |
 
