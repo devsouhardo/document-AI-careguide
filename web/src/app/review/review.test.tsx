@@ -770,7 +770,7 @@ test("nothing is suggested for a settled value, or while the file is being read"
       lost_corrections: [],
       invoices: [{ ...invoice, suggestions: all }],
     })
-      .filter((item) => item.open && item.suggestions?.length)
+      .filter((item) => item.suggestions?.length && (status !== "done" || item.open))
       .map((item) => item.name);
   expect(shown("done")).toEqual(["Tax"]);
   expect(shown("processing")).toEqual([]);

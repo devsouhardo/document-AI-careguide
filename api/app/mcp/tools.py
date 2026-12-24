@@ -791,7 +791,10 @@ class Sending(Part):
     url: str = Field(description="A secret. Whoever has it can send the file")
     method: Literal["PUT"] = "PUT"
     headers: dict[str, str]
-    command: str = Field(description="The same for a shell. Put the path of the file for FILE")
+    command: str = Field(
+        description="The same for a shell. Put the path of the file in place of FILE, inside its "
+        "single quotes, with each ' in the path written as '\\''"
+    )
 
 
 class UploadAnswer(Answer):
@@ -818,8 +821,11 @@ def start_upload(who: Caller, asked: NewUpload) -> UploadAnswer:
             url=begun.upload.url, headers=begun.upload.headers, command=_curl(begun.upload)
         )
         what_next = (
-            f"Send the file as `send` says, within {minutes} minutes. Then call `start_upload` "
-            "again with the same arguments. Only that starts the reading. If you get a link again, "
+            f"Send the file as `send` says, within {minutes} minutes. In `send.command`, put the "
+            "path of the file in place of FILE and keep the single quotes around it, with each "
+            "' in the path written as '\\''. A file's name can hold commands. Then call "
+            "`start_upload` again with the same arguments. Only that starts the reading. If you "
+            "get a link again, "
             "the file hasn't arrived"
         )
     else:
@@ -848,7 +854,10 @@ def start_upload(who: Caller, asked: NewUpload) -> UploadAnswer:
 
 def _curl(link: documents.UploadLink) -> str:
     headers = [part for name, one in link.headers.items() for part in ("-H", f"{name}: {one}")]
-    return shlex.join(["curl", "--fail-with-body", "-sS", *headers, "-T", "FILE", link.url])
+    # `--globoff`, or curl reads [1] and {a,b} in the name of a file as a pattern.
+    start = ["curl", "--fail-with-body", "-sS", "--globoff", *headers, "-T"]
+    # Quoted already, so that a path that is put there as it is runs nothing that it holds.
+    return f"{shlex.join(start)} 'FILE' {shlex.quote(link.url)}"
 
 
 # --- suggest_correction ----------------------------------------------------------------------

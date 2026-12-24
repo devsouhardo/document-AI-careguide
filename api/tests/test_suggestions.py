@@ -93,7 +93,7 @@ def shell(command: str, folder: Path) -> str:
 def test_an_agent_uploads_a_file_with_curl(
     db: Connection, agent: Agent, workers: list[bool], tmp_path: Path
 ) -> None:
-    name = "March 'final' $(date).pdf"
+    name = "March 'final' [1] {a,b} $(date).pdf"
     (tmp_path / name).write_bytes(PDF)
     path = shlex.quote(name)
     asked = {
@@ -119,7 +119,8 @@ def test_an_agent_uploads_a_file_with_curl(
     command = early["send"]["command"]
     assert f"x-goog-content-length-range: {len(PDF)},{len(PDF)}" in command
     assert "x-goog-if-generation-match: 0" in command
-    shell(command.replace("FILE", path), tmp_path)
+    assert " -T 'FILE' " in command
+    shell(command.replace("'FILE'", path), tmp_path)
     done = agent.ask("start_upload", **asked)
 
     assert (done["state"], done["send"]) == ("reading", None)
