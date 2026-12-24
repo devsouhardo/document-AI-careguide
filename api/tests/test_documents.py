@@ -58,6 +58,7 @@ def questions(found: dict[str, Any]) -> int:
     if found["status"] == "processing":
         return 0
     total = 0
+    suppliers = set()
     for invoice in found["invoices"]:
         lines = invoice["line_items"] if isinstance(invoice["line_items"], list) else []
         in_lines = [value for line in lines for value in line.values()]
@@ -68,9 +69,17 @@ def questions(found: dict[str, Any]) -> int:
         ]
         together = [value for value in in_lines if value in waiting and only_headings(value)]
         total += len(waiting) - len(together) + bool(together)
+        if invoice["supplier"] in waiting and asked_once(invoice["supplier"]):
+            total -= 1
+            suppliers.add(invoice["supplier"]["value"])
         failed = [check for check in invoice["checks"] if check["result"] == "fail"]
         total += any(check["name"] != "duplicate" for check in failed)
-    return total
+    return total + len(suppliers)
+
+
+def asked_once(supplier: dict[str, Any]) -> bool:
+    checks = {check["name"]: check["result"] for check in supplier["checks"]}
+    return checks.get("as_printed") == "pass" and "fail" not in checks.values()
 
 
 @pytest.fixture

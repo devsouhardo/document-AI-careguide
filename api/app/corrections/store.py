@@ -4,6 +4,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from app import results
+from app.checks import suppliers
 from app.corrections import decide
 from app.corrections.spots import SIDES, Spot, Target, find, spot_of, value_at
 from app.db import Connection
@@ -62,9 +63,10 @@ def _with_decisions(
     invoices, lost = list(result.invoices), []
     for (field, in_line, spot), row in latest.items():
         target = find(result, spot, field, in_line)
-        if target is None or not _fits(invoices[target.invoice], target, row["new_value"]):
-            # Doubts that changed are simply asked about again.
-            lost += [row["id"]] if field != decide.WHOLE else []
+        if target is None or not _fits(invoices[target.invoice], target, row):
+            # Doubts that changed are simply asked about again. So is a value that was only settled
+            # by an answer about another invoice: nobody has looked at this one.
+            lost += [] if field == decide.WHOLE or row["because_of"] else [row["id"]]
             continue
         invoices[target.invoice] = decide.with_value(
             invoices[target.invoice], target.line, field, row["new_value"], _decision(row)
@@ -72,7 +74,10 @@ def _with_decisions(
     return result.model_copy(update={"invoices": tuple(invoices)}), lost
 
 
-def _fits(invoice: Invoice, target: Target, text: str | None) -> bool:
+def _fits(invoice: Invoice, target: Target, row: dict[str, Any]) -> bool:
+    text = row["new_value"]
+    if row["because_of"]:
+        return suppliers.is_certain(invoice.supplier) and decide.shown(invoice.supplier) == text
     if target.field == decide.WHOLE:
         return set(decide.doubts(invoice)) <= set((text or "").splitlines())
     if target.field == decide.NO_LINES:
@@ -94,7 +99,11 @@ def _spot(row: dict[str, Any]) -> Spot:
 
 def _decision(row: dict[str, Any]) -> Decision:
     return Decision(
-        id=row["id"], before=row["old_value"], by=row["created_by"], at=row["created_at"]
+        id=row["id"],
+        before=row["old_value"],
+        by=row["created_by"],
+        at=row["created_at"],
+        because_of=row["because_of"],
     )
 
 
@@ -106,20 +115,22 @@ def add(
     field: str,
     text: str | None,
     person: str,
+    because_of: UUID | None = None,
 ) -> Invoice:
-    """Keep the decision and return the invoice with it. `row` is the invoice's own row."""
+    """Keep the decision and return the invoice with it. `row` is the invoice's own row, and
+    `because_of` the answer that settles this value as well."""
     whole = field == decide.WHOLE
     value = invoice if whole else value_at(invoice, line, field)
     # What was read stays the original, however often a person changes their mind.
     before = value.decision.before if value.decision else (None if whole else decide.shown(value))
     spot = spot_of(invoice, line, field)
     box = getattr(spot.place, "box", None)
-    decision = Decision(id=uuid4(), before=before, by=person, at=now())
+    decision = Decision(id=uuid4(), before=before, by=person, at=now(), because_of=because_of)
     db.execute(
         "INSERT INTO corrections (id, owner_id, document_id, invoice_id, line_position, field, "
         "old_value, new_value, place_field, page_number, box_left, box_top, box_right, "
-        "box_bottom, sheet, cell, created_by, created_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, "
-        "%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        "box_bottom, sheet, cell, created_by, created_at, because_of) VALUES (%s, %s, %s, %s, %s, "
+        "%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
         [
             decision.id,
             row["owner_id"],
@@ -136,6 +147,25 @@ def add(
             getattr(spot.place, "cell", None),
             person,
             decision.at,
+            because_of,
         ],
     )
     return decide.with_value(invoice, line, field, text, decision)
+
+
+def take_back(db: Connection, owner: str, document: UUID, answer: UUID) -> None:
+    """Ask again about every supplier that this answer settled as well, because the person has now
+    said something else. The decisions stay as history. One that a person has changed since is
+    their own, and stays."""
+    db.execute(
+        "UPDATE corrections SET dismissed_at = now() WHERE because_of = %s "
+        "AND dismissed_at IS NULL",
+        [answer],
+    )
+    whole = results.load(db, document).invoices
+    for (invoice_id, _), invoice in zip(results.revisions(db, document), whole, strict=True):
+        decision = invoice.supplier.decision
+        if decision and decision.because_of == answer:
+            supplier = invoice.supplier.model_copy(update={"decision": None})
+            changed = invoice.model_copy(update={"supplier": supplier})
+            results.replace(db, owner, invoice_id, changed)

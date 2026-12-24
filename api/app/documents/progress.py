@@ -24,7 +24,9 @@ def newest(db: Connection, owner: str, limit: int, before: UUID | None) -> list[
 def to_review(db: Connection, documents: Collection[UUID]) -> dict[UUID, int]:
     """How many questions wait for a person in each file: one for each value and for each invoice
     as a whole. Line values that are only open because the lines have no column headings are asked
-    about together, once for each invoice. `layout.asked_together` is the same rule.
+    about together, once for each invoice. `layout.asked_together` is the same rule. A supplier
+    that is only open because nothing confirms it is asked about once for each name, as
+    `suppliers.asked_once` says.
 
     No value is asked about while its file is being read. Any page can still be joined with others,
     which settles some values and opens others, and the pages with doubts are read a second time
@@ -34,7 +36,7 @@ def to_review(db: Connection, documents: Collection[UUID]) -> dict[UUID, int]:
     rows = db.execute(
         """
         WITH found AS (
-            SELECT invoices.id, document_id, correction_id
+            SELECT invoices.id, document_id, correction_id, supplier
             FROM invoices JOIN documents ON documents.id = document_id
             WHERE document_id = ANY(%(documents)s) AND status <> 'processing'
         ), questions AS (
@@ -45,7 +47,13 @@ def to_review(db: Connection, documents: Collection[UUID]) -> dict[UUID, int]:
                         AND name = 'layout' AND result = 'not_checked')
                     AND NOT EXISTS (SELECT 1 FROM check_results WHERE evidence_id = evidence.id
                         AND result = 'fail')
-                THEN found.id ELSE evidence.id END AS question
+                THEN found.id::text
+                WHEN field = 'supplier' AND kind = 'printed' AND box_left IS NOT NULL
+                    AND EXISTS (SELECT 1 FROM check_results WHERE evidence_id = evidence.id
+                        AND name = 'as_printed' AND result = 'pass')
+                    AND NOT EXISTS (SELECT 1 FROM check_results WHERE evidence_id = evidence.id
+                        AND result = 'fail')
+                THEN 'supplier ' || supplier ELSE evidence.id::text END AS question
             FROM found JOIN evidence ON invoice_id = found.id
             WHERE status = 'needs_review'
             UNION ALL

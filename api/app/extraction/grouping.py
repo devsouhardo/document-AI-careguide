@@ -9,7 +9,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from app.checks import required, sums
+from app.checks import required, sums, suppliers
 from app.checks.sums import Sum
 from app.extraction import reread
 from app.extraction.reply import Columns
@@ -248,7 +248,7 @@ def _merged(parts: Sequence[Part], name: str) -> Any:
         if value.value != best.value and not (isinstance(best.value, str) and _alike(value, best))
     ]
     if not others:
-        return best
+        return suppliers.on_every_page(best, printed[1:]) if name == "supplier" else best
     other = others[0]
     check = Check(
         name="same_on_every_page",

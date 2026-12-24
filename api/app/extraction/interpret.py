@@ -8,7 +8,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
-from app.checks import coverage, layout, readings
+from app.checks import coverage, layout, readings, suppliers
 from app.checks.evidence import Evidence, Found
 from app.checks.sums import Sum
 from app.extraction import values
@@ -125,6 +125,9 @@ class _Reader:
         found = self.evidence.header(name, cell.printed, options, usual, cell.label, convert)
         if self.is_scan and name in readings.UNPROVEN:
             found = replace(found, checks=readings.unproven(found.checks))
+        if name == "supplier" and found.box:
+            exact = suppliers.check(self.evidence, cell.printed, found.box)
+            found = replace(found, checks=(*found.checks, exact))
         return self._field(cell.printed, found, convert, bool(options), labels)
 
     def _lines(self) -> tuple[LineItem, ...]:
