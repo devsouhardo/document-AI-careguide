@@ -32,9 +32,13 @@ class Settings(BaseSettings):
         "gemini-3.1-flash-lite": (15, 500),
         "gemini-3.5-flash-lite": (15, 500),
         "gemini-3.8-flash": (5, 20),
+        # One for each invoice, and one for each new search by meaning.
+        "gemini-embedding-2": (100, 1000),
     }
     # How many pages one person can have read in a day, so that others get a turn.
     pages_a_day_each: int = 200
+    # How many searches by meaning one person can make in a day. Searching by words has no limit.
+    searches_a_day_each: int = 200
     # The Document AI processor that reads scans, as projects/.../locations/.../processors/...
     # Without it only pages with their own text can be read.
     ocr_processor: str = ""

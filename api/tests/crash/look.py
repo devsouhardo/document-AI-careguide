@@ -9,8 +9,10 @@ from psycopg import sql
 
 from app.db import Connection
 from app.main import app
+from app.search import embeddings
 from app.storage import bucket
 from tests.auth import headers
+from tests.crash.stage import vector_of
 
 # These differ between any two runs. Only whether they are set is compared.
 IDS = {"id", "document_id", "invoice_id", "line_item_id", "evidence_id", "correction_id"} | {
@@ -35,12 +37,32 @@ def look(db: Connection, document: UUID) -> Seen:
         response = client.get(f"/documents/{document}{path}", headers=headers())
         assert response.status_code == 200, response.text
         seen[f"GET{path}"] = _plain(response.json())
+    seen["vectors"] = vectors(db)
     seen["storage"] = {
         blob.name: blob.md5_hash for blob in bucket().list_blobs(prefix=f"documents/{document}/")
     }
     # The file's ID is also inside the names of what is stored.
     without_id: Seen = json.loads(json.dumps(seen, default=str).replace(str(document), "<file>"))
     return without_id
+
+
+def vectors(db: Connection) -> list[str]:
+    """Whether each invoice has a vector, and if it is that of the text it has now. The tables hold
+    the numbers too, but a stale one could be the same in two runs."""
+    rows = db.execute(
+        "SELECT embedding::real[] AS vector, supplier, customer, ARRAY(SELECT description "
+        "FROM line_items WHERE invoice_id = invoices.id AND description IS NOT NULL "
+        "ORDER BY position) AS lines FROM invoices ORDER BY position"
+    ).fetchall()
+    found = []
+    for row in rows:
+        request = embeddings.for_invoice(row["supplier"], row["customer"], row["lines"])
+        if row["vector"] is None:
+            found.append("missing" if request else "nothing to go by")
+        else:
+            pairs = zip(row["vector"], vector_of(request or {}), strict=True)
+            found.append("its own" if all(abs(a - b) < 1e-5 for a, b in pairs) else "stale")
+    return found
 
 
 def tables(db: Connection) -> Seen:

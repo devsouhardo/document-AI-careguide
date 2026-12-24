@@ -27,7 +27,7 @@ Two values stand for something larger, and can only be accepted: `checks` for th
 
 It takes only values that lack nothing but a heading, and refuses the whole answer with `422` if another is among them. Values that aren't named stay open. Each one gets a decision of its own, as if it had been accepted alone, so it can still be changed.
 
-The answer is the invoice as it is now. The [sums](extraction.md#does-it-add-up) and the search for duplicates have run again, so a change that breaks another sum shows at once. Checks of how the old text was read are dropped with that text.
+The answer is the invoice as it is now. The [sums](extraction.md#does-it-add-up) and the search for duplicates have run again, so a change that breaks another sum shows at once. Checks of how the old text was read are dropped with that text. The [search](search.md) no longer finds the old text either.
 
 The value then has a `decision` with what was read before, who decided and when, and counts as `confirmed`. The first reading stays the original, however often it is changed.
 

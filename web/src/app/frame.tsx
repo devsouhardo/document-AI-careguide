@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 
 const PAGES = [
   ["/", "Files"],
+  ["/search", "Search"],
   ["/compare", "Compare"],
 ] as const;
 

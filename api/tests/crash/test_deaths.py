@@ -19,7 +19,7 @@ from app.settings import ROOT
 from tests.crash.conftest import Whole
 from tests.crash.killed import AT_ONCE
 from tests.crash.look import counted, look
-from tests.crash.stage import Stage, abandon, add_file
+from tests.crash.stage import Point, Stage, Stop, abandon, add_file
 from tests.test_database import add_document
 
 
@@ -138,3 +138,74 @@ def test_a_task_whose_worker_died_has_nothing_beside_it(db: Connection, meanwhil
     assert meanwhile or order[0] == 6
     assert not beside
     assert sorted(order, key=repr) == sorted(range(1, 9), key=repr)
+
+
+def test_vectors_that_end_every_worker_hold_nothing_up(
+    db: Connection, stage: Stage, uninterrupted: Callable[[str], Whole]
+) -> None:
+    whole = uninterrupted("pages")
+    document = add_file(db, "pages")
+    # Vectors of an older file. They are due first, and end every worker that makes them.
+    older = add_document(db, "ben")
+    db.execute("UPDATE documents SET status = 'done' WHERE id = %s", [older])
+    add(db, "ben", older, queue.EMBED)
+    db.execute(
+        "UPDATE jobs SET status = 'running', attempts = 1, claim_id = gen_random_uuid(), "
+        "claimed_until = now() - interval '1 second', run_after = now() - interval '1 day' "
+        "WHERE document_id = %s",
+        [older],
+    )
+    order: list[tuple[str, bool]] = []
+
+    def happens(point: Point, job: Job) -> None:
+        if point == Point.CLAIMED:
+            order.append((job.kind, job.document_id == older))
+            if job.document_id == older:
+                raise Stop
+
+    stage.happens = happens
+    stage.run_to_the_end(db)
+
+    # Everything else of the new file came before them, and its own vectors came too.
+    first = order.index((queue.EMBED, True))
+    assert all(kind == queue.EMBED for kind, _ in order[first:])
+    assert order.count((queue.EMBED, True)) == queue.TRIES - 1
+    row = db.execute("SELECT status, error FROM documents WHERE id = %s", [older]).fetchone()
+    assert row == {"status": "done", "error": None}
+    row = db.execute("SELECT status FROM jobs WHERE document_id = %s", [older]).fetchone()
+    assert row == {"status": "failed"}
+    db.execute("DELETE FROM documents WHERE id = %s", [older])
+    assert look(db, document) == whole.seen
+
+
+def test_vectors_whose_worker_died_get_their_turn_alone(db: Connection) -> None:
+    document = add_document(db)
+    add(db, "ana", document, "note", range(1, 9))
+    for owner in ("ben", "cleo"):
+        add(db, owner, add_document(db, owner), queue.EMBED)
+    db.execute(
+        "UPDATE jobs SET status = 'running', attempts = 1, claim_id = gen_random_uuid(), "
+        "claimed_until = now() - interval '1 second' WHERE owner_id = 'ben'"
+    )
+    order: list[str] = []
+    ended: list[str] = []
+    before: list[list[str]] = []
+    lock = threading.Lock()
+
+    def step(job: Job) -> Save:
+        with lock:
+            order.append(job.owner_id)
+            if job.died:
+                before.append(sorted(ended))
+        # Long enough for another thread to join, if it were allowed to.
+        threading.Event().wait(0.3 if job.died else 0.02)
+        with lock:
+            if job.died:
+                assert len(order) == len(ended) + 1
+            ended.append(job.owner_id)
+        return lambda db: None
+
+    assert worker.run({"note": step, queue.EMBED: step}, threads=4) == 10
+    # The notes went first, and all had ended.
+    assert before == [["ana"] * 8]
+    assert order == ["ana"] * 8 + ["ben", "cleo"]

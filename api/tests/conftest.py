@@ -15,6 +15,7 @@ from app.db.migrate import migrate
 from app.extraction import gemini
 from app.files import ocr
 from app.jobs import JobError, queue
+from app.search import embeddings, index
 from app.settings import get_settings
 from tests.auth import Keys
 
@@ -67,6 +68,16 @@ def no_ai(monkeypatch: pytest.MonkeyPatch) -> None:
     """No test may call the AI. A test that needs an answer sets its own."""
     answer = gemini.Answer("error", problem="No AI in tests")
     monkeypatch.setattr(gemini, "ask", lambda request, shape=None, model=None: answer)
+
+
+@pytest.fixture(autouse=True)
+def no_vectors(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The search has no AI either, and no key. A test that needs one sets both."""
+    answer = gemini.Answer("error", problem="No AI in tests")
+    monkeypatch.setattr(embeddings, "ask", lambda request, timeout=0: answer)
+    monkeypatch.setattr(embeddings, "recent", embeddings._Recent(10))
+    monkeypatch.setattr(index, "start_worker", lambda: None)
+    monkeypatch.setattr(get_settings(), "gemini_api_key", "")
 
 
 @pytest.fixture(autouse=True)

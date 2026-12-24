@@ -9,7 +9,8 @@ import { ReviewView } from "./review-view";
 
 const auth = vi.hoisted(() => ({ getToken: async () => "their-token" }));
 vi.mock("@clerk/react", () => ({ useAuth: () => auth }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("id=a") }));
+const address = vi.hoisted(() => ({ query: "id=a" }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(address.query) }));
 
 const box = { left: 0.1, top: 0.2, right: 0.3, bottom: 0.4 };
 const good = (value: string): Value => ({
@@ -56,6 +57,7 @@ let reply: (body: Record<string, unknown>) => Response;
 const sent: [method: string, path: string, body: unknown][] = [];
 
 beforeEach(() => {
+  address.query = "id=a";
   sent.length = 0;
   found = { invoices: [invoice] };
   state = {};
@@ -490,4 +492,38 @@ test("a value is only the same one when nothing else could be it", () => {
   expect(sameValue([...same, ...same], before)).toBeNull();
   const nowhere = (id: string) => items({ ...onPage(id, 2, missing), total: missing });
   expect(sameValue(nowhere("b"), total(nowhere("a")))).toBeNull();
+});
+
+test("opens at the value that the address names, also a confirmed one, then goes on as usual", async () => {
+  address.query = "id=a&invoice=i&field=description&line=1";
+  render(<ReviewView />);
+  expect(await screen.findByRole("heading", { name: "Description" })).toBeDefined();
+  await press("s");
+  expect(screen.getByRole("heading", { name: "Tax" })).toBeDefined();
+});
+
+test("a value that is gone from the file leads to the first open one", async () => {
+  address.query = "id=a&invoice=old&field=supplier";
+  render(<ReviewView />);
+  expect(await screen.findByRole("heading", { name: "Tax" })).toBeDefined();
+});
+
+test("while the file is read, a chosen value comes before the one that the address names", async () => {
+  address.query = "id=a&invoice=i&field=tax";
+  found = { invoices: [invoice], status: "processing", complete: false };
+  state = { status: "processing" };
+  render(<ReviewView />);
+  expect(await screen.findByRole("heading", { name: "Tax" })).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: /Total/, hidden: true }));
+  expect(screen.getByRole("heading", { name: "Total" })).toBeDefined();
+});
+
+test("a value chosen while nothing is asked is shown, although the address names a gone one", async () => {
+  address.query = "id=a&invoice=old&field=supplier";
+  found = { invoices: [invoice], status: "processing", complete: false };
+  state = { status: "processing" };
+  render(<ReviewView />);
+  await screen.findByRole("heading", { name: /^Questions come/ });
+  fireEvent.click(screen.getByRole("button", { name: /Total/, hidden: true }));
+  expect(screen.getByRole("heading", { name: "Total" })).toBeDefined();
 });

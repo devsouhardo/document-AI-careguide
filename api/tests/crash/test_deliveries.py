@@ -13,6 +13,7 @@ from app.extraction import steps as extraction
 from app.files import ocr
 from app.files import steps as files
 from app.jobs import Job, Save, add, limits, queue
+from app.search import embeddings, index
 from tests.crash.conftest import Whole
 from tests.crash.look import counted, look, tries, without_failures
 from tests.crash.stage import OCR, Point, Stage, Stop, add_file
@@ -75,6 +76,9 @@ def test_no_request_lasts_as_long_as_a_claim() -> None:
     # The last piece of an AI reply may come just before the time is up.
     assert timedelta(seconds=gemini.TIMEOUT + gemini.SILENCE) < queue.CLAIM
     assert timedelta(seconds=ocr.TIMEOUT) < queue.CLAIM
+    # A go may begin its last request just before it ends. Connecting and answering each have the
+    # whole time.
+    assert timedelta(seconds=index.A_GO + 2 * embeddings.TIMEOUT) < queue.CLAIM
 
 
 @pytest.mark.parametrize("kind", PAYING)
@@ -89,6 +93,8 @@ def test_an_invalid_reply_is_asked_for_again(
         if job.kind != kind or job.page_number in invalid:
             return None
         invalid.add(job.page_number)
+        if kind == queue.EMBED:
+            return embeddings.understand({"embedding": {"values": [1.0]}})
         if kind in AI:
             return gemini.understand(200, said("{"))
         return {"document": {}}
@@ -155,6 +161,29 @@ def test_a_limit_for_the_day_continues_tomorrow(
     assert stage.run() == 0
 
     # Tomorrow.
+    db.execute("UPDATE ai_limits SET paused_until = now()")
+    db.execute("UPDATE jobs SET run_after = now() WHERE status = 'waiting'")
+    stage.run()
+    assert without_failures(look(db, document)) == whole.seen
+    assert tries(db) == whole.tries
+
+
+def test_vectors_wait_for_tomorrow_without_the_file(
+    db: Connection, stage: Stage, uninterrupted: Callable[[str], Whole]
+) -> None:
+    whole = uninterrupted("pages")
+    document = add_file(db, "pages")
+    refused = refuse_once(stage, queue.EMBED, "day")
+
+    stage.run()
+
+    assert refused
+    seen = look(db, document)
+    assert seen["vectors"] == ["missing"] * 2 + ["nothing to go by"] * 2
+    for path in ("GET", "GET/status", "GET/results"):
+        assert seen[path] == whole.seen[path]
+    assert stage.run() == 0
+
     db.execute("UPDATE ai_limits SET paused_until = now()")
     db.execute("UPDATE jobs SET run_after = now() WHERE status = 'waiting'")
     stage.run()

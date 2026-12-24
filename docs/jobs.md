@@ -5,7 +5,7 @@ Reading a file is split into small tasks, usually one for each page. They wait i
 ## A task's life
 
 1. **Added** with `add(...)`. Adding the same task again does nothing.
-2. **Claimed.** One statement picks a due task and marks it `running` for 3 minutes. It skips rows another worker holds, so two workers never take the same task.
+2. **Claimed.** One statement picks a due task and marks it `running` for 3 minutes. It skips rows another worker holds, so two workers never take the same task. The oldest goes first, but the vectors for the [search](search.md) only when nothing else is due.
 3. **Done.** The slow part, such as an AI call, runs with no transaction open.
 4. **Saved.** The result and `done` are written in one transaction, only if the claim is still ours. A task that ran twice therefore leaves one result.
 
@@ -26,7 +26,7 @@ One worker has 4 threads (`tasks_at_once` in [`settings.py`](../api/app/settings
 - **Why 4.** The limit is 15 AI requests a minute. In the [first live run](../evals/runs/live-2026-12-23-mixed-15.md) an answer took 6 seconds on average and 12 at most, so 3 requests at a time reach the limit even when the AI is slow. The fourth thread opens files. More threads would only wait for the limit, and a crash would lose more pages.
 - **Some steps never run side by side** in one worker, because it has 1 GB of memory. They are the steps that open a file, and those that load every page of one: 1,000 full pages take over 400 MB. `ALONE` in [`worker.py`](../api/app/worker.py) lists them. The other threads take other tasks meanwhile.
 - **All threads go home together.** While one has a task, the others wait, because that task may add more work. So a handover never happens in the middle of a task.
-- **A task whose worker died runs alone.** It may be a page that needs too much memory and ends every worker that reads it. So a worker finishes what it has, then does that task with nothing beside it. After four deaths the page fails, and the pages that were under way the first time have lost one try, not all of them.
+- **A task whose worker died runs alone.** It may be a page that needs too much memory and ends every worker that reads it. So a worker finishes what it has, then does that task with nothing beside it. After four deaths the page fails, and the pages that were under way the first time have lost one try, not all of them. The vectors for the search still come after all other tasks, also when their worker died, and then make one vector before the other tasks get their turn again.
 - **Locks are always taken in the same order**: the file first, then its tasks. A worker that holds a task never waits for a file, and counting a request is a transaction of its own. So threads can't block each other for good.
 
 In a test, `run(steps, threads=1)` does one task after another.
@@ -37,8 +37,8 @@ In a test, `run(steps, threads=1)` does one task after another.
 
 | Limit | Default | Counted |
 | --- | --- | --- |
-| Requests in a minute | 15 for each Flash-Lite model, 5 for 3.8 Flash | Over the last 60 seconds |
-| Requests in a day | 500 for each Flash-Lite model, 20 for 3.8 Flash | From midnight in California, as Google does |
+| Requests in a minute | 15 for each Flash-Lite model, 5 for 3.8 Flash, 100 for the search | Over the last 60 seconds |
+| Requests in a day | 500 for each Flash-Lite model, 20 for 3.8 Flash, 1,000 for the search | From midnight in California, as Google does |
 | Pages in a day for each person | 200 | From the same midnight |
 
 They are `ai_limits` and `pages_a_day_each` in [`settings.py`](../api/app/settings.py), and the environment can change them.
@@ -49,6 +49,7 @@ When a limit is reached, the task goes back to `waiting` until the limit resets.
 - **A day's limit** pauses the file. `paused_until` and `paused_why` say when it goes on and why, and the website shows both. The worker exits, so the database can sleep. Every day at 00:05 in California, Cloud Scheduler starts one worker to go on. On your machine, run `make worker`.
 - **When Google itself says that a limit is reached**, everyone stops for a minute, or until tomorrow if Google names the daily limit or refuses 3 times in a row. So a limit that Google lowers also only pauses the work.
 - **A second reading** never pauses a file until tomorrow. The page goes to a person instead.
+- **The vectors for the [search](search.md#keeping-it-up-to-date)** never pause a file. They wait on their own.
 - **The monthly limit for scans** is different: a scan fails with a reason, because waiting could take weeks.
 
 ## Adding a step
@@ -68,6 +69,7 @@ def count_words(job: Job) -> Save:
 - Raise `JobError("plain words", retry=...)` for a failure a person should understand. Never quote the file in it.
 - To queue the next step, call `add(...)` in the function that saves.
 - Three steps are for the whole file and take turns: `check_result`, `check_again`, then `build_result`. Each is only taken when the file has no earlier task left. The first two may add more pages to [read again](extraction.md#reading-a-page-again).
+- `embed_invoices` isn't part of reading a file. Nothing waits for it, and the file's status ignores it.
 - A step listed in `OPTIONAL` can fail without the file being marked as partly done.
 
 ## What a stop can cost

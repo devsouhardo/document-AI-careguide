@@ -60,6 +60,15 @@ def reserve(name: str, period: str, most: int) -> bool:
         return _reserve(db, name, period, most)
 
 
+def give_back(name: str, period: str) -> None:
+    """Undo one `reserve`, when what it was for didn't happen."""
+    with connect() as db:
+        db.execute(
+            "UPDATE usage_counts SET used = used - 1 WHERE name = %s AND period = %s AND used > 0",
+            [name, period],
+        )
+
+
 def _reserve(db: Connection, name: str, period: str, most: int) -> bool:
     # One statement, so two workers can't both take the last place.
     row = db.execute(

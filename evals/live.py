@@ -17,6 +17,7 @@ from psycopg.rows import dict_row
 
 from app import results
 from app.documents import progress
+from app.jobs.queue import EMBED
 from app.schema.result import DocumentResult
 from app.settings import ROOT, get_settings
 
@@ -27,8 +28,9 @@ def measure(db: psycopg.Connection[dict[str, Any]], document: UUID) -> dict[str,
         raise SystemExit("There is no such file, or it is still being read")
     tasks = db.execute(
         "SELECT kind, page_number, status, attempts, created_at, finished_at FROM jobs "
-        "WHERE document_id = %s ORDER BY finished_at",
-        [document],
+        "WHERE document_id = %s AND kind <> %s ORDER BY finished_at",
+        # The search gets its vectors after the file is finished.
+        [document, EMBED],
     ).fetchall()
     calls = db.execute(
         "SELECT model, outcome, count(*) AS requests, sum(input_tokens)::int AS input_tokens, "

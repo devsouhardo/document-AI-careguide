@@ -27,6 +27,8 @@ make eval-compare BEFORE=evals/runs/one.json AFTER=evals/runs/two.json
 
 [`comparisons/`](comparisons/README.md) plants differences between two files and counts what the comparison finds, misses and falsely reports. It runs in CI too.
 
+[`search/`](search/README.md) runs known searches and reports what they find. It uses saved vectors, and runs in CI too.
+
 ## On the live site
 
 Upload a file from `fixtures/` that has an `.answers.json`, wait until it is done, and copy its ID from the address:
