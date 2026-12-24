@@ -143,7 +143,8 @@ def of_query(owner: str, words: str) -> Meaning:
         return Meaning(why=_after_because(pause))
     answer = ask(for_query(words), QUERY_TIMEOUT)
     if answer.limit:
-        return Meaning(why=_after_because(limits.refused(MODEL, for_today=answer.limit == "day")))
+        told = limits.refused(MODEL, for_today=answer.limit == "day", wait=answer.wait)
+        return Meaning(why=_after_because(told))
     if answer.outcome != "ok" or not answer.text:
         return Meaning(why="the AI didn't answer")
     limits.answered(MODEL)

@@ -160,6 +160,58 @@ def test_which_limit_google_means(body: str, limit: str) -> None:
     assert gemini.refused(body).limit == limit
 
 
+# What Google said on 24 December 2026, shortened.
+SAID = """{"error": {"code": 429, "status": "RESOURCE_EXHAUSTED",
+"message": "Quota exceeded, limit: 15. Please retry in 582.306534ms.", "details": [
+{"@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": [
+{"quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier"}]},
+{"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "0s"}]}}"""
+
+
+@pytest.mark.parametrize(
+    ("body", "seconds"),
+    [
+        (SAID, 1),
+        (SAID.replace("0s", "53s"), 54),
+        (SAID.replace("0s", "34.07s"), 35),
+        (SAID.replace("0s", "soon"), None),
+        ("", None),
+    ],
+)
+def test_how_long_google_says_to_wait(body: str, seconds: int | None) -> None:
+    said = gemini.refused(body)
+    assert said.limit == "minute"
+    assert said.wait == (None if seconds is None else timedelta(seconds=seconds))
+
+
+def test_the_work_goes_on_when_google_says(
+    db: Connection, monkeypatch: pytest.MonkeyPatch, clock: Clock
+) -> None:
+    """The last of our own 15 is refused. It can be sent again at once, and only one more."""
+    allow(monkeypatch, 15, 100)
+    for _ in range(15):
+        limits.take_call(MODEL)
+        clock.move_to(clock.now() + timedelta(seconds=1))
+
+    pause = limits.refused(MODEL, for_today=False, wait=timedelta(seconds=3))
+
+    assert pause.wait == timedelta(seconds=3)
+    with pytest.raises(Paused):
+        limits.take_call(MODEL)
+    clock.move_to(pause.until)
+    limits.take_call(MODEL)
+    with pytest.raises(Paused):
+        limits.take_call(MODEL)
+
+
+def test_refusals_with_a_time_never_mean_the_day_is_over(db: Connection, clock: Clock) -> None:
+    for _ in range(limits.REFUSALS * 2):
+        pause = limits.refused(MODEL, for_today=False, wait=timedelta(seconds=5))
+        assert pause.wait == timedelta(seconds=5)
+        clock.move_to(pause.until)
+    assert limits.refused(MODEL, for_today=True, wait=timedelta(seconds=5)).until == MIDNIGHT
+
+
 # --- A file that has to wait --------------------------------------------------------------------
 
 
