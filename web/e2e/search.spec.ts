@@ -86,8 +86,8 @@ test("the header fits every phone, also in a wide font", async ({ person, page }
   await page.goto("/search");
   const header = page.getByRole("banner");
   await expect(header.getByRole("link", { name: "Search", exact: true })).toBeVisible();
-  // The second is about a fifth wider than Arial, and the last two fifths.
-  for (const spacing of ["normal", "0.1em", "0.2em"]) {
+  // The second is about a fifth wider than Arial, and the last far wider than any font.
+  for (const spacing of ["normal", "0.1em", "0.4em"]) {
     await page.addStyleTag({ content: `* { letter-spacing: ${spacing} }` });
     for (const width of [320, 360, 390, 412, 480, 576, 577]) {
       await page.setViewportSize({ width, height: 800 });
