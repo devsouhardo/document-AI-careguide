@@ -1,5 +1,7 @@
 """The steps after a page has been read: ask the AI about it, then put the file together."""
 
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from typing import Any
 from uuid import UUID
 
@@ -338,11 +340,15 @@ def _assembled(document: UUID) -> tuple[list[ReadPage], DocumentResult]:
         choices = db.execute(
             "SELECT page_number, choice FROM page_choices WHERE document_id = %s", [document]
         ).fetchall()
+    numbers = [row["page_number"] for row in replies]
+    # One after the other, 1,000 pages would wait most of a minute for storage alone.
+    with ThreadPoolExecutor(8) as pool:
+        words = [*pool.map(partial(_words, document), numbers)]
     pages = [
         ReadPage(
             number=row["page_number"],
             text=row["text"],
-            words=_words(document, row["page_number"]),
+            words=found,
             reply=PageReply.model_validate_json(row["reply"]),
             others=tuple(
                 PageReply.model_validate_json(other["reply"])
@@ -350,7 +356,7 @@ def _assembled(document: UUID) -> tuple[list[ReadPage], DocumentResult]:
                 if other["page_number"] == row["page_number"]
             ),
         )
-        for row in replies
+        for row, found in zip(replies, words, strict=True)
     ]
     return pages, assemble(pages, {row["page_number"]: row["choice"] for row in choices})
 

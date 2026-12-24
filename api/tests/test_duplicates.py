@@ -4,6 +4,7 @@ from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
@@ -92,3 +93,32 @@ def test_the_same_invoice_twice_in_one_file(db: Connection) -> None:
 def test_nobody_learns_about_the_files_of_others(db: Connection) -> None:
     add(db, invoice(total="5.00"), owner="ben")
     assert flags(add(db, invoice(total="5.00"), later=1)) == [[]]
+
+
+def test_a_file_with_many_invoices_takes_no_more_queries(
+    db: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One query for each invoice made the review of 1,000 pages too slow to use."""
+
+    def queries(count: int, later: int) -> int:
+        many = [
+            invoice(total=f"{one}.00").model_copy(
+                update={"invoice_number": shown(f"{later}-{one}")}
+            )
+            for one in range(1, count + 1)
+        ]
+        document = add(db, *many, later=later)
+        asked = 0
+        real = psycopg.Connection.execute
+
+        def execute(self: Any, *about: Any, **more: Any) -> Any:
+            nonlocal asked
+            asked += 1
+            return real(self, *about, **more)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(psycopg.Connection, "execute", execute)
+            assert flags(document) == [[]] * count
+        return asked
+
+    assert queries(2, later=1) == queries(30, later=2)

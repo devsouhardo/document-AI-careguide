@@ -185,10 +185,14 @@ def take_back(db: Connection, owner: str, document: UUID, answer: UUID) -> None:
         "AND dismissed_at IS NULL",
         [answer],
     )
-    whole = results.load(db, document).invoices
-    for (invoice_id, _), invoice in zip(results.revisions(db, document), whole, strict=True):
-        decision = invoice.supplier.decision
-        if decision and decision.because_of == answer:
-            supplier = invoice.supplier.model_copy(update={"decision": None})
-            changed = invoice.model_copy(update={"supplier": supplier})
-            results.replace(db, owner, invoice_id, changed)
+    settled = db.execute(
+        "SELECT evidence.invoice_id FROM evidence "
+        "JOIN corrections ON corrections.id = evidence.correction_id "
+        "WHERE because_of = %s AND evidence.field = 'supplier'",
+        [answer],
+    ).fetchall()
+    for row in settled:
+        [invoice] = results.load(db, document, [row["invoice_id"]]).invoices
+        supplier = invoice.supplier.model_copy(update={"decision": None})
+        changed = invoice.model_copy(update={"supplier": supplier})
+        results.replace(db, owner, row["invoice_id"], changed)

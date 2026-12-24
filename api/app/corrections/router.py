@@ -1,5 +1,6 @@
 """Accepting and changing values."""
 
+from collections.abc import Collection
 from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -121,14 +122,14 @@ def decide_value(invoice_id: UUID, change: Change, owner: Owner) -> InvoiceFound
         known = getattr(old, "decision", None)
         if known and known.because_of is None and text == decide.shown(old):
             # They said so before, and what rests on that answer still does.
-            return found(db, document, invoice_id)[0]
+            return found(db, document, [invoice_id])[0]
         new = store.add(db, row, invoice, line, change.field, text, owner, suggested_by=by)
         results.replace(db, owner, invoice_id, new)
         if known and change.field == "supplier":
             store.take_back(db, owner, document, known.id)
         reworded = change.action == "change" and change.field in index.MEANING
         work = reworded and index.renew(db, owner, document, invoice_id)
-        answer = found(db, document, invoice_id)[0]
+        answer = found(db, document, [invoice_id])[0]
     if work:
         index.wake()
     return answer
@@ -147,7 +148,7 @@ def accept_lines(invoice_id: UUID, accepted: Accepted, owner: Owner) -> InvoiceF
             text = decide.shown(value)
             invoice = store.add(db, row, invoice, one.line - 1, one.field, text, owner)
         results.replace(db, owner, invoice_id, invoice)
-        return found(db, row["document_id"], invoice_id)[0]
+        return found(db, row["document_id"], [invoice_id])[0]
 
 
 @router.post("/documents/{document_id}/accept-supplier")
@@ -163,7 +164,7 @@ def accept_supplier(document_id: UUID, same: SameSupplier, owner: Owner) -> list
         now = dict(results.revisions(db, document_id))
         if any(now.get(one.id) != one.revision for one in same.invoices):
             raise HTTPException(409, "One of these invoices was changed. Look at them again")
-        whole = dict(zip(now, results.load(db, document_id).invoices, strict=True))
+        whole = loaded(db, document_id, [one.id for one in same.invoices])
         named = [whole[one.id].supplier for one in same.invoices]
         names = {decide.shown(one) for one in named}
         if len(names) > 1 or not all(suppliers.asked_once(one) for one in named):
@@ -176,7 +177,7 @@ def accept_supplier(document_id: UUID, same: SameSupplier, owner: Owner) -> list
             results.replace(db, owner, one.id, invoice)
             if answer is None and invoice.supplier.decision:
                 answer = invoice.supplier.decision.id
-        after = {one.id: one for one in found(db, document_id)}
+        after = {one.id: one for one in found(db, document_id, [one.id for one in same.invoices])}
         return [after[one.id] for one in same.invoices]
 
 
@@ -190,7 +191,7 @@ def locked(
     row = load(db, "invoices", invoice_id, owner)
     if row["revision"] != revision:
         raise HTTPException(409, CHANGED)
-    (invoice,) = results.load(db, document, invoice_id).invoices
+    (invoice,) = results.load(db, document, [invoice_id]).invoices
     return row, invoice
 
 
@@ -203,20 +204,32 @@ def _understood(change: Change) -> str | None:
         raise HTTPException(422, str(error)) from error
 
 
-def found(db: Connection, document: UUID, only: UUID | None = None) -> list[InvoiceFound]:
-    """The invoices of a file as the API shows them, with possible duplicates flagged."""
-    whole = duplicates.flag(db, document, results.load(db, document)).invoices
-    known = {
-        one: (revision, invoice)
-        for (one, revision), invoice in zip(results.revisions(db, document), whole, strict=True)
-        if only in (None, one)
-    }
-    waiting = suggestions.waiting(db, document, {one: known[one][1] for one in known})
+def loaded(
+    db: Connection, document: UUID, only: Collection[UUID] | None = None
+) -> dict[UUID, Invoice]:
+    """The invoices of a file by their ID, or only these of them."""
+    ids = [one for one, _ in results.revisions(db, document) if only is None or one in only]
+    return dict(zip(ids, results.load(db, document, only).invoices, strict=True))
+
+
+def found(
+    db: Connection, document: UUID, only: Collection[UUID] | None = None
+) -> list[InvoiceFound]:
+    """The invoices of a file as the API shows them, with possible duplicates flagged. Name the
+    ones that are needed: a file can have 1,000, and all of them take seconds."""
+    known = duplicates.flag(db, document, loaded(db, document, only))
+    revisions = dict(results.revisions(db, document))
+    waiting = suggestions.waiting(db, document, known)
     return [
         InvoiceFound.model_validate(
-            {"id": one, "revision": revision, "suggestions": tuple(waiting[one]), **dict(invoice)}
+            {
+                "id": one,
+                "revision": revisions[one],
+                "suggestions": tuple(waiting[one]),
+                **dict(invoice),
+            }
         )
-        for one, (revision, invoice) in known.items()
+        for one, invoice in known.items()
     ]
 
 
