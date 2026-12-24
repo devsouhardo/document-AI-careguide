@@ -10,6 +10,8 @@ Upload invoices and receipts, and check only the values the system couldn't conf
 
 Under **Compare**, `supplier-invoices.pdf` and `ledger.xlsx` differ in one total. [The demo](docs/demo.md) is shared by everyone and starts over every day.
 
+[How it is built](docs/architecture.md) has the diagrams, the reasons for the main choices, what was tested and what wasn't. [Use of AI](docs/ai.md) has the prompts, the AI that helped to build it and credit for the data. All other pages are in [`docs/`](docs/README.md).
+
 ## Start
 
 You need [Docker](https://docs.docker.com/get-docker/), [uv](https://docs.astral.sh/uv/), [Node 24+](https://nodejs.org/), [pnpm](https://pnpm.io/installation) and `make`. uv downloads the right Python for you.
@@ -22,6 +24,20 @@ make dev
 ```
 
 The website is at <http://localhost:3000> and the API at <http://localhost:8000/docs>. No account or key is needed: **Open the demo** has finished files there too.
+
+### Read files of your own
+
+The finished files work without any of this. Uploading a new one needs an account of your own at Google:
+
+| To read | You need |
+| --- | --- |
+| Most spreadsheets | Nothing more |
+| PDFs with text | A free [Gemini key](https://aistudio.google.com/apikey), as `GEMINI_API_KEY=` in `.env` |
+| Scans and photos | The key, and a Google Cloud project with billing. Create a Document AI processor of the type "Enterprise Document OCR", set its full name as `OCR_PROCESSOR=` in `.env`, and run `gcloud auth application-default login`. The first 1,000 pages a month are free |
+
+Restart `make dev` after changing `.env`. Google may use what is sent with a free key, so upload [nothing private](docs/security.md#what-is-not-protected).
+
+To run your own live site, follow [Setting it up from nothing](docs/deploy.md#setting-it-up-from-nothing).
 
 ## Commands
 
