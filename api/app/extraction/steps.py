@@ -228,7 +228,7 @@ def _reply[R: BaseModel](
             ],
         )
     if answer.limit:
-        raise limits.refused(model, for_today=answer.limit == "day")
+        raise limits.refused(model, for_today=answer.limit == "day", wait=answer.wait)
     limits.answered(model)
     if answer.problem:
         raise JobError(answer.problem, retry=answer.retry)

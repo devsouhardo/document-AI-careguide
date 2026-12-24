@@ -6,6 +6,7 @@ import json
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
+from datetime import timedelta
 from functools import cache
 from pathlib import Path
 from time import monotonic
@@ -46,6 +47,8 @@ class Answer:
     retry: bool = False
     # Which of Google's limits was reached, if that is why there is no answer.
     limit: Literal["minute", "day"] | None = None
+    # How long Google says to wait then, if it says so.
+    wait: timedelta | None = None
     input_tokens: int | None = None
     output_tokens: int | None = None
     milliseconds: int = 0
@@ -143,13 +146,16 @@ def ask(
 
 def refused(body: str) -> Answer:
     """Google names the limit in an ID such as `GenerateRequestsPerDayPerProjectPerModel`.
-    Without a name it is taken for the shorter one."""
+    Without a name it is taken for the shorter one. The time to wait is in `"retryDelay": "53s"`."""
     daily = re.search(r"per_?day|daily|quota_exceeded", body, re.IGNORECASE)
+    # Google cuts off the part of a second, so "0s" is up to one. Nobody waits longer than a day.
+    named = re.search(r'"retryDelay":\s*"(\d{1,5})(?:\.\d+)?s"', body)
     return Answer(
         "error",
         problem="The AI's limit was reached",
         retry=True,
         limit="day" if daily else "minute",
+        wait=timedelta(seconds=int(named[1]) + 1) if named else None,
     )
 
 

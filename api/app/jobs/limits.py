@@ -128,20 +128,27 @@ def take_call(model: str) -> datetime:
     return at
 
 
-def refused(model: str, *, for_today: bool) -> Paused:
-    """Google says that a limit is reached, whatever our own count is. Stop asking for a while."""
+def refused(model: str, *, for_today: bool, wait: timedelta | None = None) -> Paused:
+    """Google says that a limit is reached, whatever our own count is. Stop asking for a while:
+    for as long as Google says, or else for a minute."""
     with connect() as db:
         row = _locked(db, model)
         if row["paused_until"] and row["paused_until"] > now():
             # Another worker heard it first.
             return Paused(row["paused_why"], row["paused_until"])
-        refusals = row["refusals"] + 1
+        # With a time it is surely the limit for a minute, however often it comes.
+        refusals = row["refusals"] + (wait is None)
         for_today = for_today or refusals >= REFUSALS
-        pause = Paused(USED_UP, tomorrow()) if for_today else Paused(BUSY, now() + MINUTE)
+        pause = Paused(BUSY, min(now() + (wait or MINUTE), tomorrow()))
+        if for_today:
+            pause = Paused(USED_UP, tomorrow())
+        # Google doesn't count a request that it refused. If we did, the next one would have to wait
+        # for our own minute, and not only until Google says.
+        recent = row["recent"][:-1] if wait else row["recent"]
         db.execute(
-            "UPDATE ai_limits SET paused_until = %s, paused_why = %s, refusals = %s "
+            "UPDATE ai_limits SET paused_until = %s, paused_why = %s, refusals = %s, recent = %s "
             "WHERE model = %s",
-            [pause.until, str(pause), 0 if for_today else refusals, model],
+            [pause.until, str(pause), 0 if for_today else refusals, recent, model],
         )
     return pause
 

@@ -154,7 +154,7 @@ def _vector(job: Job, request: dict[str, Any]) -> str:
             ],
         )
     if answer.limit:
-        raise limits.refused(embeddings.MODEL, for_today=answer.limit == "day")
+        raise limits.refused(embeddings.MODEL, for_today=answer.limit == "day", wait=answer.wait)
     limits.answered(embeddings.MODEL)
     if answer.problem or not answer.text:
         raise JobError(answer.problem or "The AI didn't answer", retry=answer.retry)

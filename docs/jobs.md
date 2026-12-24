@@ -49,7 +49,7 @@ When a limit is reached, the task goes back to `waiting` until the limit resets.
 
 - **A minute's limit** only slows the work. Nobody is told.
 - **A day's limit** pauses the file. `paused_until` and `paused_why` say when it goes on and why, and the website shows both. The worker exits, so the database can sleep. Every day at 00:05 in California, Cloud Scheduler starts one worker to go on. On your machine, run `make worker`.
-- **When Google itself says that a limit is reached**, everyone stops for a minute, or until tomorrow if Google names the daily limit or refuses 3 times in a row. So a limit that Google lowers also only pauses the work.
+- **When Google itself says that a limit is reached**, everyone stops for as long as it says, or for a minute if it names no time. If Google names the daily limit, or refuses 3 times in a row without a time, they stop until tomorrow. So a limit that Google lowers also only pauses the work.
 - **A second reading** never pauses a file until tomorrow. The page goes to a person instead.
 - **The vectors for the [search](search.md#keeping-it-up-to-date)** never pause a file. They wait on their own.
 - **The monthly limit for scans** is different: a scan fails with a reason, because waiting could take weeks.
