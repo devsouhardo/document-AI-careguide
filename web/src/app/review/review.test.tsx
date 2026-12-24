@@ -369,7 +369,9 @@ test("begins by itself without taking the focus from All values", async () => {
   found = { invoices: [invoice], status: "processing", complete: false };
   state = { status: "processing" };
   render(<ReviewView />);
-  await screen.findByRole("heading", { name: /^Questions come/ });
+  const waiting = await screen.findByRole("heading", { name: /^Questions come/ });
+  // It takes the focus just after it appears, so also from a value that was reached sooner.
+  await waitFor(() => expect(document.activeElement).toBe(waiting));
   const total = screen.getByRole("button", { name: /Total/, hidden: true });
   document.querySelector("details")!.open = true;
   const other = screen.getByRole("button", { name: /Tax/ });

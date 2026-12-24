@@ -1153,7 +1153,9 @@ def test_the_requests_of_a_minute_count_together_with_the_website(
     db: Connection, server: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ana, ben = make_key()["key"], make_key("ben")["key"]
-    monkeypatch.setattr("app.auth.token.monotonic", lambda: 645.5)
+    # Far from the real clock, which counted the two requests above. It begins at the start of the
+    # machine, so an early minute can be the present one.
+    monkeypatch.setattr("app.auth.token.monotonic", lambda: 6_000_045.5)
     monkeypatch.setattr(get_settings(), "requests_a_minute_each", 3)
 
     assert client.get("/agent-keys", headers=headers()).status_code == 200
