@@ -1,0 +1,157 @@
+{
+ "status": "done",
+ "error": "Partly done. Page 500 could not be read",
+ "without_outcome": 0,
+ "outcomes": {
+  "used": 999,
+  "failed": 1
+ },
+ "invoices": 999,
+ "lines": 3019,
+ "questions": 34,
+ "minutes": {
+  "open_file": 0.1,
+  "read_page": 10.5,
+  "extract_page": 70.5,
+  "check_result": 70.9,
+  "reread_page": 71.1,
+  "check_again": 71.5,
+  "build_result": 71.9,
+  "file_done": 71.9,
+  "search_ready": 80.2
+ },
+ "workers": [
+  {
+   "minutes": 20.1,
+   "held_mb": 242,
+   "peak_mb": 256,
+   "out_of_memory": false,
+   "exit_code": 0
+  },
+  {
+   "minutes": 7.5,
+   "held_mb": 89,
+   "peak_mb": 105,
+   "out_of_memory": false,
+   "exit_code": 137
+  },
+  {
+   "minutes": 20.1,
+   "held_mb": 94,
+   "peak_mb": 101,
+   "out_of_memory": false,
+   "exit_code": 0
+  },
+  {
+   "minutes": 20.1,
+   "held_mb": 91,
+   "peak_mb": 101,
+   "out_of_memory": false,
+   "exit_code": 0
+  },
+  {
+   "minutes": 11.0,
+   "held_mb": 236,
+   "peak_mb": 246,
+   "out_of_memory": false,
+   "exit_code": 0
+  }
+ ],
+ "killed": {
+  "after_minutes": 27.9,
+  "pages_read": 400,
+  "tasks_under_way": 3
+ },
+ "requests": {
+  "gemini-3.5-flash-lite ok": 10,
+  "gemini-embedding-2 ok": 719,
+  "gemini-3.1-flash-lite ok": 999,
+  "gemini-3.1-flash-lite error": 33
+ },
+ "asked_twice": 0,
+ "events": {
+  "embed_invoices_done": 1,
+  "check_result_done": 1,
+  "reread_page_done": 10,
+  "check_again_done": 1,
+  "extract_page_done": 999,
+  "extract_page_failed": 1,
+  "extract_page_retry": 30,
+  "open_file_done": 1,
+  "build_result_done": 1,
+  "read_page_done": 1000
+ },
+ "misread": {
+  "pages": 20,
+  "confirmed_anyway": 0,
+  "read_again": 10
+ },
+ "longest_task_seconds": {
+  "open_file": 1.1,
+  "read_page": 0.6,
+  "extract_page": 20.3,
+  "check_result": 23.0,
+  "reread_page": 5.4,
+  "check_again": 23.7,
+  "build_result": 27.1,
+  "embed_invoices": 60.6
+ },
+ "memory": {
+  "held_mb": {
+   "open_file": 137,
+   "read_page": 242,
+   "extract_page": 242,
+   "check_result": 226,
+   "reread_page": 233,
+   "check_again": 236,
+   "build_result": 236,
+   "embed_invoices": 228
+  },
+  "api_peak_mb": 151,
+  "api_peak_with_review_mb": 180
+ },
+ "database": {
+  "whole_mb": 57,
+  "tables_mb": {
+   "check_results": 17,
+   "evidence": 14,
+   "invoices": 8,
+   "ai_calls": 2,
+   "jobs": 2,
+   "line_items": 2,
+   "pages": 1
+  }
+ },
+ "storage": {
+  "files": 2001,
+  "mb": 42
+ },
+ "api_seconds": {
+  "status": {
+   "usual": 0.13,
+   "slowest": 0.2
+  },
+  "list": {
+   "usual": 0.04,
+   "slowest": 0.11
+  },
+  "results": {
+   "usual": 0.16,
+   "slowest": 0.29
+  }
+ },
+ "pages": 1000,
+ "speed": 1.0,
+ "upload_seconds": 0.4,
+ "commit": "ffe865ea49661e49cfaaea9dbdcfac9769d1373e",
+ "ran_at": "2026-12-24T11:09+00:00",
+ "review": {
+  "questions": "34 questions left",
+  "file_opens_seconds": 0.32,
+  "first_question_seconds": 3.32,
+  "next_question_seconds": {
+   "usual": 2.01,
+   "slowest": 2.11
+  }
+ }
+}

@@ -44,6 +44,8 @@ If a daily limit stops it, run the same command the next day at the same commit,
 
 [`agents/`](agents/README.md) gives an AI agent real tasks and traps, and checks its answers. CI checks the saved ones, and live runs are started by hand.
 
+[`large/`](large/README.md) puts one file of 1,000 pages through the whole system, and kills the worker in the middle. The AI is a stand-in, so it says nothing about accuracy. It takes over an hour and runs by hand.
+
 ## On the live site
 
 Upload a file from `fixtures/` that has an `.answers.json`, wait until it is done, and copy its ID from the address:

@@ -41,6 +41,7 @@ The website is at <http://localhost:3000> and the API at <http://localhost:8000/
 | `make comparisons` | Plant differences between two files and count what is found |
 | `make searches` | Run known searches and report what they find |
 | `make agents` | Check what an AI agent answered to real tasks |
+| `make large` | Put 1,000 pages through everything, with a stand-in for the AI |
 | `make final` | Read the 30 unseen files once with the whole system and live AI |
 | `make report` | Write [the final evaluation](evals/report.md) from the saved run |
 | `make secrets` | Scan the git history for secrets |
