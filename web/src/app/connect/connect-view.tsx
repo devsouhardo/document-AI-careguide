@@ -20,6 +20,7 @@ export function ConnectView() {
   const list = useRef<HTMLHeadingElement>(null);
 
   const attempt = async (work: () => Promise<void>) => {
+    if (busy) return;
     setBusy(true);
     setProblem(null);
     setSaid("");
@@ -55,7 +56,8 @@ export function ConnectView() {
     <div className="connect">
       <p>
         Let an agent such as Claude Code or Cursor search and compare your files. It sees what you
-        see, with what still has to be checked. It can&apos;t approve or change anything.
+        see, with what still has to be checked. It can&apos;t approve or change a value. A
+        comparison it makes is saved, as yours are.
       </p>
       <form onSubmit={make}>
         <label>
@@ -72,7 +74,8 @@ export function ConnectView() {
             uploading files and suggesting corrections later
           </label>
         </fieldset>
-        <button type="submit" disabled={busy}>
+        {/* Not `disabled`, which would lose the focus. */}
+        <button type="submit" aria-disabled={busy}>
           Make a key
         </button>
       </form>
@@ -99,7 +102,7 @@ export function ConnectView() {
               </span>
               <button
                 type="button"
-                disabled={busy}
+                aria-disabled={busy}
                 aria-label={`Cancel key “${key.name}”`}
                 onClick={() => cancel(key)}
               >

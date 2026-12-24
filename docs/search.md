@@ -18,7 +18,7 @@ An empty value passes no filter on it, because empty isn't zero. So an invoice w
 ## What a result says
 
 - **Why it is one**, in `matches`: the field with the words and its text, or `meaning`. `words_missing` names the words it doesn't have.
-- **The status and place of every value.** The website marks each one that isn't confirmed with "To check".
+- **The status and place of every value**, and why it isn't confirmed. The website marks each one that isn't confirmed with "To check".
 - **Where to open it**, in `spot`: the page or cell of the value that matched. The website opens the [review page](review.md) there, with the value marked.
 
 ## By words

@@ -1,9 +1,10 @@
 """The MCP endpoint. The official SDK speaks the protocol, and everything else is decided here:
 who is asking, what they may call, and what is kept of it.
 
-Nothing is remembered between two requests, so any instance can answer any of them.
+There are no sessions, so any instance can answer any of them.
 """
 
+import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -33,8 +34,9 @@ from starlette.responses import JSONResponse, Response
 from starlette.types import Receive, Scope, Send
 
 from app.jobs import limits
-from app.mcp import keys
+from app.mcp import hidden, keys
 from app.mcp.answers import MOST, NOTICE
+from app.mcp.guesses import address_of
 from app.mcp.tools import TOOLS, Refused
 from app.settings import get_settings
 
@@ -50,7 +52,7 @@ FAILED = "Something went wrong. Try again"
 INSTRUCTIONS = (
     "Careguide reads invoices and receipts, checks every value, and asks a person about what it "
     "couldn't confirm. These tools show one person's own files. They can't approve or change "
-    f"anything. {NOTICE}"
+    f"a value. {NOTICE}"
 )
 
 type Context = ServerRequestContext[Any, Request]
@@ -73,7 +75,13 @@ class Agents:
         kind, _, key = request.headers.get("authorization", "").partition(" ")
         given = key.strip() if kind.lower() == "bearer" else ""
         try:
-            who = await run_in_threadpool(keys.caller, given)
+            who = await run_in_threadpool(keys.caller, given, address_of(request))
+        except keys.TooManyGuesses:
+            return JSONResponse(
+                {"detail": "Too many wrong keys. Wait a minute and try again"},
+                429,
+                headers={"Retry-After": "60"},
+            )
         except psycopg.Error as error:
             log.error("A key could not be checked: %s", type(error).__name__)
             return JSONResponse({"detail": "Keys can't be checked right now"}, 503)
@@ -124,7 +132,12 @@ async def _list(context: Context, asked: PaginatedRequestParams | None) -> ListT
                 description=tool.description,
                 input_schema=tool.asks.model_json_schema(),
                 output_schema=tool.answers.model_json_schema(mode="serialization"),
-                annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+                annotations=ToolAnnotations(
+                    read_only_hint=not tool.saves,
+                    destructive_hint=False,
+                    idempotent_hint=True,
+                    open_world_hint=False,
+                ),
             )
             for tool in TOOLS.values()
         ]
@@ -141,35 +154,46 @@ async def _call(context: Context, asked: CallToolRequestParams) -> CallToolResul
 
 def call(who: keys.Caller, name: str, arguments: dict[str, Any]) -> CallToolResult:
     """Answer one call, and record it. An answer that can't be recorded isn't given."""
-    outcome: keys.Outcome = "wrong_input"
-    result = None
-    if name in TOOLS:
-        outcome, result = _answer(who, name, arguments)
+    # A name that isn't ours could be anything, so it isn't kept.
+    known = name if name in TOOLS else "unknown"
     try:
-        # A name that isn't ours could be anything, so it isn't kept.
-        keys.record(who, name if result else "unknown", outcome)
+        # Before anything else, so that no call is free.
+        used_up = _count(who, known)
+        if used_up:
+            return used_up
+        outcome, result = _answer(who, name, arguments)
+        keys.record(who, known, outcome)
     except psycopg.Error as error:
-        log.error("A call could not be recorded: %s", type(error).__name__)
+        log.error("A call could not be counted or recorded: %s", type(error).__name__)
         return _problem(FAILED)
     if result is None:
         raise MCPError(INVALID_PARAMS, "There is no such tool")
     return result
 
 
+def _count(who: keys.Caller, tool: str) -> CallToolResult | None:
+    """Count this call for today, or say that none is left. Only the first one over the limit is in
+    the history, so that an agent that goes on and on can't fill it."""
+    most, at = get_settings().agent_calls_a_day_each, limits.now()
+    if limits.reserve(f"agents:{who.owner}", limits.day(at), most):
+        return None
+    if limits.reserve(f"agents-refused:{who.owner}", limits.day(at), 1):
+        keys.record(who, tool, "refused")
+    again = f"{limits.tomorrow(at):%Y-%m-%d %H:%M} UTC"
+    return _problem(f"Your agents have used today's {most:,} calls. They can go on at {again}")
+
+
 def _answer(
     who: keys.Caller, name: str, arguments: dict[str, Any]
-) -> tuple[keys.Outcome, CallToolResult]:
-    tool = TOOLS[name]
-    most = get_settings().agent_calls_a_day_each
+) -> tuple[keys.Outcome, CallToolResult | None]:
+    tool = TOOLS.get(name)
+    if tool is None:
+        return "wrong_input", None
     try:
-        at = limits.now()
-        if not limits.reserve(f"agents:{who.owner}", limits.day(at), most):
-            again = f"{limits.tomorrow(at):%Y-%m-%d %H:%M} UTC"
-            return "refused", _problem(
-                f"Your agents have used today's {most:,} calls. They can go on at {again}"
-            )
         answer = tool.run(who.owner, tool.asks.model_validate(arguments))
-        text = answer.model_dump_json()
+        # The one place that every text from a document goes through.
+        shown = hidden.replace_all(answer.model_dump(mode="json"))
+        text = json.dumps(shown, ensure_ascii=False, separators=(",", ":"))
         if len(text) > MOST:
             return "refused", _problem("This answer is too large. Open it on the website")
     except ValidationError as error:
@@ -185,9 +209,7 @@ def _answer(
         # Not its message, which could hold what a document says.
         log.error("%s failed: %s", name, type(error).__name__)
         return "error", _problem(FAILED)
-    return "ok", CallToolResult(
-        content=[TextContent(text=text)], structured_content=answer.model_dump(mode="json")
-    )
+    return "ok", CallToolResult(content=[TextContent(text=text)], structured_content=shown)
 
 
 def _what_is_wrong(error: ValidationError) -> str:

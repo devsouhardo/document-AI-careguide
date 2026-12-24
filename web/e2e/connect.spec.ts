@@ -69,3 +69,21 @@ for (const colorScheme of ["light", "dark"] as const) {
     await person.step("a cancelled key", () => isUsable(page));
   });
 }
+
+test("the focus stays where it was when no more keys can be made", async ({ person, page }) => {
+  await page.goto("/connect");
+  const button = page.getByRole("button", { name: "Make a key" });
+  const listed = page.getByRole("button", { name: /^Cancel key/ });
+  for (let made = 1; made <= 10; made++) {
+    await page.getByLabel("Name of the key").fill(`Key ${made}`);
+    await button.click();
+    await expect(listed).toHaveCount(made);
+  }
+  await person.step("the 11th key", async () => {
+    await page.getByLabel("Name of the key").fill("One more");
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alert").filter({ hasText: "10 keys" })).toBeVisible();
+    await expect(button).toBeFocused();
+  });
+});

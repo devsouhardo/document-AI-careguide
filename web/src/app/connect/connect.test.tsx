@@ -98,6 +98,15 @@ test("says why no key was made, and shows none", async () => {
   expect(document.body.textContent).toContain("YOUR_KEY");
 });
 
+test("asks once for two clicks, and says that a comparison is saved", async () => {
+  render(<ConnectView />);
+  expect(document.body.textContent).toContain("A comparison it makes is saved");
+  make();
+  fireEvent.click(screen.getByRole("button", { name: "Make a key" }));
+  await screen.findByRole("region", { name: /Copy the key/ });
+  expect(sent).toHaveLength(1);
+});
+
 test("lists the calls with how each one ended", async () => {
   const at = "2026-03-14T09:00:00Z";
   calls = [

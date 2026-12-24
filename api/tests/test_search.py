@@ -104,6 +104,7 @@ def test_every_result_says_why_and_where(db: Connection) -> None:
             "line": 2,
             "text": "Envelopes, C5",
             "status": "needs_review",
+            "why": "No check has confirmed it",
         }
     ]
     assert paper["spot"] == {
@@ -127,7 +128,12 @@ def test_every_value_has_its_status_and_nothing_is_made_up(db: Connection) -> No
 
     place = cafe["total"].pop("place")
     assert (place["kind"], place["page"], place["box"] is None) == ("page", 5, False)
-    assert cafe["total"] == {"value": "24.00", "status": "confirmed", "reason": None}
+    assert cafe["total"] == {
+        "value": "24.00",
+        "status": "confirmed",
+        "reason": None,
+        "why": None,
+    }
     assert cafe["supplier"]["status"] == "needs_review"
     assert cafe["currency"]["value"] is None
     assert cafe["currency"]["reason"] == "unclear"

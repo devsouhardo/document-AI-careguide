@@ -13,6 +13,8 @@ from pydantic import AfterValidator, BaseModel, Field
 
 from app.auth import Owner, load
 from app.db import Connection, connect
+from app.mcp import hidden
+from app.mcp.guesses import guesses
 
 router = APIRouter(tags=["agents"])
 
@@ -25,10 +27,12 @@ START = "cgk_"
 SHAPE = re.compile(rf"{START}[0-9a-f]{{48}}")
 MOST_KEYS = 10
 CALLS_SHOWN = 50
+DAYS_KEPT = 90
 
 
 def _name(text: str) -> str:
-    text = " ".join(re.sub(r"[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]", " ", text).split())
+    """In one line, and without what nobody can see."""
+    text = " ".join(hidden.replace(text, "").split())
     if not text:
         raise ValueError("a key needs a name")
     return text
@@ -120,30 +124,45 @@ def list_calls(owner: Owner) -> list[AgentCall]:
     return [AgentCall.model_validate(row) for row in rows]
 
 
-def caller(key: str) -> Caller | None:
+class TooManyGuesses(Exception):
+    """Too many wrong keys came from the same address in this minute."""
+
+
+def caller(key: str, address: str) -> Caller | None:
     """Whose key this is, or None. Asked on every call and never remembered, so a cancelled key
     fails on the next one.
 
     The database compares only hashes. How long that takes says nothing about a key, because
     nobody can choose what the hash of a guess begins with."""
     # Most wrong keys end here, without waking the database.
-    if not SHAPE.fullmatch(key):
+    if not SHAPE.fullmatch(key) or guesses.is_wrong(_hash(key)):
         return None
+    if not guesses.may_try(_hash(key), address):
+        raise TooManyGuesses
     with connect() as db:
         row = db.execute(
             "UPDATE access_keys SET last_used_at = now() "
             "WHERE key_hash = %s AND cancelled_at IS NULL RETURNING id, owner_id, access",
             [_hash(key)],
         ).fetchone()
+    guesses.learn(_hash(key), address, works=row is not None)
     return Caller(row["owner_id"], row["id"], row["access"]) if row else None
 
 
 def record(who: Caller, tool: str, outcome: Outcome) -> None:
-    """Keep that a tool was called. Never what was asked or found."""
+    """Keep that a tool was called, for some months. Never what was asked or found."""
     with connect() as db:
         db.execute(
             "INSERT INTO agent_calls (owner_id, key_id, tool, outcome) VALUES (%s, %s, %s, %s)",
             [who.owner, who.key, tool, outcome],
+        )
+        # Each call adds one row and can remove ten, so old ones never pile up. The oldest have the
+        # lowest IDs, so this looks at no others.
+        db.execute(
+            "DELETE FROM agent_calls WHERE id = ANY(ARRAY("
+            "SELECT id FROM agent_calls ORDER BY id LIMIT 10)) "
+            "AND created_at < now() - make_interval(days => %s)",
+            [DAYS_KEPT],
         )
 
 

@@ -1,20 +1,22 @@
 """What an agent can ask. Each tool calls the functions behind the website's own endpoints, so both
 give the same answers and keep the same limits.
 
-None of them can reach a function that changes a value. A test tries.
+None of them can reach a function that changes a value. A test tries. Only `compare_documents` saves
+anything: its comparison.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import documents
+from app import documents, results
 from app.auth import load
 from app.comparisons import model as compared
+from app.comparisons.compare import why_open
 from app.comparisons.router import Two, compare_files
 from app.comparisons.store import unread
 from app.corrections.decide import NO_LINES, doubts
@@ -36,8 +38,7 @@ from app.mcp.answers import (
     some,
     unconfirmed,
 )
-from app.results import revisions
-from app.schema.result import HEADER, LINE, CellPlace, EmptyValue, PagePlace
+from app.schema.result import HEADER, LINE, CellPlace, EmptyValue, Invoice, PagePlace
 from app.search import find
 from app.search.find import SHOWN, ByMeaning, Match, MatchedField, Result, Search
 
@@ -55,7 +56,11 @@ FACTS = (
     "Only a `value` with status `confirmed` may be taken as fact. Say so whenever you use an "
     "`unconfirmed_value`."
 )
-MORE = "When `next` isn't null, there is more: call again with it added to the same arguments."
+MORE = (
+    "When `next` isn't null, there is more: call again with it added to the same arguments. It "
+    "counts from the start, so when a person answers a question or a file changes in between, "
+    "something can be left out or come twice. Begin again without it to be sure."
+)
 
 
 # --- search_invoices -------------------------------------------------------------------------
@@ -120,7 +125,7 @@ def _hit(one: Result) -> InvoiceHit:
         file_is_read=one.complete,
         everything_confirmed=one.status == "confirmed",
         **{
-            name: spot.value(name, seen.value, seen.status, seen.reason, seen.place)
+            name: spot.value(name, seen.value, seen.status, seen.reason, seen.place, seen.why)
             for name, seen in shown.items()
         },
         found_by=[_found_by(spot, match) for match in one.matches],
@@ -132,7 +137,7 @@ def _found_by(spot: Spot, match: Match) -> FoundBy:
     value = None
     if match.field == "description" and match.status:
         on_line = spot.model_copy(update={"line": match.line})
-        value = on_line.value("description", match.text, match.status, None, match.place)
+        value = on_line.value("description", match.text, match.status, None, match.place, match.why)
     return FoundBy(by=match.by, field=match.field, line=match.line, value=value)
 
 
@@ -239,7 +244,7 @@ class LineShown(Part):
 
 
 class OtherAmount(Part):
-    """An amount that the document prints beside the total. Nothing has confirmed it."""
+    """An amount that the document prints beside the total. Nothing checks it by itself."""
 
     kind: Literal["discount", "charge", "rounding"]
     unconfirmed_value: str
@@ -365,6 +370,7 @@ class ReviewAnswer(Answer):
 
 # Values of one joint question that are shown. A receipt can have hundreds.
 TOGETHER = 8
+LOST = "A person corrected this, and the file was read again. The value is no longer there"
 AT_ONCE = 50
 
 
@@ -452,9 +458,9 @@ def _lost_item(document: UUID, filename: str, one: LostCorrection) -> Item:
         field=one.field,
         line=None,
         # Without a value, the person had found that nothing is printed there.
-        values=[spot.value(one.field, one.value, "needs_review", "not_printed", place)],
+        values=[spot.value(one.field, one.value, "needs_review", "not_printed", place, LOST)],
         values_not_shown=0,
-        why=["A person corrected this, and the file was read again. The value is no longer there"],
+        why=[LOST],
         open=spot.link(),
     )
 
@@ -551,14 +557,10 @@ def compare_documents(owner: str, asked: WhichTwo) -> CompareAnswer:
         if error.status_code == 422:
             raise Refused("Choose two different files") from error
         raise
-    with connect() as db:
-        spots = {
-            side: [
-                Spot(document=file.document_id, invoice=invoice)
-                for invoice, _ in revisions(db, file.document_id)
-            ]
-            for side, file in (("left", answer.left), ("right", answer.right))
-        }
+    with connect() as db, db.transaction():
+        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+        here = _in_order(db, answer.left.document_id)
+        there = _in_order(db, answer.right.document_id)
 
     def file(side: Any) -> ComparedFile:
         return ComparedFile(
@@ -579,7 +581,7 @@ def compare_documents(owner: str, asked: WhichTwo) -> CompareAnswer:
     shown: list[PairOfInvoices] = []
     for at, one in enumerate(left):
         skip_lines = asked.skip_lines if at == 0 else 0
-        whole = _entry(one, spots, skip_lines, room)
+        whole = _entry(one, here, there, skip_lines, room)
         lines_after = skip_lines + len(whole.lines)
         if shown and (size(whole) > room or lines_after < len(one.lines)):
             break
@@ -600,15 +602,48 @@ def compare_documents(owner: str, asked: WhichTwo) -> CompareAnswer:
     )
 
 
-type Spots = dict[str, list[Spot]]
+@dataclass(frozen=True)
+class Its:
+    """An invoice of a compared file, or one line of it. The comparison says what a value is, and
+    this why it isn't confirmed."""
+
+    invoice: Invoice
+    spot: Spot
+
+    def on(self, line: int | None) -> Its:
+        return replace(self, spot=self.spot.model_copy(update={"line": line}))
+
+    def shown(self, field: str, seen: compared.Seen) -> Value:
+        line = self.spot.line
+        now = value_at(self.invoice, None if line is None else line - 1, field)
+        if now is None or now.status != seen.status:
+            raise Refused("One of these files was changed just now. Ask again")
+        why = None if seen.status == "confirmed" else why_open(now)
+        return self.spot.value(field, seen.value, seen.status, seen.reason, seen.place, why)
+
+
+def _in_order(db: Connection, document: UUID) -> list[Its]:
+    """The invoices of a file. The comparison calls each by its position."""
+    invoices = results.load(db, document).invoices
+    ids = results.revisions(db, document)
+    return [
+        Its(invoice, Spot(document=document, invoice=id))
+        for invoice, (id, _) in zip(invoices, ids, strict=True)
+    ]
+
+
+def _at(every: list[Its], seen: compared.InvoiceSeen | None) -> Its | None:
+    if seen is None:
+        return None
+    if seen.position > len(every):
+        raise Refused("One of these files was changed just now. Ask again")
+    return every[seen.position - 1]
 
 
 def _entry(
-    one: compared.ComparedInvoice, spots: Spots, skip_lines: int, room: int
+    one: compared.ComparedInvoice, here: list[Its], there: list[Its], skip_lines: int, room: int
 ) -> PairOfInvoices:
-    # The comparison was just made, so its positions still point at these invoices.
-    left = spots["left"][one.left.position - 1] if one.left else None
-    right = spots["right"][one.right.position - 1] if one.right else None
+    left, right = _at(here, one.left), _at(there, one.right)
     entry = PairOfInvoices(
         status=one.status,
         left=_side(left, one.left),
@@ -629,26 +664,26 @@ def _entry(
     return entry.model_copy(update={"lines": lines})
 
 
-def _side(spot: Spot | None, seen: compared.InvoiceSeen | None) -> SideInvoice | None:
-    if spot is None or seen is None or spot.invoice is None:
+def _side(its: Its | None, seen: compared.InvoiceSeen | None) -> SideInvoice | None:
+    if its is None or seen is None or its.spot.invoice is None:
         return None
     names = ("invoice_number", "invoice_date", "supplier", "total")
     return SideInvoice(
         position=seen.position,
-        invoice_id=spot.invoice,
-        **{name: _seen(spot, name, getattr(seen, name)) for name in names},
+        invoice_id=its.spot.invoice,
+        **{name: its.shown(name, getattr(seen, name)) for name in names},
     )
 
 
-def _lines(left: Spot | None, right: Spot | None, one: compared.ComparedLine) -> PairOfLines:
-    here = left and left.model_copy(update={"line": one.left and one.left.line})
-    there = right and right.model_copy(update={"line": one.right and one.right.line})
+def _lines(left: Its | None, right: Its | None, one: compared.ComparedLine) -> PairOfLines:
+    here = left and left.on(one.left.line if one.left else None)
+    there = right and right.on(one.right.line if one.right else None)
 
-    def side(spot: Spot | None, seen: compared.LineSeen | None) -> LineShown | None:
-        if spot is None or seen is None:
+    def side(its: Its | None, seen: compared.LineSeen | None) -> LineShown | None:
+        if its is None or seen is None:
             return None
         return LineShown(
-            line=seen.line, **{name: _seen(spot, name, getattr(seen, name)) for name in LINE}
+            line=seen.line, **{name: its.shown(name, getattr(seen, name)) for name in LINE}
         )
 
     return PairOfLines(
@@ -662,20 +697,16 @@ def _lines(left: Spot | None, right: Spot | None, one: compared.ComparedLine) ->
     )
 
 
-def _pairs(left: Spot | None, right: Spot | None, findings: Any) -> list[Pair]:
+def _pairs(left: Its | None, right: Its | None, findings: Any) -> list[Pair]:
     return [
         Pair(
             field=one.field,
-            left=_seen(left, one.field, one.left) if left and one.left else None,
-            right=_seen(right, one.field, one.right) if right and one.right else None,
+            left=left.shown(one.field, one.left) if left and one.left else None,
+            right=right.shown(one.field, one.right) if right and one.right else None,
             why=one.why and cut(one.why),
         )
         for one in findings
     ]
-
-
-def _seen(spot: Spot, field: str, seen: compared.Seen) -> Value:
-    return spot.value(field, seen.value, seen.status, seen.reason, seen.place)
 
 
 # --- All of them -----------------------------------------------------------------------------
@@ -689,6 +720,7 @@ class Tool:
     asks: type[BaseModel]
     answers: type[BaseModel]
     run: Callable[[str, Any], Answer]
+    saves: bool = False
 
 
 TOOLS = {
@@ -742,10 +774,12 @@ TOOLS = {
             "What two uploaded files, such as a supplier's PDF and a spreadsheet, agree on and "
             "what they don't. Only `matched` and `different` rest on confirmed values. `unsure` "
             "is a question for a person: never call it a match or a difference. Both files must "
-            f"have been read. {FACTS} {MORE}",
+            "have been read. The comparison is saved for the person, and asking again for the same "
+            f"unchanged files gives that one. {FACTS} {MORE}",
             WhichTwo,
             CompareAnswer,
             compare_documents,
+            saves=True,
         ),
     )
 }
