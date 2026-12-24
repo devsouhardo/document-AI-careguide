@@ -49,11 +49,12 @@ A value that stands somewhere on the page proves little: a due date is there too
 | `position` | The whole text stands here. This finds faults only, so it confirms nothing | It is part of a longer number | |
 | `one_value` | | The page shows another value with a fitting label | |
 | `label_absent` | An empty tax or subtotal has no label on the page. An empty cell has nothing under its heading | Something does stand there, or the line shows a number that nobody read | It could be printed without a label, like most names |
+| `as_printed`, only for a supplier | What was read is the whole name exactly as the page shows it, letter by letter. This confirms nothing | | A letter, case or mark differs, more words belong to the name, or the invoice's pages give it in different ways |
 
 - When a value stands in several places, one with a fitting label is enough.
 - A date, number or sum that two invoices on one page both claim fails `position` in both.
 - A currency is also confirmed by an amount beside it.
-- A supplier is often printed without a label, so it usually needs a person.
+- A supplier is often printed without a label, so it usually needs a person. [One answer](corrections.md#the-same-supplier-on-several-invoices) settles the same name on every invoice of a file.
 - In a spreadsheet, the cell's own heading is the label.
 
 The labels are in [`labels.py`](../api/app/checks/labels.py), in English only. When a good label is flagged as unknown, add it there with a test.

@@ -231,3 +231,62 @@ test("nothing moves when the picture of the page arrives", async ({ person, page
   await expect(picture).toBeVisible();
   expect(await top()).toBe(whole);
 });
+
+test("the same supplier is asked about once, and says which invoices the answer covers", async ({
+  person,
+  page,
+}) => {
+  await person.read("mixed-15.pdf");
+  await startReview(page);
+  const covers = page.getByRole("list", { name: "Your answer covers" }).getByRole("button");
+  await person.step("before the answer", async () => {
+    await expect(question(page).getByRole("heading")).toHaveText("Supplier");
+    await expect(question(page)).toContainText("Invoices 1, 2, 7 and 9");
+    await expect(covers).toHaveCount(4);
+    await expect(page.getByTestId("mark")).toBeInViewport();
+    await isUsable(page);
+  });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await isUsable(page);
+  await person.step("in dark", async () => {});
+
+  // One of them can be looked at alone, and skipping it goes back to the question.
+  await covers.nth(2).focus();
+  await page.keyboard.press("Enter");
+  await expect(question(page)).toContainText("Invoices 1, 2 and 9 have the same name");
+  await expect(page.getByText("Page 9", { exact: true })).toBeVisible();
+  await person.step("one of them alone", async () => {});
+  await page.keyboard.press("s");
+  await expect(question(page)).toContainText("Invoices 1, 2, 7 and 9");
+  await expect(question(page)).toBeFocused();
+
+  const before = Number((await left(page).textContent())?.match(/\d+/)?.[0]);
+  await page.keyboard.press("a");
+  await person.step("after the answer", async () => {
+    await expect(page.getByText("Invoices 1, 2, 7 and 9: “Alder Stationery Ltd” is settled")).toBeVisible();
+    await expect(left(page)).toHaveText(`${before - 1} questions left`);
+  });
+
+  await page.reload();
+  await page.getByText("All values").click();
+  const row = (number: number) => page.getByRole("button", { name: new RegExp(`^Invoice ${number}, Supplier`) });
+  await expect(row(1)).toContainText("Confirmed");
+  for (const number of [2, 7, 9]) {
+    await expect(row(number)).toContainText("Settled by your answer about invoice 1");
+  }
+  await person.step("all values", async () => {
+    await row(2).scrollIntoViewIfNeeded();
+    await isUsable(page);
+  });
+
+  // Another answer about the first asks about the others again.
+  await row(1).click();
+  await expect(question(page)).toContainText("Your answer also settled invoices 2, 7 and 9");
+  await page.keyboard.press("f");
+  await expect(page.getByLabel("The right value")).toBeFocused();
+  await page.keyboard.type("Alder Paper");
+  await page.keyboard.press("Enter");
+  await expect(left(page)).toHaveText(`${before} questions left`);
+  await expect(row(1)).toContainText("Alder Paper");
+  await expect(row(2)).toContainText("To check");
+});
