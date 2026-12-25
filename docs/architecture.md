@@ -4,53 +4,15 @@ How the parts fit together, why they were chosen, what was tested, and what happ
 
 ## The parts
 
-```mermaid
-flowchart LR
-    person([Person]) --> site
-    agent([AI agent]) -- "access key" --> api
-    site["Website<br>Next.js as static files<br>Cloudflare Workers"] -- "session token" --> api
-    site -- "signs in" --> clerk[Clerk]
-    site -- "file, with a signed link" --> bucket
-    api["API<br>FastAPI on Cloud Run"] --> db
-    api -- "signs links" --> bucket
-    api -- "starts" --> worker
-    api -- "search by meaning" --> gemini
-    daily["Cloud Scheduler<br>once a day"] -- "starts" --> worker
-    worker["Worker<br>Cloud Run job"] -- "tasks and results" --> db
-    worker -- "files, pictures, words" --> bucket
-    worker -- "scans and photos" --> ocr["Document AI<br>OCR"]
-    worker -- "one page at a time" --> gemini["Gemini"]
-    db[("Postgres on Neon<br>values, tasks, limits,<br>search, vectors")]
-    bucket[("Private bucket<br>Google Cloud Storage")]
-```
+![Every part and how they are connected: the website, the API and the worker, with Clerk, the bucket, Postgres, Document AI, Gemini and the daily start](images/parts.svg)
 
 The API and the worker are one Docker image. On your machine, Docker runs Postgres and a stand-in for the bucket, and the worker is a process. The [demo](demo.md) needs neither Clerk nor Google there.
 
 ## What happens to a file
 
-Each box is a task in the `jobs` table, with the name it has there, and [a test](../api/tests/test_docs.py) compares the names with the worker's code. [jobs.md](jobs.md) explains how a task is taken, saved and tried again.
+Each white box is a task in the `jobs` table, with the name it has there, and [a test](../api/tests/test_docs.py) compares the names with the worker's code. [jobs.md](jobs.md) explains how a task is taken, saved and tried again.
 
-```mermaid
-flowchart TD
-    upload([Upload]) --> open_file
-    open_file -- "PDF or picture: each page" --> read_page
-    open_file -- "spreadsheet" --> read_sheets
-    read_page -- "has its own text, or OCR gave it" --> extract_page
-    extract_page -. "the AI sees an amount that the text lacks" .-> scan_page
-    scan_page --> extract_page
-    extract_page -- "after the last page" --> check_result
-    check_result -. "a check failed" .-> reread_page
-    reread_page --> check_again
-    check_again -. "the readings disagree" .-> reread_hard_page
-    check_result --> build_result
-    check_again --> build_result
-    reread_hard_page --> build_result
-    build_result --> review([A person answers what is left])
-    read_sheets --> review
-    build_result --> embed_invoices
-    read_sheets --> embed_invoices
-    review -- "a changed text" --> embed_invoices
-```
+![The tasks of a file from upload to search, with the extra readings that run only when needed](images/tasks.svg)
 
 - **The AI only copies.** It returns the text as printed and has no field for a calculated value. Our own code turns it into dates and numbers, finds it on the page and refuses what isn't there. See [extraction.md](extraction.md).
 - **A value is confirmed by the page, never by the AI's word.** Labels, sums, positions and a second reading are checked. A check that couldn't run is `not_checked` and counts as no proof. See [result-format.md](result-format.md).

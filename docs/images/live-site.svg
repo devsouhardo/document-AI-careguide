@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 104" role="img" aria-label="Open the live site. The demo needs no account">
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #171717 }
+    .arrow { animation: nudge 1.6s ease-in-out infinite }
+    @keyframes nudge { 50% { transform: translateX(7px) } }
+    @media (prefers-reduced-motion: reduce) { .arrow { animation: none } }
+  </style>
+  <rect x="1" y="5" width="478" height="98" rx="24" fill="#b8901a"/>
+  <rect x="1" y="1" width="478" height="96" rx="24" fill="#ffd84a"/>
+  <text x="36" y="48" font-size="31" font-weight="700">Open the live site</text>
+  <text x="36" y="76" font-size="18">The demo needs no account</text>
+  <circle cx="420" cy="49" r="29" fill="#171717"/>
+  <path class="arrow" d="M405 49h26m-10-10 10 10-10 10" fill="none" stroke="#ffd84a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

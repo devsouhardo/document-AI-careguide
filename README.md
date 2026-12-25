@@ -6,7 +6,9 @@
 
 **Reads invoices and receipts, checks each value, and asks you only about what it couldn't confirm.**
 
-[Open the live site](https://careguide.snuggycat.workers.dev) · [How it is built](docs/architecture.md) · [All docs](docs/README.md)
+<a href="https://careguide.snuggycat.workers.dev"><img src="docs/images/live-site.svg" width="480" alt="Open the live site. The demo needs no account"></a>
+
+[How it is built](docs/architecture.md) · [All docs](docs/README.md)
 
 [![CI](https://github.com/devsouhardo/document-AI-careguide/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/devsouhardo/document-AI-careguide/actions/workflows/ci.yml)
 

@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 890" role="img" aria-labelledby="t d">
+  <title id="t">The tasks of a file</title>
+  <desc id="d">After the upload, open_file starts read_page for each page of a PDF or picture, or read_sheets for a spreadsheet. A page with text goes to extract_page. If the AI sees an amount that the text lacks, scan_page runs first and extract_page runs again. After the last page comes check_result. If a check failed, reread_page and check_again follow, and reread_hard_page if the readings disagree. Then build_result finishes the invoices, a person answers what is left, and embed_invoices prepares them for search, again after a changed text.</desc>
+  <style>
+    svg { color-scheme: light dark; --ink: #171717; --quiet: #5f5f5c; --paper: #f4f4f2; --card: #fff; --soft: #ebebe8; --line: #d3d3ce; --good: #08734f; --ask: #946200; --mark: #ffe98f }
+    @media (prefers-color-scheme: dark) {
+      svg { --ink: #f5f5f5; --quiet: #a9a9a9; --paper: #141414; --card: #212121; --soft: #2e2e2e; --line: #444; --good: #5fdcae; --ask: #e0bb67; --mark: #6b5510 }
+    }
+    text { fill: var(--ink); font: 15px system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif }
+    .paper { fill: var(--paper) } .card { fill: var(--card); stroke: var(--line) } .soft { fill: var(--soft) }
+    .b { font-weight: 600 } .q { fill: var(--quiet) } .h { font-size: 19px; font-weight: 650 } .s { font-size: 14px } .m { text-anchor: middle } .e { text-anchor: end }
+    .on { fill: var(--ink) } .good { fill: var(--good) } .ask { fill: var(--ask) }
+    .tick { fill: none; stroke: var(--good); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round }
+    .wire { fill: none; stroke: var(--line); stroke-width: 2 }
+    .arrow { marker-end: url(#a) } .both { marker-start: url(#a) } .dash { stroke-dasharray: 5 5 } .code { font: 600 15px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace } #a path { fill: var(--quiet) } .wire { stroke: var(--quiet); stroke-opacity: .6 }
+    @media (prefers-reduced-motion: reduce) { .move { display: none } }
+  </style>
+  <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z"/></marker>
+  <rect class="paper" width="1080" height="890" rx="16"/>
+  <path class="wire arrow" d="M400 68V110"/>
+  <path class="wire arrow" d="M400 158V210"/>
+  <path class="wire arrow" d="M400 258V310"/>
+  <path class="wire arrow" d="M400 358V430"/>
+  <path class="wire arrow" d="M400 478V560"/>
+  <path class="wire arrow" d="M400 608V780"/>
+  <path class="wire arrow" d="M300 134H165Q150 134 150 149V210"/>
+  <path class="wire arrow" d="M150 258V680"/>
+  <path class="wire arrow" d="M330 608V689Q330 704 315 704H250"/>
+  <path class="wire arrow" d="M150 728V789Q150 804 165 804H300"/>
+  <path class="wire arrow" d="M50 234H43Q28 234 28 249V850Q28 865 43 865H385Q400 865 400 850V828"/>
+  <path class="wire arrow dash" d="M500 326H780"/>
+  <path class="wire arrow" d="M780 344H500"/>
+  <path class="wire arrow dash" d="M500 454H780"/>
+  <path class="wire arrow" d="M880 478V560"/>
+  <path class="wire arrow" d="M780 584H500"/>
+  <path class="wire arrow dash" d="M880 608V670"/>
+  <path class="wire arrow" d="M780 694H485Q470 694 470 679V608"/>
+  <text class="q s" x="412" y="190">PDF or picture: each page</text>
+  <text class="q s" x="162" y="190">spreadsheet</text>
+  <text class="q s" x="412" y="290">has its own text, or OCR gave it</text>
+  <text class="q s" x="412" y="400">after the last page</text>
+  <text class="q s m" x="640" y="316">the AI sees an amount that the text lacks</text>
+  <text class="q s m" x="640" y="444">a check failed</text>
+  <text class="q s" x="892" y="644">the readings disagree</text>
+  <text class="q s" x="162" y="774">a changed text</text>
+  <circle class="move" r="7" fill="#ffd84a" stroke="#171717" stroke-width="1.5"><animateMotion dur="9s" repeatCount="indefinite" path="M400 50V800"/></circle>
+  <rect class="card" x="300" y="110" width="200" height="48" rx="10"/><text class="code m" x="400" y="139">open_file</text>
+  <rect class="card" x="300" y="210" width="200" height="48" rx="10"/><text class="code m" x="400" y="239">read_page</text>
+  <rect class="card" x="300" y="310" width="200" height="48" rx="10"/><text class="code m" x="400" y="339">extract_page</text>
+  <rect class="card" x="300" y="430" width="200" height="48" rx="10"/><text class="code m" x="400" y="459">check_result</text>
+  <rect class="card" x="300" y="560" width="200" height="48" rx="10"/><text class="code m" x="400" y="589">build_result</text>
+  <rect class="card" x="300" y="780" width="200" height="48" rx="10"/><text class="code m" x="400" y="809">embed_invoices</text>
+  <rect class="card" x="50" y="210" width="200" height="48" rx="10"/><text class="code m" x="150" y="239">read_sheets</text>
+  <rect class="card" x="780" y="310" width="200" height="48" rx="10"/><text class="code m" x="880" y="339">scan_page</text>
+  <rect class="card" x="780" y="430" width="200" height="48" rx="10"/><text class="code m" x="880" y="459">reread_page</text>
+  <rect class="card" x="780" y="560" width="200" height="48" rx="10"/><text class="code m" x="880" y="589">check_again</text>
+  <rect class="card" x="780" y="670" width="200" height="48" rx="10"/><text class="code m" x="880" y="699">reread_hard_page</text>
+  <rect x="340" y="20" width="120" height="48" rx="24" fill="#ffd84a"/><text class="b m" x="400" y="49" style="fill:#171717">Upload</text>
+  <rect x="50" y="680" width="200" height="48" rx="24" fill="#ffd84a"/><text class="b m" x="150" y="709" style="fill:#171717">A person answers</text>
+  <path class="wire dash" d="M790 838H840"/><text class="q s" x="852" y="843">only when needed</text>
+</svg>

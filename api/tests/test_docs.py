@@ -51,6 +51,5 @@ def test_every_test_that_the_docs_name_exists() -> None:
 
 
 def test_the_diagram_of_a_file_has_every_task_of_the_worker() -> None:
-    page = (ROOT / "docs" / "architecture.md").read_text()
-    diagram = page.split("## What happens to a file")[1].split("```mermaid")[1].split("```")[0]
-    assert set(re.findall(r"\b[a-z]+(?:_[a-z]+)+\b", diagram)) == set(STEPS)
+    diagram = (ROOT / "docs" / "images" / "tasks.svg").read_text()
+    assert set(re.findall(r">([a-z]+(?:_[a-z]+)+)</text>", diagram)) == set(STEPS)
