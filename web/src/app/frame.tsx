@@ -2,7 +2,7 @@
 
 import { ClerkFailed, ClerkLoading, Show, SignInButton, UserButton } from "@clerk/react";
 import { cn } from "cn";
-import { Bot, Columns2, Files, Highlighter } from "lucide-react";
+import { Bot, Columns2, Files } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -46,12 +46,7 @@ export function Frame({
           href="/"
           className="flex items-center gap-2.5 rounded-lg font-semibold tracking-tight text-foreground no-underline"
         >
-          <span
-            aria-hidden="true"
-            className="grid size-8 flex-none place-items-center rounded-lg bg-brand text-brand-foreground"
-          >
-            <Highlighter />
-          </span>
+          <Logo />
           <span className={cn(isAnswering && "max-sm:sr-only", isDemo && "max-[26rem]:sr-only")}>Careguide</span>
         </Link>
         <Show when="signed-in">
@@ -117,6 +112,18 @@ export function Frame({
         </Show>
       </main>
     </>
+  );
+}
+
+/** The same drawing as `icon.svg`, which is the icon of the browser's tab. */
+function Logo() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 64 64" className="size-8 flex-none rounded-lg bg-brand text-brand-foreground">
+      <g fill="none" stroke="currentColor" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M34.8 14.9A18.5 18.5 0 1 0 47.3 41.7" />
+        <path d="m23 32 8 8L52 17" />
+      </g>
+    </svg>
   );
 }
 

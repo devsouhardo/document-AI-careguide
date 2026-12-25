@@ -31,7 +31,9 @@ def anchors(page: Path) -> set[str]:
 @pytest.mark.parametrize("page", PAGES, ids=lambda page: str(page.relative_to(ROOT)))
 def test_every_link_leads_somewhere(page: Path) -> None:
     broken = []
-    for link in re.findall(r"\]\(([^)\s]+)\)", FENCED.sub("", page.read_text())):
+    text = FENCED.sub("", page.read_text())
+    pictures = re.findall(r'\b(?:src|srcset)="([^"]+)"', text)
+    for link in re.findall(r"\]\(([^)\s]+)\)", text) + pictures:
         if re.match(r"[a-z]+:", link):
             continue
         name, _, anchor = link.partition("#")

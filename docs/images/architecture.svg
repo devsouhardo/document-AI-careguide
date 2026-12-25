@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 530" role="img" aria-labelledby="t d">
+  <title id="t">The parts, and the way of a file through them</title>
+  <desc id="d">A person uploads a file on the website, which sends it straight to a private bucket. The API starts a worker. The worker reads the file from the bucket, sends scans to Document AI and pages to Gemini, and saves the results in Postgres. The API reads them from there for the website, and for AI agents.</desc>
+  <style>
+    svg { color-scheme: light dark; --ink: #171717; --quiet: #5f5f5c; --paper: #f4f4f2; --card: #fff; --soft: #ebebe8; --line: #d3d3ce; --good: #08734f; --ask: #946200; --mark: #ffe98f }
+    @media (prefers-color-scheme: dark) {
+      svg { --ink: #f5f5f5; --quiet: #a9a9a9; --paper: #141414; --card: #212121; --soft: #2e2e2e; --line: #444; --good: #5fdcae; --ask: #e0bb67; --mark: #6b5510 }
+    }
+    text { fill: var(--ink); font: 15px system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif }
+    .paper { fill: var(--paper) } .card { fill: var(--card); stroke: var(--line) } .soft { fill: var(--soft) }
+    .b { font-weight: 600 } .q { fill: var(--quiet) } .h { font-size: 19px; font-weight: 650 } .s { font-size: 14px } .m { text-anchor: middle } .e { text-anchor: end }
+    .on { fill: var(--ink) } .good { fill: var(--good) } .ask { fill: var(--ask) }
+    .tick { fill: none; stroke: var(--good); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round }
+    .wire { fill: none; stroke: var(--line); stroke-width: 2 }
+    @media (prefers-reduced-motion: reduce) { .move { display: none } }
+  </style>
+  <rect class="paper" width="1080" height="530" rx="16"/>
+  <text class="h" x="24" y="42">The way of a file</text>
+  <path class="wire" d="M150 108H236"/>
+  <path class="wire" d="M426 108H520"/>
+  <path class="wire" d="M150 284H236"/>
+  <path class="wire" d="M331 146V246"/>
+  <path class="wire" d="M426 284H700"/>
+  <path class="wire" d="M670 146V200Q670 215 685 215H735Q750 215 750 230V246"/>
+  <path class="wire" d="M820 246V123Q820 108 835 108H920"/>
+  <path class="wire" d="M820 322V445Q820 460 835 460H920"/>
+  <path class="wire" d="M750 322V445Q750 460 735 460H710"/>
+  <path class="wire" d="M331 322V445Q331 460 346 460H520"/>
+  <text class="q s m" x="473" y="96">file</text>
+  <text class="q s " x="343" y="202">session token</text>
+  <text class="q s m" x="193" y="272">key</text>
+  <text class="q s m" x="560" y="272">starts it for each upload</text>
+  <text class="q s m" x="433" y="448">reads values</text>
+  <text class="q s m" x="866" y="96">scans</text>
+  <text class="q s m" x="866" y="448">each page</text>
+  <text class="q s " x="762" y="378">results</text>
+  <circle class="move" r="7" fill="#ffd84a" stroke="#171717" stroke-width="1.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;.6 0 .3 1;0 0 1 1" keyPoints="0;0;1;1" keyTimes="0;0.02;0.09;1" path="M150 108H236"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.02;0.026;0.084;0.09;1"/></circle>
+  <circle class="move" r="7" fill="#ffd84a" stroke="#171717" stroke-width="1.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;.6 0 .3 1;0 0 1 1" keyPoints="0;0;1;1" keyTimes="0;0.1;0.17;1" path="M426 108H520"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.1;0.106;0.164;0.17;1"/></circle>
+  <circle class="move" r="7" fill="#ffd84a" stroke="#171717" stroke-width="1.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;.6 0 .3 1;0 0 1 1" keyPoints="0;0;1;1" keyTimes="0;0.19;0.27;1" path="M426 284H700"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.19;0.196;0.264;0.27;1"/></circle>
+  <circle class="move" r="7" fill="#ffd84a" stroke="#171717" stroke-width="1.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;.6 0 .3 1;0 0 1 1" keyPoints="0;0;1;1" keyTimes="0;0.29;0.37;1" path="M670 146V200Q670 215 685 215H735Q750 215 750 230V246"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.29;0.296;0.364;0.37;1"/></circle>
+  <circle class="move" r="7" fill="#ffd84a" stroke="#171717" stroke-width="1.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;.6 0 .3 1;0 0 1 1" keyPoints="0;0;1;1" keyTimes="0;0.39;0.46;1" path="M820 246V123Q820 108 835 108H920"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.39;0.396;0.454;0.46;1"/></circle>
+  <circle class="move" r="7" fill="#ffd84a" stroke="#171717" stroke-width="1.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;.6 0 .3 1;0 0 1 1" keyPoints="1;1;0;0" keyTimes="0;0.47;0.54;1" path="M820 246V123Q820 108 835 108H920"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.47;0.476;0.534;0.54;1"/></circle>
+  <circle class="move" r="7" fill="#ffd84a" stroke="#171717" stroke-width="1.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;.6 0 .3 1;0 0 1 1" keyPoints="0;0;1;1" keyTimes="0;0.39;0.46;1" path="M820 322V445Q820 460 835 460H920"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.39;0.396;0.454;0.46;1"/></circle>
+  <circle class="move" r="7" fill="#ffd84a" stroke="#171717" stroke-width="1.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;.6 0 .3 1;0 0 1 1" keyPoints="1;1;0;0" keyTimes="0;0.47;0.54;1" path="M820 322V445Q820 460 835 460H920"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.47;0.476;0.534;0.54;1"/></circle>
+  <circle class="move" r="7" fill="#ffd84a" stroke="#171717" stroke-width="1.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;.6 0 .3 1;0 0 1 1" keyPoints="0;0;1;1" keyTimes="0;0.57;0.64;1" path="M750 322V445Q750 460 735 460H710"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.57;0.576;0.634;0.64;1"/></circle>
+  <circle class="move" r="7" fill="#ffd84a" stroke="#171717" stroke-width="1.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;.6 0 .3 1;0 0 1 1" keyPoints="1;1;0;0" keyTimes="0;0.67;0.75;1" path="M331 322V445Q331 460 346 460H520"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.67;0.676;0.744;0.75;1"/></circle>
+  <circle class="move" r="7" fill="#ffd84a" stroke="#171717" stroke-width="1.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;.6 0 .3 1;0 0 1 1" keyPoints="1;1;0;0" keyTimes="0;0.76;0.83;1" path="M331 146V246"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.76;0.766;0.824;0.83;1"/></circle>
+  <circle class="move" r="7" fill="#ffd84a" stroke="#171717" stroke-width="1.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;.6 0 .3 1;0 0 1 1" keyPoints="1;1;0;0" keyTimes="0;0.84;0.91;1" path="M150 108H236"/><animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.84;0.846;0.904;0.91;1"/></circle>
+  <rect class="card" x="20" y="70" width="130" height="76" rx="12"/>
+  <rect class="move" x="20" y="70" width="130" height="76" rx="12" fill="none" stroke="#e8b90c" stroke-width="3" opacity="0"><animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0;1;1;0;0" keyTimes="0;0.005;0.013;0.04;0.05;0.91;0.918;0.96;0.97;1"/></rect>
+  <text class="b m" x="85.0" y="103" style="font-size:17px">Person</text><text class="q s m" x="85.0" y="126">in a browser</text>
+  <rect class="card" x="20" y="246" width="130" height="76" rx="12"/>
+  <text class="b m" x="85.0" y="279" style="font-size:17px">AI agent</text><text class="q s m" x="85.0" y="302">over MCP</text>
+  <rect class="card" x="236" y="70" width="190" height="76" rx="12"/>
+  <rect class="move" x="236" y="70" width="190" height="76" rx="12" fill="none" stroke="#e8b90c" stroke-width="3" opacity="0"><animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0;1;1;0;0" keyTimes="0;0.09;0.098;0.14;0.15;0.83;0.838;0.87;0.88;1"/></rect>
+  <text class="b m" x="331.0" y="103" style="font-size:17px">Website</text><text class="q s m" x="331.0" y="126">Cloudflare Workers</text>
+  <rect class="card" x="236" y="246" width="190" height="76" rx="12"/>
+  <rect class="move" x="236" y="246" width="190" height="76" rx="12" fill="none" stroke="#e8b90c" stroke-width="3" opacity="0"><animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0;1;1;0;0" keyTimes="0;0.17;0.178;0.21;0.22;0.75;0.758;0.78;0.79;1"/></rect>
+  <text class="b m" x="331.0" y="279" style="font-size:17px">API</text><text class="q s m" x="331.0" y="302">FastAPI on Cloud Run</text>
+  <rect class="card" x="520" y="70" width="190" height="76" rx="12"/>
+  <rect class="move" x="520" y="70" width="190" height="76" rx="12" fill="none" stroke="#e8b90c" stroke-width="3" opacity="0"><animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.17;0.178;0.31;0.32;1"/></rect>
+  <text class="b m" x="615.0" y="103" style="font-size:17px">Private bucket</text><text class="q s m" x="615.0" y="126">Cloud Storage</text>
+  <rect class="card" x="520" y="422" width="190" height="76" rx="12"/>
+  <rect class="move" x="520" y="422" width="190" height="76" rx="12" fill="none" stroke="#e8b90c" stroke-width="3" opacity="0"><animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.64;0.648;0.69;0.7;1"/></rect>
+  <text class="b m" x="615.0" y="455" style="font-size:17px">Postgres</text><text class="q s m" x="615.0" y="478">Neon, with the task queue</text>
+  <rect class="card" x="700" y="246" width="160" height="76" rx="12"/>
+  <rect class="move" x="700" y="246" width="160" height="76" rx="12" fill="none" stroke="#e8b90c" stroke-width="3" opacity="0"><animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0;1;1;0;0" keyTimes="0;0.27;0.278;0.4;0.41;0.54;0.548;0.59;0.6;1"/></rect>
+  <text class="b m" x="780.0" y="279" style="font-size:17px">Worker</text><text class="q s m" x="780.0" y="302">Cloud Run job</text>
+  <rect class="card" x="920" y="70" width="140" height="76" rx="12"/>
+  <rect class="move" x="920" y="70" width="140" height="76" rx="12" fill="none" stroke="#e8b90c" stroke-width="3" opacity="0"><animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.46;0.468;0.5;0.51;1"/></rect>
+  <text class="b m" x="990.0" y="103" style="font-size:17px">Document AI</text><text class="q s m" x="990.0" y="126">reads scans</text>
+  <rect class="card" x="920" y="422" width="140" height="76" rx="12"/>
+  <rect class="move" x="920" y="422" width="140" height="76" rx="12" fill="none" stroke="#e8b90c" stroke-width="3" opacity="0"><animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.46;0.468;0.5;0.51;1"/></rect>
+  <text class="b m" x="990.0" y="455" style="font-size:17px">Gemini</text><text class="q s m" x="990.0" y="478">copies values</text>
+</svg>
