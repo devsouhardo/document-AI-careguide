@@ -23,4 +23,3 @@ One page per subject, added by the issue that builds it:
 | [`security.md`](security.md) | #46 |
 | [`mcp.md`](mcp.md) | #48, #49 |
 | [`demo.md`](demo.md) | #51 |
-| [`walkthrough.md`](walkthrough.md) | #56 |
