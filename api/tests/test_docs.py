@@ -53,3 +53,9 @@ def test_every_test_that_the_docs_name_exists() -> None:
 def test_the_diagram_of_a_file_has_every_task_of_the_worker() -> None:
     diagram = (ROOT / "docs" / "images" / "tasks.svg").read_text()
     assert set(re.findall(r">([a-z]+(?:_[a-z]+)+)</text>", diagram)) == set(STEPS)
+
+
+def test_the_picture_of_the_schema_has_every_table() -> None:
+    picture = (ROOT / "docs" / "images" / "schema.svg").read_text()
+    tables = re.findall(r"^    (\w+) \{$", (ROOT / "docs" / "database.md").read_text(), re.M)
+    assert sorted(re.findall(r'data-table="(\w+)"', picture)) == sorted(tables)

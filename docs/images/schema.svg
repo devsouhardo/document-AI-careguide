@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 686" role="img" aria-labelledby="t d">
+  <title id="t">The database schema</title>
+  <desc id="d">Each file is a row in documents. Its pages, its tasks in jobs, its comparisons, its invoices and the corrections of a person point at it. An invoice has line items, and every value of both has a row in evidence, with its printed text and place. Each row of evidence has its check results. 15 more tables are listed by name.</desc>
+  <style>
+    svg { color-scheme: light dark; --ink: #171717; --quiet: #5f5f5c; --paper: #f4f4f2; --card: #fff; --soft: #ebebe8; --line: #bdbdb7; --api: #00796b; --db: #3558c8; --ai: #6f55c9; --excel: #18794a; --key: #946200 }
+    @media (prefers-color-scheme: dark) {
+      svg { --ink: #f5f5f5; --quiet: #a9a9a9; --paper: #141414; --card: #212121; --soft: #2e2e2e; --line: #595959; --api: #4dc4b6; --db: #8fa8ff; --ai: #b9a5ff; --excel: #5fdcae; --key: #e0bb67 }
+    }
+    text { fill: var(--ink); font: 14px system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif }
+    .paper { fill: var(--paper) } .card { fill: var(--card); stroke: var(--line) } .soft { fill: var(--soft) }
+    .b { font-size: 17px; font-weight: 600 } .q { fill: var(--quiet) } .m { text-anchor: middle }
+    .wire { fill: none; stroke: var(--line); stroke-width: 2 }
+    .n { font-size: 13px; font-weight: 700; fill: #171717; text-anchor: middle }
+    .w { fill: #fff; font-size: 11px; font-weight: 800; text-anchor: middle }
+    .c { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace }
+    .t { font: 700 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace }
+    @media (prefers-reduced-motion: reduce) { .move { display: none } }
+  </style>
+  <rect class="paper" width="1080" height="686" rx="16"/>
+  <text class="b" x="20" y="38">From a file to a proven value</text>
+  <text class="q" x="296" y="38"><tspan style="fill:var(--key);font-weight:700">key</tspan> names a row, <tspan style="fill:var(--key);font-weight:700">→</tspan> points at a row of another table</text>
+  <path class="wire" d="M296 111H232"/>
+  <path class="wire" d="M232 105L242 111L232 117"/>
+  <path class="wire" d="M296 111H264V273H232"/>
+  <path class="wire" d="M232 267L242 273L232 279"/>
+  <path class="wire" d="M296 111H264V435H232"/>
+  <path class="wire" d="M232 429L242 435L232 441"/>
+  <path class="wire" d="M296 111H264V458H232"/>
+  <path class="wire" d="M232 452L242 458L232 464"/>
+  <path class="wire" d="M508 111H540V134H572"/>
+  <path class="wire" d="M572 128L562 134L572 140"/>
+  <path class="wire" d="M784 111H806V134H848"/>
+  <path class="wire" d="M848 128L838 134L848 140"/>
+  <path class="wire" d="M784 388H824V157H848"/>
+  <path class="wire" d="M848 151L838 157L848 163"/>
+  <path class="wire" d="M402 242V318"/>
+  <path class="wire" d="M396 318L402 308L408 318"/>
+  <path class="wire" d="M678 288V341"/>
+  <path class="wire" d="M672 341L678 331L684 341"/>
+  <path class="wire" d="M954 288V364"/>
+  <path class="wire" d="M948 364L954 354L960 364"/>
+  <path class="wire" d="M572 111H556V388H508"/>
+  <path class="wire" d="M508 382L518 388L508 394"/>
+  <g data-table="pages"><rect class="card" x="20" y="64" width="212" height="132" rx="10"/>
+  <path d="M20 92V74Q20 64 30 64H222Q232 64 232 74V92Z" fill="#1a73e8"/>
+  <text class="t" x="32" y="83" style="fill:#fff">pages</text>
+  <text class="c" x="32" y="115">document_id</text><text class="c" x="220" y="115" text-anchor="end" style="fill:var(--key)">→</text>
+  <text class="c" x="32" y="138">page_number</text><text class="c" x="220" y="138" text-anchor="end" style="fill:var(--quiet)">int</text>
+  <text class="c" x="32" y="161">text</text><text class="c" x="220" y="161" text-anchor="end" style="fill:var(--quiet)">text</text>
+  <text class="c" x="32" y="184">text_source</text><text class="c" x="220" y="184" text-anchor="end" style="fill:var(--quiet)">text</text>
+  </g>
+  <g data-table="jobs"><rect class="card" x="20" y="226" width="212" height="132" rx="10"/>
+  <path d="M20 254V236Q20 226 30 226H222Q232 226 232 236V254Z" fill="#1a73e8"/>
+  <text class="t" x="32" y="245" style="fill:#fff">jobs</text>
+  <text class="c" x="32" y="277">document_id</text><text class="c" x="220" y="277" text-anchor="end" style="fill:var(--key)">→</text>
+  <text class="c" x="32" y="300">kind</text><text class="c" x="220" y="300" text-anchor="end" style="fill:var(--quiet)">text</text>
+  <text class="c" x="32" y="323">status</text><text class="c" x="220" y="323" text-anchor="end" style="fill:var(--quiet)">text</text>
+  <text class="c" x="32" y="346">attempts</text><text class="c" x="220" y="346" text-anchor="end" style="fill:var(--quiet)">int</text>
+  </g>
+  <g data-table="comparisons"><rect class="card" x="20" y="388" width="212" height="109" rx="10"/>
+  <path d="M20 416V398Q20 388 30 388H222Q232 388 232 398V416Z" fill="#1a73e8"/>
+  <text class="t" x="32" y="407" style="fill:#fff">comparisons</text>
+  <text class="c" x="32" y="439">left_document_id</text><text class="c" x="220" y="439" text-anchor="end" style="fill:var(--key)">→</text>
+  <text class="c" x="32" y="462">right_document_id</text><text class="c" x="220" y="462" text-anchor="end" style="fill:var(--key)">→</text>
+  <text class="c" x="32" y="485">result</text><text class="c" x="220" y="485" text-anchor="end" style="fill:var(--quiet)">jsonb</text>
+  </g>
+  <g data-table="documents"><rect class="card" x="296" y="64" width="212" height="178" rx="10"/>
+  <path d="M296 92V74Q296 64 306 64H498Q508 64 508 74V92Z" fill="#4a4a47"/>
+  <text class="t" x="308" y="83" style="fill:#fff">documents</text>
+  <text class="c" x="308" y="115">id</text><text class="c" x="496" y="115" text-anchor="end" style="fill:var(--key)">key</text>
+  <text class="c" x="308" y="138">owner_id</text><text class="c" x="496" y="138" text-anchor="end" style="fill:var(--quiet)">text</text>
+  <text class="c" x="308" y="161">filename</text><text class="c" x="496" y="161" text-anchor="end" style="fill:var(--quiet)">text</text>
+  <text class="c" x="308" y="184">status</text><text class="c" x="496" y="184" text-anchor="end" style="fill:var(--quiet)">text</text>
+  <text class="c" x="308" y="207">page_count</text><text class="c" x="496" y="207" text-anchor="end" style="fill:var(--quiet)">int</text>
+  <text class="c" x="308" y="230">storage_key</text><text class="c" x="496" y="230" text-anchor="end" style="fill:var(--quiet)">text</text>
+  </g>
+  <g data-table="corrections"><rect class="card" x="296" y="318" width="212" height="178" rx="10"/>
+  <path d="M296 346V328Q296 318 306 318H498Q508 318 508 328V346Z" fill="#b35c00"/>
+  <text class="t" x="308" y="337" style="fill:#fff">corrections</text>
+  <text class="c" x="308" y="369">document_id</text><text class="c" x="496" y="369" text-anchor="end" style="fill:var(--key)">→</text>
+  <text class="c" x="308" y="392">invoice_id</text><text class="c" x="496" y="392" text-anchor="end" style="fill:var(--key)">→</text>
+  <text class="c" x="308" y="415">field</text><text class="c" x="496" y="415" text-anchor="end" style="fill:var(--quiet)">text</text>
+  <text class="c" x="308" y="438">old_value</text><text class="c" x="496" y="438" text-anchor="end" style="fill:var(--quiet)">text</text>
+  <text class="c" x="308" y="461">new_value</text><text class="c" x="496" y="461" text-anchor="end" style="fill:var(--quiet)">text</text>
+  <text class="c" x="308" y="484">created_by</text><text class="c" x="496" y="484" text-anchor="end" style="fill:var(--quiet)">text</text>
+  </g>
+  <g data-table="invoices"><rect class="card" x="572" y="64" width="212" height="224" rx="10"/>
+  <path d="M572 92V74Q572 64 582 64H774Q784 64 784 74V92Z" fill="#08734f"/>
+  <text class="t" x="584" y="83" style="fill:#fff">invoices</text>
+  <text class="c" x="584" y="115">id</text><text class="c" x="772" y="115" text-anchor="end" style="fill:var(--key)">key</text>
+  <text class="c" x="584" y="138">document_id</text><text class="c" x="772" y="138" text-anchor="end" style="fill:var(--key)">→</text>
+  <text class="c" x="584" y="161">invoice_number</text><text class="c" x="772" y="161" text-anchor="end" style="fill:var(--quiet)">text</text>
+  <text class="c" x="584" y="184">invoice_date</text><text class="c" x="772" y="184" text-anchor="end" style="fill:var(--quiet)">date</text>
+  <text class="c" x="584" y="207">supplier</text><text class="c" x="772" y="207" text-anchor="end" style="fill:var(--quiet)">text</text>
+  <text class="c" x="584" y="230">currency</text><text class="c" x="772" y="230" text-anchor="end" style="fill:var(--quiet)">text</text>
+  <text class="c" x="584" y="253">total</text><text class="c" x="772" y="253" text-anchor="end" style="fill:var(--quiet)">decimal</text>
+  <text class="c" x="584" y="276">embedding</text><text class="c" x="772" y="276" text-anchor="end" style="fill:var(--quiet)">vector</text>
+  </g>
+  <g data-table="line_items"><rect class="card" x="572" y="341" width="212" height="155" rx="10"/>
+  <path d="M572 369V351Q572 341 582 341H774Q784 341 784 351V369Z" fill="#08734f"/>
+  <text class="t" x="584" y="360" style="fill:#fff">line_items</text>
+  <text class="c" x="584" y="392">id</text><text class="c" x="772" y="392" text-anchor="end" style="fill:var(--key)">key</text>
+  <text class="c" x="584" y="415">invoice_id</text><text class="c" x="772" y="415" text-anchor="end" style="fill:var(--key)">→</text>
+  <text class="c" x="584" y="438">description</text><text class="c" x="772" y="438" text-anchor="end" style="fill:var(--quiet)">text</text>
+  <text class="c" x="584" y="461">quantity</text><text class="c" x="772" y="461" text-anchor="end" style="fill:var(--quiet)">decimal</text>
+  <text class="c" x="584" y="484">amount</text><text class="c" x="772" y="484" text-anchor="end" style="fill:var(--quiet)">decimal</text>
+  </g>
+  <g data-table="evidence"><rect class="card" x="848" y="64" width="212" height="224" rx="10"/>
+  <path d="M848 92V74Q848 64 858 64H1050Q1060 64 1060 74V92Z" fill="#6f55c9"/>
+  <text class="t" x="860" y="83" style="fill:#fff">evidence</text>
+  <text class="c" x="860" y="115">id</text><text class="c" x="1048" y="115" text-anchor="end" style="fill:var(--key)">key</text>
+  <text class="c" x="860" y="138">invoice_id</text><text class="c" x="1048" y="138" text-anchor="end" style="fill:var(--key)">→</text>
+  <text class="c" x="860" y="161">line_item_id</text><text class="c" x="1048" y="161" text-anchor="end" style="fill:var(--key)">→</text>
+  <text class="c" x="860" y="184">field</text><text class="c" x="1048" y="184" text-anchor="end" style="fill:var(--quiet)">text</text>
+  <text class="c" x="860" y="207">printed</text><text class="c" x="1048" y="207" text-anchor="end" style="fill:var(--quiet)">text</text>
+  <text class="c" x="860" y="230">page_number</text><text class="c" x="1048" y="230" text-anchor="end" style="fill:var(--quiet)">int</text>
+  <text class="c" x="860" y="253">status</text><text class="c" x="1048" y="253" text-anchor="end" style="fill:var(--quiet)">text</text>
+  <text class="c" x="860" y="276">reason</text><text class="c" x="1048" y="276" text-anchor="end" style="fill:var(--quiet)">text</text>
+  </g>
+  <g data-table="check_results"><rect class="card" x="848" y="364" width="212" height="132" rx="10"/>
+  <path d="M848 392V374Q848 364 858 364H1050Q1060 364 1060 374V392Z" fill="#6f55c9"/>
+  <text class="t" x="860" y="383" style="fill:#fff">check_results</text>
+  <text class="c" x="860" y="415">evidence_id</text><text class="c" x="1048" y="415" text-anchor="end" style="fill:var(--key)">→</text>
+  <text class="c" x="860" y="438">name</text><text class="c" x="1048" y="438" text-anchor="end" style="fill:var(--quiet)">text</text>
+  <text class="c" x="860" y="461">result</text><text class="c" x="1048" y="461" text-anchor="end" style="fill:var(--quiet)">text</text>
+  <text class="c" x="860" y="484">confirms</text><text class="c" x="1048" y="484" text-anchor="end" style="fill:var(--quiet)">bool</text>
+  </g>
+  <text class="b" x="20" y="546">The other 15 tables</text>
+  <text class="q" x="20" y="583">Reading</text>
+  <g data-table="page_outcomes"><rect class="soft" x="80.9" y="564" width="120.7" height="28" rx="8"/><text class="c" x="89.9" y="582.5">page_outcomes</text></g>
+  <g data-table="page_choices"><rect class="soft" x="209.6" y="564" width="112.8" height="28" rx="8"/><text class="c" x="218.6" y="582.5">page_choices</text></g>
+  <g data-table="sheets"><rect class="soft" x="330.4" y="564" width="65.4" height="28" rx="8"/><text class="c" x="339.4" y="582.5">sheets</text></g>
+  <g data-table="ocr_results"><rect class="soft" x="403.8" y="564" width="104.9" height="28" rx="8"/><text class="c" x="412.8" y="582.5">ocr_results</text></g>
+  <g data-table="ai_calls"><rect class="soft" x="516.7" y="564" width="81.2" height="28" rx="8"/><text class="c" x="525.7" y="582.5">ai_calls</text></g>
+  <g data-table="processing_history"><rect class="soft" x="605.9" y="564" width="160.2" height="28" rx="8"/><text class="c" x="614.9" y="582.5">processing_history</text></g>
+  <g data-table="earlier_results"><rect class="soft" x="774.1" y="564" width="136.5" height="28" rx="8"/><text class="c" x="783.1" y="582.5">earlier_results</text></g>
+  <text class="q" x="20" y="621">Checking and comparing</text>
+  <g data-table="invoice_checks"><rect class="soft" x="181.4" y="602" width="128.6" height="28" rx="8"/><text class="c" x="190.4" y="620.5">invoice_checks</text></g>
+  <g data-table="match_decisions"><rect class="soft" x="318" y="602" width="136.5" height="28" rx="8"/><text class="c" x="327" y="620.5">match_decisions</text></g>
+  <text class="q" x="478.5" y="621">AI agents</text>
+  <g data-table="access_keys"><rect class="soft" x="552.8" y="602" width="104.9" height="28" rx="8"/><text class="c" x="561.8" y="620.5">access_keys</text></g>
+  <g data-table="agent_calls"><rect class="soft" x="665.7" y="602" width="104.9" height="28" rx="8"/><text class="c" x="674.7" y="620.5">agent_calls</text></g>
+  <g data-table="suggestions"><rect class="soft" x="778.6" y="602" width="104.9" height="28" rx="8"/><text class="c" x="787.6" y="620.5">suggestions</text></g>
+  <text class="q" x="20" y="659">Limits and cleanup</text>
+  <g data-table="ai_limits"><rect class="soft" x="154.6" y="640" width="89.1" height="28" rx="8"/><text class="c" x="163.6" y="658.5">ai_limits</text></g>
+  <g data-table="usage_counts"><rect class="soft" x="251.7" y="640" width="112.8" height="28" rx="8"/><text class="c" x="260.7" y="658.5">usage_counts</text></g>
+  <g data-table="deletions"><rect class="soft" x="372.5" y="640" width="89.1" height="28" rx="8"/><text class="c" x="381.5" y="658.5">deletions</text></g>
+</svg>

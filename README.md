@@ -86,26 +86,88 @@ Open the [live site](https://careguide.snuggycat.workers.dev) and press **Open t
 
 ## Architecture
 
-![A person uploads a file on the website, which sends it straight to a private bucket. The API starts a worker. The worker reads the file from the bucket, sends scans to Document AI and pages to Gemini, and saves the results in Postgres. The API reads them from there for the website, and for AI agents](docs/images/architecture.svg)
+![You upload a PDF, an image, an Excel file or a CSV on the website, which stores it in a private bucket. The API starts a worker. The worker takes the file, sends scans to Document AI and pages to Gemini, and saves the results in Postgres. The API reads the values from there for the website, and for AI agents](docs/images/architecture.svg)
+
+| You can upload | Endings | How it is read |
+| --- | --- | --- |
+| PDF with text | `.pdf` | Its own text is exact, so it needs no OCR. Gemini copies the values |
+| Scan or photo | `.pdf` `.jpg` `.jpeg` `.png` `.tif` `.tiff` | Document AI and Gemini read it separately, so it counts when they agree |
+| Excel | `.xlsx` `.xls` | Our own code reads the cells. Gemini is asked only about headings it doesn't know |
+| CSV | `.csv` | The same as Excel |
+
+A file can have 50 MB and 1,000 pages. One file can hold many invoices.
 
 - **Nothing runs while there is no work.** The worker starts on an upload, and exits when it is done.
 - **A crash loses no result.** A result and its finished task are saved in one Postgres transaction. Tests stop the worker at every step to prove it.
-- **Scans are read twice.** OCR and the AI read them separately, so it counts when they agree.
 
 [architecture.md](docs/architecture.md) has every connection, the reasons for the main choices and what happens beyond the free tier. [ai.md](docs/ai.md) has the prompts, the AI that helped to build it and credit for the data.
 
-## How well it works
+## Database
 
-30 documents that it had never seen were [read once](evals/report.md) by the whole system with live AI:
+![Each file is a row in documents. Its pages, tasks, comparisons, invoices and corrections point at it. An invoice has line items, and each value has a row in evidence with its printed text and place, which has its check results](docs/images/schema.svg)
 
-| | |
+Every value has a row in `evidence` that says where it is printed, or why it is empty. The picture shows the main columns and links. [database.md](docs/database.md#diagram) has all 24 tables in full, drawn from the real schema.
+
+## Automated tests
+
+The first three run on every push, and a deployment waits until they pass. The last one follows each deployment. These are the results of [the run of 25 December 2026](https://github.com/devsouhardo/document-AI-careguide/actions/runs/51813835624), at commit `ae35115`:
+
+| Tests | Passed | Failed | What they run against |
+| --- | --- | --- | --- |
+| API and worker | 1,998 | 0 | A real Postgres database |
+| Website | 144 | 0 | Its code alone |
+| Main paths in a browser, at desktop and phone size | 77, and 1 skipped | 0 | The whole app, with saved replies of the AI |
+| A new scan on the live site, after deploying | 1 | 0 | The live site and live AI |
+
+The skipped one resets the demo that everyone shares, so it runs only at desktop size. The same run also passed lint, type checks, the build, a scan for secrets and a check of the dependencies for known security bugs.
+
+<details>
+<summary>What the 1,998 tests of the API and worker cover</summary>
+
+| Area | Tests |
 | --- | --- |
-| Right values | 541 of 648 (83%) |
-| Wrong, and nobody was asked | 1 of the 81 values that weren't flagged |
-| Sent to a person | 567 of 648 (88%), most of them right |
-| Invented | 1, which was flagged |
+| Reading: uploads, PDFs, scans, spreadsheets, joining pages into invoices | 426 |
+| Signing in, and that nobody reaches the files of others | 360 |
+| Comparing and searching | 191 |
+| Corrections, and what AI agents may do | 170 |
+| Whether a value is proven: sums, places, suppliers, second readings, duplicates | 130 |
+| Stopping the worker at every step | 128 |
+| Queue, limits, database, deleting, the demo | 136 |
+| The evaluations, test files and docs themselves | 457 |
 
-So it rarely misleads, and it asks too much to save much work yet. Amounts on photos of receipts are the weakest part. [What was tested, and what wasn't](docs/architecture.md#what-was-tested) lists the other measurements.
+</details>
+
+Run them with `make test` and `make e2e`. [browser-tests.md](docs/browser-tests.md) lists the paths.
+
+## Evaluation report
+
+30 documents that the system had never seen were read once, by the whole system with live AI, on 24 December 2026. That gave 648 values with a known answer.
+
+| Files | Number | Right values | Wrong, and nobody was asked | Sent to a person | Usual time |
+| --- | --- | --- | --- | --- | --- |
+| Digital PDF | 9 | 323 of 347 (93%) | 1 of 31 unflagged | 316 of 347 (91%) | 13 s |
+| Scan | 5 | 64 of 64 (100%) | 0 of 28 unflagged | 36 of 64 (56%) | 11 s |
+| Photo of a receipt | 15 | 135 of 217 (62%) | 0 of 9 unflagged | 208 of 217 (96%) | 17 s |
+| Spreadsheet | 1 | 19 of 20 (95%) | 0 of 13 unflagged | 7 of 20 (35%) | 1 s |
+| **All** | **30** | **541 of 648 (83%)** | **1 of 81 unflagged (1%)** | **567 of 648 (88%)** | **13 s** |
+
+- **It rarely misleads, and it asks too much to save much work yet.** Of the 567 values sent to a person, 461 were already right.
+- **One value was invented**, and it was flagged. The aim was none.
+- **Totals on photos are the weakest part:** 1 of 15 was right. All the wrong ones were flagged.
+- **30 documents are few.** With 95% certainty, between 74% and 90% of the values are right on files like these.
+
+Other measurements, on files that we made or tuned with:
+
+| Question | Measured |
+| --- | --- |
+| Do the checks notice a wrong value? | [2,291 of 2,291](evals/planted/REPORT.md) planted mistakes |
+| Are wrongly joined pages flagged? | [170 of 1,689](evals/grouping/README.md) invoices were joined wrongly, and all 170 were flagged |
+| Does a comparison miss a difference? | [0 of 7,396](evals/comparisons/REPORT.md) were missed. 1,580 couldn't be compared, and the answer says so |
+| Do corrections survive reading a file again? | [148 of 148](evals/report.md#corrections) |
+| Do AI agents answer correctly? | [49 of 52](evals/agents/REPORT.md) answers, and the 5 traps held in all 25 tries |
+| Does it hold up with 1,000 pages? | [72 minutes and at most 256 MB](evals/large/REPORT.md), with a stand-in for the AI |
+
+[**Read the full report**](evals/report.md) for each field, every mistake by its cause and what this doesn't show. [What was tested, and what wasn't](docs/architecture.md#what-was-tested) lists the rest.
 
 ## Run it yourself
 
