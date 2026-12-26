@@ -8,14 +8,13 @@
 
 <a href="https://careguide.snuggycat.workers.dev"><img src="docs/images/live-site.svg" width="480" alt="Open the live site. The demo needs no account"></a>
 
+**Watch the 90-second walkthrough**
+
+https://github.com/user-attachments/assets/a9391629-2f63-43bc-8d7d-7dd53bc0fb97
+
 [How it works](#how-it-works) · [Architecture](#architecture) · [Database](#database) · [Tests](#automated-tests) · [Evaluation](#evaluation-report) · [Run it](#run-it-yourself) · [All docs](docs/README.md)
 
 [![CI](https://github.com/devsouhardo/document-AI-careguide/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/devsouhardo/document-AI-careguide/actions/workflows/ci.yml)
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/review-dark.webp">
-  <img src="docs/images/review-light.webp" alt="Answering questions about a file with the keyboard. Each value is marked on its page, and an unclear dollar sign is answered by typing USD">
-</picture>
 
 </div>
 
