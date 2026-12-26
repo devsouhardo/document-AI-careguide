@@ -127,22 +127,22 @@
   </g>
   <text class="b" x="20" y="546">The other 15 tables</text>
   <text class="q" x="20" y="583">Reading</text>
-  <g data-table="page_outcomes"><rect class="soft" x="80.9" y="564" width="120.7" height="28" rx="8"/><text class="c" x="89.9" y="582.5">page_outcomes</text></g>
-  <g data-table="page_choices"><rect class="soft" x="209.6" y="564" width="112.8" height="28" rx="8"/><text class="c" x="218.6" y="582.5">page_choices</text></g>
-  <g data-table="sheets"><rect class="soft" x="330.4" y="564" width="65.4" height="28" rx="8"/><text class="c" x="339.4" y="582.5">sheets</text></g>
-  <g data-table="ocr_results"><rect class="soft" x="403.8" y="564" width="104.9" height="28" rx="8"/><text class="c" x="412.8" y="582.5">ocr_results</text></g>
-  <g data-table="ai_calls"><rect class="soft" x="516.7" y="564" width="81.2" height="28" rx="8"/><text class="c" x="525.7" y="582.5">ai_calls</text></g>
-  <g data-table="processing_history"><rect class="soft" x="605.9" y="564" width="160.2" height="28" rx="8"/><text class="c" x="614.9" y="582.5">processing_history</text></g>
-  <g data-table="earlier_results"><rect class="soft" x="774.1" y="564" width="136.5" height="28" rx="8"/><text class="c" x="783.1" y="582.5">earlier_results</text></g>
+  <g data-table="page_outcomes"><rect class="soft" x="220" y="564" width="120.7" height="28" rx="8"/><text class="c" x="229" y="582.5">page_outcomes</text></g>
+  <g data-table="page_choices"><rect class="soft" x="348.7" y="564" width="112.8" height="28" rx="8"/><text class="c" x="357.7" y="582.5">page_choices</text></g>
+  <g data-table="sheets"><rect class="soft" x="469.5" y="564" width="65.4" height="28" rx="8"/><text class="c" x="478.5" y="582.5">sheets</text></g>
+  <g data-table="ocr_results"><rect class="soft" x="542.9" y="564" width="104.9" height="28" rx="8"/><text class="c" x="551.9" y="582.5">ocr_results</text></g>
+  <g data-table="ai_calls"><rect class="soft" x="655.8" y="564" width="81.2" height="28" rx="8"/><text class="c" x="664.8" y="582.5">ai_calls</text></g>
+  <g data-table="processing_history"><rect class="soft" x="745" y="564" width="160.2" height="28" rx="8"/><text class="c" x="754" y="582.5">processing_history</text></g>
+  <g data-table="earlier_results"><rect class="soft" x="913.2" y="564" width="136.5" height="28" rx="8"/><text class="c" x="922.2" y="582.5">earlier_results</text></g>
   <text class="q" x="20" y="621">Checking and comparing</text>
-  <g data-table="invoice_checks"><rect class="soft" x="181.4" y="602" width="128.6" height="28" rx="8"/><text class="c" x="190.4" y="620.5">invoice_checks</text></g>
-  <g data-table="match_decisions"><rect class="soft" x="318" y="602" width="136.5" height="28" rx="8"/><text class="c" x="327" y="620.5">match_decisions</text></g>
-  <text class="q" x="478.5" y="621">AI agents</text>
-  <g data-table="access_keys"><rect class="soft" x="552.8" y="602" width="104.9" height="28" rx="8"/><text class="c" x="561.8" y="620.5">access_keys</text></g>
-  <g data-table="agent_calls"><rect class="soft" x="665.7" y="602" width="104.9" height="28" rx="8"/><text class="c" x="674.7" y="620.5">agent_calls</text></g>
-  <g data-table="suggestions"><rect class="soft" x="778.6" y="602" width="104.9" height="28" rx="8"/><text class="c" x="787.6" y="620.5">suggestions</text></g>
+  <g data-table="invoice_checks"><rect class="soft" x="220" y="602" width="128.6" height="28" rx="8"/><text class="c" x="229" y="620.5">invoice_checks</text></g>
+  <g data-table="match_decisions"><rect class="soft" x="356.6" y="602" width="136.5" height="28" rx="8"/><text class="c" x="365.6" y="620.5">match_decisions</text></g>
+  <text class="q" x="520" y="621">AI agents</text>
+  <g data-table="access_keys"><rect class="soft" x="608" y="602" width="104.9" height="28" rx="8"/><text class="c" x="617" y="620.5">access_keys</text></g>
+  <g data-table="agent_calls"><rect class="soft" x="720.9" y="602" width="104.9" height="28" rx="8"/><text class="c" x="729.9" y="620.5">agent_calls</text></g>
+  <g data-table="suggestions"><rect class="soft" x="833.8" y="602" width="104.9" height="28" rx="8"/><text class="c" x="842.8" y="620.5">suggestions</text></g>
   <text class="q" x="20" y="659">Limits and cleanup</text>
-  <g data-table="ai_limits"><rect class="soft" x="154.6" y="640" width="89.1" height="28" rx="8"/><text class="c" x="163.6" y="658.5">ai_limits</text></g>
-  <g data-table="usage_counts"><rect class="soft" x="251.7" y="640" width="112.8" height="28" rx="8"/><text class="c" x="260.7" y="658.5">usage_counts</text></g>
-  <g data-table="deletions"><rect class="soft" x="372.5" y="640" width="89.1" height="28" rx="8"/><text class="c" x="381.5" y="658.5">deletions</text></g>
+  <g data-table="ai_limits"><rect class="soft" x="220" y="640" width="89.1" height="28" rx="8"/><text class="c" x="229" y="658.5">ai_limits</text></g>
+  <g data-table="usage_counts"><rect class="soft" x="317.1" y="640" width="112.8" height="28" rx="8"/><text class="c" x="326.1" y="658.5">usage_counts</text></g>
+  <g data-table="deletions"><rect class="soft" x="437.9" y="640" width="89.1" height="28" rx="8"/><text class="c" x="446.9" y="658.5">deletions</text></g>
 </svg>
