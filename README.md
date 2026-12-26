@@ -8,7 +8,7 @@
 
 <a href="https://careguide.snuggycat.workers.dev"><img src="docs/images/live-site.svg" width="480" alt="Open the live site. The demo needs no account"></a>
 
-[How it is built](docs/architecture.md) · [All docs](docs/README.md)
+[How it works](#how-it-works) · [Architecture](#architecture) · [Database](#database) · [Tests](#automated-tests) · [Evaluation](#evaluation-report) · [Run it](#run-it-yourself) · [All docs](docs/README.md)
 
 [![CI](https://github.com/devsouhardo/document-AI-careguide/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/devsouhardo/document-AI-careguide/actions/workflows/ci.yml)
 
@@ -23,19 +23,27 @@
 
 ![The AI copies the date, the total and the currency sign from a receipt. The date is proven by its label and the total by the sum of the lines. Nothing proves which currency the dollar sign means, so a person types USD. Then the values can be searched, compared and used by an AI agent](docs/images/flow.svg)
 
+The AI only copies what is printed. Our own code looks for proof of each value, and a person is asked about the rest.
+
+<details>
+<summary>The four steps</summary>
+
 1. **Copy.** The AI returns only the text as printed. It has no field for a calculated value.
 2. **Check.** Our own code finds each value on the page and looks for proof: its label, the sums, a second reading. A check that couldn't run never counts as a pass.
 3. **Ask.** What has no proof goes to a person, with its place on the page and the reason.
 4. **Use.** Search the values, compare two files, or let an AI agent do both.
 
+</details>
+
 ## Try it
 
-Open the [live site](https://careguide.snuggycat.workers.dev) and press **Open the demo**. It needs no account. Then:
+Open the [live site](https://careguide.snuggycat.workers.dev) and press **Open the demo**. [The demo](docs/demo.md) is shared by everyone and starts over every day.
 
 - Press **Answer 14 questions**. `Y` accepts, `E` lets you type the right value, and `S` skips.
 - Under **Compare**, choose `supplier-invoices.pdf` and `ledger.xlsx`. One total differs.
 
-[The demo](docs/demo.md) is shared by everyone and starts over every day.
+<details>
+<summary>See the screens</summary>
 
 <table>
 <tr>
@@ -84,9 +92,16 @@ Open the [live site](https://careguide.snuggycat.workers.dev) and press **Open t
 </tr>
 </table>
 
+</details>
+
 ## Architecture
 
 ![You upload a PDF, an image, an Excel file or a CSV on the website, which stores it in a private bucket. The API starts a worker. The worker takes the file, sends scans to Document AI and pages to Gemini, and saves the results in Postgres. The API reads the values from there for the website, and for AI agents](docs/images/architecture.svg)
+
+Upload a PDF, an image, an Excel file or a CSV. Nothing runs while there is no work, and a crash loses no result. [More about the architecture](docs/architecture.md)
+
+<details>
+<summary>File types, and how each is read</summary>
 
 | You can upload | Endings | How it is read |
 | --- | --- | --- |
@@ -97,32 +112,45 @@ Open the [live site](https://careguide.snuggycat.workers.dev) and press **Open t
 
 A file can have 50 MB and 1,000 pages. One file can hold many invoices.
 
+</details>
+
+<details>
+<summary>Why nothing runs idle, and nothing is lost</summary>
+
 - **Nothing runs while there is no work.** The worker starts on an upload, and exits when it is done.
 - **A crash loses no result.** A result and its finished task are saved in one Postgres transaction. Tests stop the worker at every step to prove it.
 
-[architecture.md](docs/architecture.md) has every connection, the reasons for the main choices and what happens beyond the free tier. [ai.md](docs/ai.md) has the prompts, the AI that helped to build it and credit for the data.
+[ai.md](docs/ai.md) has the prompts, the AI that helped to build it and credit for the data.
+
+</details>
 
 ## Database
 
 ![Each file is a row in documents. Its pages, tasks, comparisons, invoices and corrections point at it. An invoice has line items, and each value has a row in evidence with its printed text and place, which has its check results](docs/images/schema.svg)
 
-Every value has a row in `evidence` that says where it is printed, or why it is empty. The picture shows the main columns and links. [database.md](docs/database.md#diagram) has all 24 tables in full, drawn from the real schema.
+Every value has a row in `evidence` that says where it is printed, or why it is empty. [All 24 tables in full](docs/database.md#diagram)
 
 ## Automated tests
 
-The first three run on every push, and a deployment waits until they pass. The last one follows each deployment. These are the results of [the run of 25 December 2026](https://github.com/devsouhardo/document-AI-careguide/actions/runs/51813835624), at commit `ae35115`:
+| Tests | Passed | Failed |
+| --- | --- | --- |
+| API and worker | 1,998 | 0 |
+| Website | 144 | 0 |
+| Browser, desktop and phone | 77, and 1 skipped | 0 |
+| Live site, after deploying | 1 | 0 |
 
-| Tests | Passed | Failed | What they run against |
-| --- | --- | --- | --- |
-| API and worker | 1,998 | 0 | A real Postgres database |
-| Website | 144 | 0 | Its code alone |
-| Main paths in a browser, at desktop and phone size | 77, and 1 skipped | 0 | The whole app, with saved replies of the AI |
-| A new scan on the live site, after deploying | 1 | 0 | The live site and live AI |
-
-The skipped one resets the demo that everyone shares, so it runs only at desktop size. The same run also passed lint, type checks, the build, a scan for secrets and a check of the dependencies for known security bugs.
+From [the run of 25 December 2026](https://github.com/devsouhardo/document-AI-careguide/actions/runs/51813835624), at commit `ae35115`. Nothing is deployed until the first three pass.
 
 <details>
-<summary>What the 1,998 tests of the API and worker cover</summary>
+<summary>What the tests cover</summary>
+
+- **API and worker** tests use a real Postgres database.
+- **Website** tests run its code alone.
+- **Browser** tests use the whole app, with saved replies of the AI. The skipped one resets the demo that everyone shares, so it runs only at desktop size. [The paths they test](docs/browser-tests.md)
+- **Live site:** a new scan is read with live AI.
+- **The same run** also passed lint, type checks, the build, a scan for secrets and a check of the dependencies for known security bugs.
+
+The 1,998 tests of the API and worker:
 
 | Area | Tests |
 | --- | --- |
@@ -135,13 +163,25 @@ The skipped one resets the demo that everyone shares, so it runs only at desktop
 | Queue, limits, database, deleting, the demo | 136 |
 | The evaluations, test files and docs themselves | 457 |
 
-</details>
+Run them with `make test` and `make e2e`.
 
-Run them with `make test` and `make e2e`. [browser-tests.md](docs/browser-tests.md) lists the paths.
+</details>
 
 ## Evaluation report
 
-30 documents that the system had never seen were read once, by the whole system with live AI, on 24 December 2026. That gave 648 values with a known answer.
+30 documents that the system had never seen, read once with live AI on 24 December 2026:
+
+| Measured | Result |
+| --- | --- |
+| Right values | **83%** (541 of 648) |
+| Wrong, and nobody was asked | **1** of the 81 values that weren't flagged |
+| Sent to a person | **88%** (567 of 648), most of them right |
+| Invented | **1**, which was flagged |
+
+It rarely misleads, and it asks too much to save much work yet. [Read the full report](evals/report.md)
+
+<details>
+<summary>Results for each kind of file</summary>
 
 | Files | Number | Right values | Wrong, and nobody was asked | Sent to a person | Usual time |
 | --- | --- | --- | --- | --- | --- |
@@ -151,12 +191,17 @@ Run them with `make test` and `make e2e`. [browser-tests.md](docs/browser-tests.
 | Spreadsheet | 1 | 19 of 20 (95%) | 0 of 13 unflagged | 7 of 20 (35%) | 1 s |
 | **All** | **30** | **541 of 648 (83%)** | **1 of 81 unflagged (1%)** | **567 of 648 (88%)** | **13 s** |
 
-- **It rarely misleads, and it asks too much to save much work yet.** Of the 567 values sent to a person, 461 were already right.
+- **Of the 567 values sent to a person,** 461 were already right.
 - **One value was invented**, and it was flagged. The aim was none.
 - **Totals on photos are the weakest part:** 1 of 15 was right. All the wrong ones were flagged.
 - **30 documents are few.** With 95% certainty, between 74% and 90% of the values are right on files like these.
 
-Other measurements, on files that we made or tuned with:
+</details>
+
+<details>
+<summary>Other measurements</summary>
+
+On files that we made or tuned with:
 
 | Question | Measured |
 | --- | --- |
@@ -167,7 +212,9 @@ Other measurements, on files that we made or tuned with:
 | Do AI agents answer correctly? | [49 of 52](evals/agents/REPORT.md) answers, and the 5 traps held in all 25 tries |
 | Does it hold up with 1,000 pages? | [72 minutes and at most 256 MB](evals/large/REPORT.md), with a stand-in for the AI |
 
-[**Read the full report**](evals/report.md) for each field, every mistake by its cause and what this doesn't show. [What was tested, and what wasn't](docs/architecture.md#what-was-tested) lists the rest.
+[What was tested, and what wasn't](docs/architecture.md#what-was-tested) lists the rest.
+
+</details>
 
 ## Run it yourself
 
@@ -182,7 +229,8 @@ make dev
 
 The website is at <http://localhost:3000> and the API at <http://localhost:8000/docs>. No account or key is needed: **Open the demo** has finished files there too.
 
-### Read files of your own
+<details>
+<summary>Read files of your own</summary>
 
 The finished files work without any of this. Uploading a new one needs an account of your own at Google:
 
@@ -196,12 +244,12 @@ Restart `make dev` after changing `.env`. Google may use what is sent with a fre
 
 To run your own live site, follow [Setting it up from nothing](docs/deploy.md#setting-it-up-from-nothing).
 
-## Commands
-
-`make dev` runs everything, and `make check` runs what CI runs on every push and pull request.
+</details>
 
 <details>
 <summary>All commands</summary>
+
+`make dev` runs everything, and `make check` runs what CI runs on every push and pull request.
 
 | Command | What it does |
 | --- | --- |
@@ -233,7 +281,8 @@ To run your own live site, follow [Setting it up from nothing](docs/deploy.md#se
 
 </details>
 
-## Layout
+<details>
+<summary>Folders</summary>
 
 | Folder | What is in it |
 | --- | --- |
@@ -245,7 +294,10 @@ To run your own live site, follow [Setting it up from nothing](docs/deploy.md#se
 | `scripts/` | Makes the test files, and runs the API for the browser tests |
 | `docs/` | How each part works |
 
-## Secrets
+</details>
+
+<details>
+<summary>Secrets and settings</summary>
 
 Real values live in [Doppler](https://docs.doppler.com/docs/install-cli), in the `careguide` project. You need access to it only to use real services; the local defaults in `.env` are enough for everything above.
 
@@ -255,9 +307,6 @@ doppler setup --no-interactive      # reads doppler.yaml: project careguide, con
 doppler run -- make dev             # Doppler values win over .env
 doppler secrets set GEMINI_API_KEY  # prompts, so the value stays out of your shell history
 ```
-
-<details>
-<summary>All secrets and settings</summary>
 
 | Config | Used for |
 | --- | --- |
@@ -285,6 +334,6 @@ Settings that aren't secret:
 | `FILES_KEPT_DAYS` | After how many days a file is deleted for good, 7 without it. Raise the age in `infra/file-cleanup.json` with it | `api/app/settings.py` |
 | `STORAGE_EMULATOR_URL` | Local stand-in for the bucket | `.env.example` only |
 
-</details>
-
 To add one: set it in Doppler, add its name to this table and to `api/app/settings.py`, and put a harmless local default in `.env.example` if one exists. Never commit a real value: only `.env.example` is tracked, and CI scans every commit.
+
+</details>
