@@ -193,7 +193,7 @@ It rarely misleads, but it still asks too much to save much work on files like t
 - **Of the 524 values sent to a person,** 487 were already right.
 - **One value was invented**, and it was flagged. The aim was none.
 - **Totals on photos improved the most:** 14 of 15 were right, and 1 of 15 before. The wrong one was flagged.
-- **30 documents are few.** With 95% certainty, between 74% and 90% of the values are right on files like these.
+- **30 documents are few.** With 95% certainty, between 89% and 97% of the values are right on files like these.
 
 </details>
 
