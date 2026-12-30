@@ -23,7 +23,7 @@ The reply is streamed. Google's free tier is sometimes busy: requests are refuse
 - **A cut-off reply.** It is a failure, even if the part that arrived looks complete.
 - **A reply in another shape.** It is saved and asked for again.
 - **A number that isn't in the page's own text.** The AI worked it out or made it up. The value becomes empty, with a failed `on_page` check that says what the AI gave.
-- **Text with two meanings.** `03/04/2026`, `$` and `1.234` stay `unclear`, unless the invoice's other numbers show which decimal mark it uses.
+- **Text with two meanings.** `03/04/2026`, `$` and `1.234` stay `unclear`, unless the invoice's other numbers show which decimal mark it uses. Money has two decimals or none, so when two or more amounts all end in three digits, such as `38.000` and `63.000`, those are thousands. Only amounts and sums are asked, never quantities or prices for one unit, and never on a page that names a currency with three decimals, such as KWD. **A known limit:** a receipt in such a currency that names none is read a thousand times too large, until a person sets the currency.
 
 ## Two readings of a scan
 
@@ -35,7 +35,9 @@ The reply is streamed. Google's free tier is sometimes busy: requests are refuse
 | Fails, "The AI read 8,150, but OCR read 3,150" | They differ, or OCR has nothing there. The AI's reading is kept, because either may be wrong |
 | Fails, "both read 3,150, but OCR is only 61% sure" | They could be making the same mistake |
 
-A pass says the text was read right, not that it is the right text for the field, so it doesn't confirm a value alone. Both can still misread the same digit. Sums show that in an amount, but nothing shows it in an **invoice number or date, so on a scan those two always go to a person**. On a tilted scan, rows are followed at the angle that OCR's words show.
+A pass says the text was read right, not that it is the right text for the field, so it doesn't confirm a value alone. Both can still misread the same digit. Sums show that in an amount, but nothing shows it in an **invoice number or date**. On a scan, those two are confirmed only when their label fits, both readings agree and OCR is at least 95% sure of every word.
+
+**A known risk:** when both misread the same digit there and OCR is that sure, nobody is asked. [The planted mistakes](../evals/planted/REPORT.md) count it. Asking about every scan caught it, but nearly all of those questions were about right values. On a tilted scan, rows are followed at the angle that OCR's words show.
 
 [`evals/readings/`](../evals/readings/README.md) compared this with sending OCR's text too. Neither way made a silent error on 11 scans, so the readings stay separate.
 
@@ -47,17 +49,37 @@ A value that stands somewhere on the page proves little: a due date is there too
 | --- | --- | --- | --- |
 | `label` | The label beside or above the value, or its column heading, fits the field | It fits something else, such as "Due date" for the invoice date, or we don't know it | There is no label |
 | `position` | The whole text stands here. This finds faults only, so it confirms nothing | It is part of a longer number | |
-| `one_value` | | The page shows another value with a fitting label | |
+| `one_value` | | The page shows another value with a fitting label, which can't be a part of this one | |
+| `smaller_value` | | The page shows only others that can be a part of it, as in a table by tax rate: they are smaller, and stand in a row with nothing but several amounts, or above the tax or subtotal. A smaller total alone in its row can be the one after a discount, and is `one_value` | Subtotal and tax make exactly this total |
+| `thousandths` | | The invoice's currency has three decimals, or a person chose such a one, and its amounts don't say whether `3.250` is 3,250 | |
 | `label_absent` | An empty tax or subtotal has no label on the page. An empty cell has nothing under its heading | Something does stand there, or the line shows a number that nobody read | It could be printed without a label, like most names |
+| `layout`, for a supplier | See [below](#a-supplier-without-a-label) | | |
 | `as_printed`, only for a supplier | What was read is the whole name exactly as the page shows it, letter by letter. This confirms nothing | | A letter, case or mark differs, the name may go on in the row or in the next line, or the invoice's pages show it in different ways |
 
 - When a value stands in several places, one with a fitting label is enough.
 - A date, number or sum that two invoices on one page both claim fails `position` in both.
-- A currency is also confirmed by an amount beside it.
-- A supplier is often printed without a label, so it usually needs a person. [One answer](corrections.md#the-same-supplier-on-several-invoices) settles the same name on every invoice of a file.
+- A currency is also confirmed by an amount beside it. When none stands anywhere on the page, and no unknown letters beside its sums and payments or in their labels, none is missing.
+- **A receipt often has no number and no customer**, so a missing one is asked about only when the page has a label for it, a label we don't know with a full name behind it, such as `Holder: Ana Example`, or a long number that no label directly before it explains. A receipt is a page that doesn't call itself an invoice, nor a `Rechnung`, `Facture` or the like. A customer's name without any label can be missed this way.
+- `Balance due` can be what is left after a payment, so only the sums can confirm it as the total.
+- `Amount` heads the quantities when a price and another column of amounts come after it.
 - In a spreadsheet, the cell's own heading is the label.
 
 The labels are in [`labels.py`](../api/app/checks/labels.py), in English only. When a good label is flagged as unknown, add it there with a test.
+
+### A supplier without a label
+
+A letterhead says nothing about whose name it is. It is confirmed when the whole name was read [exactly as printed](corrections.md#the-same-supplier-on-several-invoices), is the first name on the page, also above the customer, stands alone on its row above every line and sum, and one of these holds:
+
+- The page's own label says who the customer is, and that is another name.
+- It is a receipt without a customer.
+
+A page with a label for the supplier, such as `Sold by`, or `Sold and shipped by Acme`, proves nothing this way, because the first name can be a marketplace.
+
+When the pages of an invoice don't agree about either name, this proof is taken back.
+
+**A known limit:** other text at the top, such as the name of a project, looks just like a supplier when the AI takes it for one.
+
+Any other needs a person. [One answer](corrections.md#the-same-supplier-on-several-invoices) settles the same name on every invoice of a file.
 
 ## Lines without column headings
 
@@ -65,17 +87,18 @@ A till receipt prints `3 Flat white 13.50` with no headings above it, so no labe
 
 - The amounts add up to a printed subtotal or total. So these rows are the lines.
 - Every word in each of those rows was read as one of its values and understood, and no description was put together from words far apart. Only a symbol, or the invoice's own currency beside an amount, may be left over.
-- Nothing unexplained stands between the lines, or between the last line and the first sum, however far away. The row above the first line has a label we know, such as the date.
-- The page has its own text. On a scan, OCR could have overlooked something, so nothing is left over only as far as we know.
+- Nothing unexplained stands between the lines, or between the last line and the first sum, however far away. The row above the first line was confirmed as something else or has a label we know, such as the date. A count such as `2 items` below the lines is no part of them.
+- No other check of these values failed, such as two readings that differ.
+
+This holds for a scan too. Its words are OCR's, and the AI read the picture without them, so both would have to overlook the same thing.
 
 | Value | Then confirmed when |
 | --- | --- |
-| Description | It has no digit in it and isn't a label we know. It is all the words of the line |
-| Unit price or quantity that isn't printed | The line has no other number, or only a whole number beside an amount with cents, which is no price |
-| Quantity | The same item stands on the receipt twice, and its amounts differ in just the proportion of these numbers. Otherwise the number could be that of the item. Three digits or more are never taken as a quantity |
-| Invoice number or customer that isn't printed | Every single word on the page was read as something else, no name was put together from two places, and the shop's name is at the top. When several receipts share the page, none of them may print a number or a customer |
+| Description | It has no number of its own, such as `7 Up`, and isn't a label we know. Only a size such as `A4` or `500ml` is fine, but not `0.485kg`, which was weighed. It is all the words of the line |
+| Unit price or quantity that isn't printed | The line has no other number, or only a whole number before the name and an amount such as `13.50` or `38.000`, so the whole number is no price |
+| Quantity | It stands before the name, or a price such as `4.50` stands there too. And the number can't be that of a line or an item: two different items have the same one, or the same item stands there twice and its amounts differ in just the proportion of these numbers. A `1` in the only line counts too. Three digits or more are never taken as a quantity |
 
-**A known limit:** pack sizes under 100 that cost in proportion, such as 2 and 4 litres of the same milk, look just like quantities and are confirmed as such.
+**A known limit:** pack sizes under 100 that cost in proportion, such as 2 and 4 litres of the same milk, look just like quantities and are confirmed as such. So does a code for the tax or the department that stands before several items.
 
 Everything else is `not_checked` with the reason. When a person [changes a value](corrections.md#making-one) that a proof rested on, the proof is taken back. A person is then asked [once for each receipt](review.md), and sees every value that the answer covers.
 
@@ -141,7 +164,7 @@ When a check fails, the AI may have misread the page, so another model reads it 
 2. `gemini-3.8-flash` reads the pages where those two disagree on a number and a check still fails, up to 3 in a file. Google allows 20 a day. When none are left, a person checks the page.
 
 - **The other model gets no hint.** Its request is made from the page alone, just as the first one was. It never holds an earlier value or what failed.
-- **Only the page can settle a value.** A new value replaces one with a failed check, and only when its own label confirms it, or when OCR agrees with it on a scan. Making the maths come out is never a reason.
+- **Only the page can settle a value.** A new value replaces one with a failed check, and only when its own label confirms it, or when OCR agrees with it on a scan. Making the maths come out is never a reason. A reading that saw nothing never deletes a value.
 - **When two readings agree on every number and a sum is still wrong**, the invoice gets a failed `inconsistent` check: the document itself is wrong. Its printed total stays as it is.
 - **Every reading is kept** in `ai_calls`. `pages.reread_hashes` names the later ones in order.
 - **It can only help.** If another model can't answer, the first result stands and the file isn't marked as failed.

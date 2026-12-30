@@ -4,8 +4,9 @@ The AI's word is not enough. A number that isn't in the page's own text is not a
 scan, where that text is only OCR's reading, both readings are compared.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, replace
+from itertools import chain
 from typing import Any
 
 from app.checks import coverage, layout, readings, suppliers
@@ -51,10 +52,20 @@ class OnPage:
 def read_page(reply: PageReply, words: Sequence[Word], page: int) -> tuple[OnPage, ...]:
     places = Places(words)
     shared = len(reply.invoices) > 1
-    readers = [_Reader(invoice, places, page, shared) for invoice in reply.invoices]
+    named = {
+        name
+        for invoice in reply.invoices
+        for name in HEADER
+        if getattr(invoice, name).printed is not None
+    }
+    readers = [_Reader(invoice, places, page, shared, named) for invoice in reply.invoices]
     invoices = coverage.apart([reader.invoice() for reader in readers])
     extras = [reader.extras() for reader in readers]
     invoices = layout.check(places, invoices, extras)
+    invoices = [
+        suppliers.by_place(reader.evidence, one)
+        for one, reader in zip(invoices, readers, strict=True)
+    ]
     checks = coverage.rows(places, invoices, page)
     return tuple(
         OnPage(invoice, more, check, reader.repeats_supplier)
@@ -63,16 +74,28 @@ def read_page(reply: PageReply, words: Sequence[Word], page: int) -> tuple[OnPag
 
 
 class _Reader:
-    def __init__(self, copied: PageInvoice, places: Places, page: int, shared: bool) -> None:
-        self.copied, self.places, self.page = copied, places, page
+    def __init__(
+        self,
+        copied: PageInvoice,
+        places: Places,
+        page: int,
+        shared: bool,
+        # What any invoice on the page has.
+        named: Collection[str],
+    ) -> None:
+        self.copied, self.places, self.page, self.named = copied, places, page, named
         self.is_scan = any(word.confidence is not None for word in places.words)
-        numbers: list[Cell] = [copied.subtotal, copied.tax, copied.total]
-        for line in copied.lines:
-            numbers += [line.quantity, line.unit_price, line.amount]
+        sums: list[Cell] = [copied.subtotal, copied.tax, copied.total]
+        sums += [line.amount for line in copied.lines]
+        others = [cell for line in copied.lines for cell in (line.quantity, line.unit_price)]
         # A number that isn't on the page says nothing about how the page writes its numbers.
-        self.mark = values.decimal_mark(
-            cell.printed for cell in numbers if cell.printed and places.find(cell.printed)
-        )
+        shown = [
+            [cell.printed for cell in cells if cell.printed and places.find(cell.printed)]
+            for cells in (sums, others)
+        ]
+        texts = [word.text for word in places.words]
+        self.mark = values.decimal_mark(chain(*shown))
+        self.money_mark = self.mark or values.money_mark(shown[0], texts)
         self.area = self._area() if shared else None
         self.evidence = Evidence(places, self.area)
         self.repeats_supplier = False
@@ -113,7 +136,10 @@ class _Reader:
         return self.evidence.extras(self._amount, self.copied.tax.printed, lines)
 
     def _amount(self, text: str) -> Any:
-        return values.amount(text, self.mark)
+        return values.amount(text, self.money_mark)
+
+    def _quantity(self, text: str) -> Any:
+        return values.quantity(text, self.mark)
 
     def _header(self, name: str, convert: Callable[[str], Any]) -> Field:
         cell = getattr(self.copied, name)
@@ -123,11 +149,14 @@ class _Reader:
         usual = nearest(labels, options) or (options[0] if options else None)
         if cell.printed is None:
             reason = cell.why_empty or "unreadable"
-            seen = (self.evidence.absent(name, convert),) if reason == "not_printed" else ()
-            return self._empty(reason, cell.label, *seen)
+            if reason != "not_printed":
+                return self._empty(reason, cell.label)
+            seen = self.evidence.absent(name, convert, name in self.named)
+            return self._empty(reason, cell.label, seen)
         found = self.evidence.header(name, cell.printed, options, usual, cell.label, convert)
         if self.is_scan and name in readings.UNPROVEN:
-            found = replace(found, checks=readings.unproven(found.checks))
+            words = self.places.within(found.box) if found.box else []
+            found = replace(found, checks=readings.proven(found.checks, words))
         if name == "supplier" and (box := found.box):
             exact = suppliers.check(self.evidence, cell.printed, box)
             found = replace(found, checks=(*found.checks, exact))
@@ -163,7 +192,9 @@ class _Reader:
                 usual = under(headings[name], beside) or self._by_order(name, beside)
                 place = self.evidence.cell(name, cell.printed, beside, usual)
                 place = replace(place, label=place.label or label)
-                convert = values.words if name == "description" else self._amount
+                convert = {"description": values.words, "quantity": self._quantity}.get(
+                    name, self._amount
+                )
                 near = row if name != "description" else None
                 found[name] = self._field(
                     cell.printed, place, convert, bool(options), headings[name], near
@@ -195,7 +226,7 @@ class _Reader:
         row: Box | None = None,
     ) -> Field:
         box, label, checks = found.box, found.label, found.checks
-        is_number = convert == self._amount
+        is_number = convert in (self._amount, self._quantity)
         if self.is_scan:
             compared, box = self._compare(printed, box, labels, row)
             checks = (*compared, *checks)

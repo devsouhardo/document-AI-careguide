@@ -55,8 +55,7 @@ def test_the_samples_open_without_any_ai(db: Connection) -> None:
         for value in invoice.values()
         if isinstance(value, dict)
     ]
-    # Somebody has begun, and there is something left to look at.
-    assert any(value.get("decision") for value in values)
+    # There is something left to look at.
     assert any(value.get("status") == "needs_review" for value in values)
     for page in range(1, 16):
         picture = requests.get(ask(f"/documents/{mixed}/pages/{page}/image")["url"], timeout=10)

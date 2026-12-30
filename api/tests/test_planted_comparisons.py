@@ -228,8 +228,8 @@ def test_the_planted_difference_from_file_to_score(reads: Callable[..., UUID]) -
         some = json.dumps({name: answer[name] for name in ("counts", "invoices")})
         return score(case, Shape(is_sheet=True), Compared.model_validate_json(some))
 
-    # Nobody has reviewed them yet, so all of it is a question, and nothing is lost.
-    assert scored() == measure.Scored(["unsure", "unsure"], ["unsure", "unsure"], [])
+    # Nobody has reviewed them yet, so the differences are questions, and nothing is lost.
+    assert scored() == measure.Scored(["unsure", "unsure"], ["matched", "matched"], [])
     approve(pdf)
     approve(sheet)
     assert scored() == measure.Scored(["certain", "certain"], ["matched", "matched"], [])

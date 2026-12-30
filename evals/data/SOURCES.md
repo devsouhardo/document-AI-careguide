@@ -20,7 +20,7 @@ Nothing here is a private or customer document. Samples that showed a real perso
 | Files | Who labelled them |
 | --- | --- |
 | Public samples and `boat-hire.xlsx` | By hand, every field, then checked by a person before any result was seen |
-| `cord-*` | The dataset. It has no number, date, supplier or customer, because they are blurred, and no currency |
+| `cord-*` | The dataset. It has no number, date, supplier or customer, because they are blurred, and no currency. Two names in `cord-16.jpg` were corrected by hand: the dataset has `IVANGGO` and `IVINERAL` for a badly printed `MANGGO` and `MINERAL` |
 | `fatura-*` | The dataset. It doesn't give the text of the lines |
 | `fixtures/*` | Our own generator, which knows what it drew |
 

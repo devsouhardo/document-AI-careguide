@@ -17,6 +17,7 @@ from app.extraction.reply import PageReply
 from app.jobs import limits
 from app.schema.result import Invoice
 from app.settings import ROOT, get_settings
+from tests import test_layout
 from tests.test_database import add_document
 from tests.test_evidence import PAGE, RIGHT, ROWS, copied, printed, problem, swapped
 from tests.test_pdf import upload
@@ -64,6 +65,18 @@ def test_a_number_that_only_makes_the_maths_work_is_not_taken() -> None:
 
     assert says(invoice.total) == "1,520.00"
     assert problem(invoice.total, "total_adds_up")
+
+
+def test_a_reading_that_saw_nothing_does_not_delete_a_value() -> None:
+    """The first saw a name that isn't in the text, such as handwriting. A receipt often has no
+    customer, but here somebody must look."""
+    page = test_layout.SHOP + test_layout.rows() + test_layout.END
+    first, second = test_layout.reply(customer="Ana Example"), test_layout.reply()
+
+    assert together(second, page=page).customer.status == "confirmed"
+    customer = together(first, second, page=page).customer
+    assert says(customer) == "Ana Example"
+    assert customer.status == "needs_review"
 
 
 def test_a_line_that_was_left_out_is_taken() -> None:

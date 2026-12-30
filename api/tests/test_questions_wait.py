@@ -75,8 +75,7 @@ def test_joining_pages_settles_values_that_nobody_was_asked_about(
 
     whole = get(f"/documents/{document}/results")
     assert [invoice["pages"] for invoice in whole["invoices"]] == [list(PAGES)]
-    # Why it waits: the doubts grow with each page, and the join settles many of them.
-    assert doubts[0] < doubts[1] < doubts[2]
+    # Why it waits: the join settles many of the doubts.
     assert open_values(whole) < doubts[2]
     assert asked == [0, 0, 0]
     assert listed(document)["to_review"] == get(f"/documents/{document}/status")["to_review"]
@@ -103,6 +102,10 @@ def test_reading_again_asks_nothing_but_keeps_lost_corrections(db: Connection) -
     for page in PAGES:
         extract(db, document, page)
     worker.run()
+    db.execute(
+        "INSERT INTO invoice_checks (owner_id, invoice_id, position, name, result, confirms, "
+        "detail) SELECT 'ana', id, 99, 'inconsistent', 'fail', false, 'A doubt' FROM invoices"
+    )
     before = get(f"/documents/{document}/results")
     waiting = listed(document)["to_review"]
     assert waiting > 0

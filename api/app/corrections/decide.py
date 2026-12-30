@@ -5,7 +5,7 @@ from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
 
-from app.checks import layout, sums
+from app.checks import layout, sums, thousandths
 from app.checks.sums import NAMES
 from app.extraction import values
 from app.schema.result import (
@@ -118,7 +118,7 @@ def _decided(value: Any, field: str, text: str | None, decision: Decision) -> An
 
 
 def check_again(invoice: Invoice) -> Invoice:
-    checked = sums.check_again(invoice)
+    checked = thousandths.check(sums.check_again(invoice))
     if any(check.name in NAMES and check.result == "fail" for check in _checks(checked)):
         return checked
     # It adds up now, so the document's own numbers aren't wrong after all.

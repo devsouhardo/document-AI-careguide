@@ -9,7 +9,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from app.checks import required, sums, suppliers
+from app.checks import required, sums, suppliers, thousandths
 from app.checks.sums import Sum
 from app.extraction import reread
 from app.extraction.reply import Columns
@@ -219,10 +219,12 @@ def _whole(parts: Sequence[Part], notes: tuple[Check, ...]) -> Invoice:
             "checks": (*notes, *_combined([check for part in parts for check in part.checks])),
         }
     )
+    whole = suppliers.after_joining(whole, [part.text for part in parts])
     kind = required.kind_of(whole, " ".join(part.text for part in parts))
     whole = sums.check(
         required.check(whole, kind), [extra for part in parts for extra in part.extras]
     )
+    whole = thousandths.check(whole, " ".join(part.text for part in parts))
     note = reread.inconsistent(whole, {part.page: part.agreed for part in parts})
     return whole.model_copy(update={"checks": (*whole.checks, note)}) if note else whole
 

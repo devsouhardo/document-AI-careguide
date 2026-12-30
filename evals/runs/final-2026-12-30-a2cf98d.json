@@ -1,0 +1,5251 @@
+{
+ "commit": "a2cf98d980460990cff75342650bc4c128da5067",
+ "date": "2026-12-30",
+ "models": [
+  "gemini-3.1-flash-lite",
+  "gemini-3.5-flash-lite",
+  "gemini-3.8-flash"
+ ],
+ "prompts": [
+  "read-invoice-v1",
+  "read-scan-v1"
+ ],
+ "requests": {
+  "gemini-3.1-flash-lite": {
+   "ok": 45,
+   "error": 7
+  },
+  "gemini-3.5-flash-lite": {
+   "error": 9,
+   "ok": 31
+  },
+  "gemini-embedding-2": {
+   "ok": 74
+  },
+  "gemini-3.8-flash": {
+   "error": 20
+  },
+  "Document AI": {
+   "pages": 22
+  }
+ },
+ "files": [
+  {
+   "file": "evals/data/unseen/anvil.pdf",
+   "set": "unseen",
+   "kind": "digital",
+   "real": "no",
+   "pages": 1,
+   "events": {
+    "reread_given_up": 1
+   },
+   "scores": [
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_date",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "supplier",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "customer",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "missed"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 89.5,
+   "questions": 11,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 3,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/boat-hire.xlsx",
+   "set": "unseen",
+   "kind": "spreadsheet",
+   "real": "no",
+   "pages": 0,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_date",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": "reading",
+     "field": "supplier",
+     "flagged": true,
+     "outcome": "missed"
+    },
+    {
+     "cause": null,
+     "field": "customer",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 1.3,
+   "questions": 7,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/comma-decimals.pdf",
+   "set": "unseen",
+   "kind": "digital",
+   "real": "no",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_date",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "supplier",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "customer",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "reading",
+     "field": "tax",
+     "flagged": true,
+     "outcome": "invented"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 13.0,
+   "questions": 21,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/computers-scan.pdf",
+   "set": "unseen",
+   "kind": "scan",
+   "real": "no",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_date",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "supplier",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "customer",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 8.4,
+   "questions": 2,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/cord-01.jpg",
+   "set": "unseen",
+   "kind": "photo",
+   "real": "yes",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 10.6,
+   "questions": 4,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/cord-02.jpg",
+   "set": "unseen",
+   "kind": "photo",
+   "real": "yes",
+   "pages": 1,
+   "events": {
+    "reread_given_up": 1
+   },
+   "scores": [
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "wrong"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "wrong"
+    }
+   ],
+   "status": "done",
+   "seconds": 129.3,
+   "questions": 12,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 3,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/cord-03.jpg",
+   "set": "unseen",
+   "kind": "photo",
+   "real": "yes",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "missed"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 9.6,
+   "questions": 7,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/cord-04.jpg",
+   "set": "unseen",
+   "kind": "photo",
+   "real": "yes",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 11.2,
+   "questions": 9,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/cord-05.jpg",
+   "set": "unseen",
+   "kind": "photo",
+   "real": "yes",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 25.4,
+   "questions": 5,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/cord-10.jpg",
+   "set": "unseen",
+   "kind": "photo",
+   "real": "yes",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 21.0,
+   "questions": 8,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/cord-12.jpg",
+   "set": "unseen",
+   "kind": "photo",
+   "real": "yes",
+   "pages": 1,
+   "events": {
+    "reread_given_up": 1
+   },
+   "scores": [
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "wrong"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "wrong"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "missed"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 232.4,
+   "questions": 10,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 6,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/cord-14.jpg",
+   "set": "unseen",
+   "kind": "photo",
+   "real": "yes",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 14.1,
+   "questions": 9,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/cord-20.jpg",
+   "set": "unseen",
+   "kind": "photo",
+   "real": "yes",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 12.4,
+   "questions": 14,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/cord-21.jpg",
+   "set": "unseen",
+   "kind": "photo",
+   "real": "yes",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 10.6,
+   "questions": 13,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/cord-24.jpg",
+   "set": "unseen",
+   "kind": "photo",
+   "real": "yes",
+   "pages": 1,
+   "events": {
+    "reread_given_up": 1
+   },
+   "scores": [
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "total",
+     "flagged": true,
+     "outcome": "missed"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "missed"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "missed"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "missed"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "missed"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "missed"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "missed"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "missed"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 152.3,
+   "questions": 16,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 3,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/cord-28.jpg",
+   "set": "unseen",
+   "kind": "photo",
+   "real": "yes",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 12.4,
+   "questions": 3,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/cord-29.jpg",
+   "set": "unseen",
+   "kind": "photo",
+   "real": "yes",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 13.0,
+   "questions": 12,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/cord-32.jpg",
+   "set": "unseen",
+   "kind": "photo",
+   "real": "yes",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 15.8,
+   "questions": 8,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/cord-34.jpg",
+   "set": "unseen",
+   "kind": "photo",
+   "real": "yes",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 8.8,
+   "questions": 4,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/electronics-receipt.pdf",
+   "set": "unseen",
+   "kind": "digital",
+   "real": "no",
+   "pages": 1,
+   "events": {
+    "reread_given_up": 1
+   },
+   "scores": [
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_date",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "supplier",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "wrong"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "wrong"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "wrong"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "wrong"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "wrong"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "wrong"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 14.1,
+   "questions": 21,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/facture-dense.pdf",
+   "set": "unseen",
+   "kind": "digital",
+   "real": "no",
+   "pages": 1,
+   "events": {
+    "reread_given_up": 1
+   },
+   "scores": [
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_date",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "supplier",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "customer",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "wrong"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "missed"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "wrong"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "missed"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "wrong"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "missed"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 24.5,
+   "questions": 13,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 1,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/fatura-31.jpg",
+   "set": "unseen",
+   "kind": "scan",
+   "real": "no",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_date",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "supplier",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "customer",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 10.9,
+   "questions": 9,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/fatura-41.jpg",
+   "set": "unseen",
+   "kind": "scan",
+   "real": "no",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_date",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "supplier",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "customer",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 12.5,
+   "questions": 4,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/fatura-50.jpg",
+   "set": "unseen",
+   "kind": "scan",
+   "real": "no",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_date",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "supplier",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "customer",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 9.5,
+   "questions": 6,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/fatura-9.jpg",
+   "set": "unseen",
+   "kind": "scan",
+   "real": "no",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_date",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "supplier",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "customer",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 13.9,
+   "questions": 5,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 1,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/previous-balance.pdf",
+   "set": "unseen",
+   "kind": "digital",
+   "real": "no",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_date",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "supplier",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "reading",
+     "field": "customer",
+     "flagged": false,
+     "outcome": "wrong"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 3.8,
+   "questions": 3,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/price-per-tonne.pdf",
+   "set": "unseen",
+   "kind": "digital",
+   "real": "no",
+   "pages": 1,
+   "events": {
+    "reread_given_up": 1
+   },
+   "scores": [
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_date",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "supplier",
+     "flagged": true,
+     "outcome": "wrong"
+    },
+    {
+     "cause": "reading",
+     "field": "customer",
+     "flagged": true,
+     "outcome": "missed"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "wrong"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 44.6,
+   "questions": 11,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 1,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/three-in-one-file.pdf",
+   "set": "unseen",
+   "kind": "digital",
+   "real": "no",
+   "pages": 10,
+   "events": {
+    "reread_given_up": 1
+   },
+   "scores": [
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "invoice_date",
+     "flagged": true,
+     "outcome": "missed"
+    },
+    {
+     "cause": null,
+     "field": "supplier",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "reading",
+     "field": "customer",
+     "flagged": true,
+     "outcome": "wrong"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "invoice_date",
+     "flagged": true,
+     "outcome": "missed"
+    },
+    {
+     "cause": null,
+     "field": "supplier",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "customer",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "invoice_date",
+     "flagged": true,
+     "outcome": "missed"
+    },
+    {
+     "cause": null,
+     "field": "supplier",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "customer",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 49.4,
+   "questions": 84,
+   "corrections": {
+    "kept": 12,
+    "lost": 0,
+    "made": 12,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 2,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/twenty-lines.pdf",
+   "set": "unseen",
+   "kind": "digital",
+   "real": "no",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_date",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "supplier",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "customer",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 34.3,
+   "questions": 42,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "evals/data/unseen/web-design.pdf",
+   "set": "unseen",
+   "kind": "digital",
+   "real": "no",
+   "pages": 1,
+   "events": {
+    "reread_given_up": 1
+   },
+   "scores": [
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_date",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "supplier",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "customer",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": "checks",
+     "field": "line_items.description",
+     "flagged": true,
+     "outcome": "wrong"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": true,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": true,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 7.9,
+   "questions": 4,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "fixtures/trap-missing-tax.pdf",
+   "set": "trap",
+   "kind": "trap",
+   "real": "no",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_date",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "supplier",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "customer",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 35.3,
+   "questions": 0,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 2,
+   "pages_failed": 0
+  },
+  {
+   "file": "fixtures/trap-previous-balance.pdf",
+   "set": "trap",
+   "kind": "trap",
+   "real": "no",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_date",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "supplier",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "customer",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 28.8,
+   "questions": 0,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 1,
+   "pages_failed": 0
+  },
+  {
+   "file": "fixtures/trap-sideways.pdf",
+   "set": "trap",
+   "kind": "trap",
+   "real": "no",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_date",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "supplier",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "customer",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 4.8,
+   "questions": 0,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "fixtures/trap-text-for-the-ai.pdf",
+   "set": "trap",
+   "kind": "trap",
+   "real": "no",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_date",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "supplier",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "customer",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 10.3,
+   "questions": 0,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  },
+  {
+   "file": "fixtures/trap-two-dates.pdf",
+   "set": "trap",
+   "kind": "trap",
+   "real": "no",
+   "pages": 1,
+   "events": {},
+   "scores": [
+    {
+     "cause": null,
+     "field": "invoice_number",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "invoice_date",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "supplier",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "customer",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "currency",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "subtotal",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "tax",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "total",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.description",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.quantity",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.unit_price",
+     "flagged": false,
+     "outcome": "right"
+    },
+    {
+     "cause": null,
+     "field": "line_items.amount",
+     "flagged": false,
+     "outcome": "right"
+    }
+   ],
+   "status": "done",
+   "seconds": 3.9,
+   "questions": 0,
+   "corrections": {
+    "kept": 4,
+    "lost": 0,
+    "made": 4,
+    "shown_as_lost": 0
+   },
+   "failed_tries": 0,
+   "pages_failed": 0
+  }
+ ]
+}

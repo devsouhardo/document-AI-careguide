@@ -101,11 +101,14 @@ def test_two_invoices_on_a_page_cannot_share_a_date() -> None:
 
 
 @pytest.mark.parametrize("field", ["invoice_number", "invoice_date"])
-def test_nothing_proves_the_digits_of_a_number_or_date_on_a_scan(field: str) -> None:
-    words = [word.model_copy(update={"confidence": 0.99}) for word in printed()]
+@pytest.mark.parametrize(("sure", "status"), [(0.94, "needs_review"), (0.99, "confirmed")])
+def test_a_number_or_date_on_a_scan_needs_an_ocr_that_is_certain(
+    field: str, sure: float, status: str
+) -> None:
+    words = [word.model_copy(update={"confidence": sure}) for word in printed()]
     text = " ".join(word.text for word in words)
 
     (found,) = assemble([ReadPage(1, text, words, copied(ROWS, None, RIGHT))]).invoices
 
-    assert getattr(found, field).status == "needs_review"
+    assert getattr(found, field).status == status
     assert found.total.status == "confirmed"

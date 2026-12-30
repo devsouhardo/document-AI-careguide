@@ -5,6 +5,7 @@ import unicodedata
 from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
+from itertools import chain
 from typing import Literal
 
 type Mark = Literal[".", ","]
@@ -61,6 +62,60 @@ def decimal_mark(texts: Iterable[str]) -> Mark | None:
     return marks.pop() if len(marks) == 1 else None
 
 
+def letters(text: str) -> set[str]:
+    """`Total(KWD)` has the words `Total` and `KWD`, and `K.D.` is `KD`."""
+    plain = unicodedata.normalize("NFKC", text)
+    return {part for one in (plain, plain.replace(".", "")) for part in LETTERS.findall(one)}
+
+
+LETTERS = re.compile(r"[^\W\d_]+")
+GROUPS = re.compile(r"[1-9]\d{0,2}(?:([.,])\d{3})")
+# Their coins are thousandths, so `3.250` can be a price.
+THOUSANDTHS = {"BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"}
+ALSO_THOUSANDTHS = {"BD", "JD", "KD", "LD", "RO", "DT", "DINAR", "DINARS", "RIAL", "RIALS", "FILS"}
+
+
+def names_thousandths(page: Iterable[str]) -> bool:
+    """Whether these words name a currency with three decimals. Arabic letters are those of most of
+    their countries."""
+    return any(
+        part.upper() in THOUSANDTHS | ALSO_THOUSANDTHS or re.search("[\u0600-\u06ff]", part)
+        for part in chain.from_iterable(map(letters, page))
+    )
+
+
+def money_mark(texts: Iterable[str], page: Iterable[str]) -> Mark | None:
+    """The decimal mark of a receipt that prints no decimals, such as `38.000` and `63.000`.
+
+    Money has two decimals or none, so when its amounts all end in three digits, those are
+    thousands. One amount alone is too little to see that. `texts` holds amounts and sums only,
+    because a quantity or a price for one unit can have three decimals."""
+    numbers = [number[1] for text in texts if (number := _digits(text))]
+    if any(len(_readings(one)) == 1 for one in numbers):
+        return None
+    signs = [found[1] for one in numbers if (found := GROUPS.fullmatch(one))]
+    if len(signs) < 2 or len(set(signs)) != 1:
+        return None
+    if names_thousandths(page):
+        return None
+    return "," if signs[0] == "." else "."
+
+
+# Not `2 dozen` or `10 x12`, which are more than the number says.
+UNIT = re.compile(
+    r"(.*\d)\s+(?!(?:x\d[a-z0-9]*|x|k|m|c|mil|dz|dzn|doz|dozens?|gross|hundreds?|thousands?|millions?)\.?$)"
+    r"[a-z][a-z0-9]{0,9}\.?",
+    re.IGNORECASE,
+)
+
+
+def quantity(text: str, mark: Mark | None = None) -> Decimal:
+    """A number that may have its unit behind it, such as `20 H87` or `3 pcs`."""
+    plain = text.strip()
+    found = UNIT.fullmatch(plain)
+    return amount(found[1] if found else plain, mark)
+
+
 def amount(text: str, mark: Mark | None = None) -> Decimal:
     """`1.234` is 1,234 or 1.234. Only the document's other numbers can say which."""
     number = _digits(text)
@@ -115,6 +170,11 @@ def day(text: str, usual: Order | None = None) -> date:
     raise Unclear
 
 
+def is_day(text: str) -> bool:
+    """Whether this is a date, even when it is unclear which."""
+    return bool(_days(text))
+
+
 def date_order(texts: Iterable[str]) -> Order | None:
     """The order a document uses, when its unambiguous dates all agree."""
     orders: set[Order] = set()
@@ -163,9 +223,15 @@ SIGNS = {
 }  # fmt: skip
 CODES = frozenset(
     "AED ARS AUD BDT BGN BHD BRL CAD CHF CLP CNY COP CZK DKK EGP EUR GBP GHS HKD HUF IDR ILS INR "
-    "ISK JOD JPY KES KRW KWD LKR MAD MXN MYR NGN NOK NPR NZD OMR PEN PHP PKR PLN QAR RON RSD RUB "
-    "SAR SEK SGD THB TND TRY TWD UAH UGX USD UYU VND ZAR".split()
+    "IQD ISK JOD JPY KES KRW KWD LKR LYD MAD MXN MYR NGN NOK NPR NZD OMR PEN PHP PKR PLN QAR RON "
+    "RSD RUB SAR SEK SGD THB TND TRY TWD UAH UGX USD UYU VND ZAR".split()
 )
+
+
+def is_thousands(text: str) -> bool:
+    """`3.250`, which is 3,250, or a bit over 3 in a currency with three decimals."""
+    number = _digits(text)
+    return bool(number and GROUPS.fullmatch(number[1]))
 
 
 def currency(text: str) -> str:

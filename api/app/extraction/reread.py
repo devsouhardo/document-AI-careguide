@@ -152,6 +152,9 @@ def _is_settled(first: Any, second: Any) -> bool:
     page confirms the second."""
     if getattr(first, "printed", None) == getattr(second, "printed", None):
         return False
+    if getattr(second, "printed", None) is None:
+        # One saw something and the other didn't. That is a doubt, however empty the page looks.
+        return False
     faulty = _failed(first) or getattr(first, "reason", None) == "unreadable"
     if not faulty or _failed(second):
         return False

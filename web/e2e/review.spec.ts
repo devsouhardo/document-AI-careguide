@@ -238,6 +238,18 @@ test("the same supplier is asked about once, and says which invoices the answer 
 }) => {
   await person.read("mixed-15.pdf");
   await startReview(page);
+  // These suppliers are only sure because the page names another customer.
+  await page.getByText("All values").click();
+  for (const number of [1, 2, 7, 9]) {
+    const customer = page.getByRole("button", { name: new RegExp(`^Invoice ${number}, Customer`) });
+    await customer.click();
+    await page.keyboard.press("e");
+    await expect(page.getByLabel("The right customer")).toBeFocused();
+    await page.keyboard.type("Example Clinic North");
+    await page.keyboard.press("Enter");
+    await expect(customer).toContainText("Example Clinic North");
+  }
+  await page.reload();
   const covers = page.getByRole("list", { name: "Your answer covers" }).getByRole("button");
   await person.step("before the answer", async () => {
     await expect(question(page).getByRole("heading", { level: 2 })).toHaveText("Is this the right supplier for all 4 invoices?");
