@@ -132,7 +132,10 @@ def test_lines_that_do_not_make_the_total_are_not_proven() -> None:
     assert confirmed(found, "description") == confirmed(found, "unit_price") == {False}
 
 
-@pytest.mark.parametrize("name", ["7 Up", "Leaflets, 500", "Delivery", "VISA"])
+@pytest.mark.parametrize(
+    "name",
+    ["7 Up", "Leaflets, 500", "Delivery", "VISA", "Coffee 2@4.50", "2pcs Coffee", "Coffee 4.50ea"],
+)
 def test_a_description_that_may_be_something_else_is_not_proven(name: str) -> None:
     sold = (SOLD[0], (name, *SOLD[1][1:]), SOLD[2])
     assert confirmed(read(sold=sold), "description") == {False}
@@ -331,9 +334,9 @@ def test_without_any_other_number_quantity_and_price_are_not_printed() -> None:
 def test_two_readings_of_a_scan_prove_its_lines_too() -> None:
     """The AI said that no price is printed. OCR sees one, so somebody must look."""
     price = SHOP + rows((*SOLD[:2], ("Flat white", "1", "4.40", "4.50"))) + END
+    right, found = read(scan=True), read(price, scan=True)
     for field in ("description", "quantity", "unit_price"):
-        assert confirmed(read(scan=True), field) == {True}, field
-        found = read(price, scan=True)
+        assert confirmed(right, field) == {True}, field
         assert confirmed(found, field) == {False}, field
         assert all(asked_together(getattr(line, field)) for line in lines(found))
 
@@ -343,6 +346,9 @@ def test_two_readings_of_a_scan_prove_its_lines_too() -> None:
     [
         ("No 4417", "needs_review", "confirmed"),
         ("4417-02", "needs_review", "confirmed"),
+        # The label belongs to something else in the row.
+        ("Date 30 Mar 2026 #4417", "needs_review", "confirmed"),
+        ("Rec:98421", "needs_review", "confirmed"),
         ("Customer: Ana Example", "confirmed", "needs_review"),
         # Neither is a number of the receipt.
         ("Tel: 555 014 4417", "confirmed", "confirmed"),
@@ -364,6 +370,28 @@ def test_a_currency_that_is_nowhere_on_the_page_is_not_asked_about() -> None:
     plain = (*SHOP, *rows(), (), ((0.3, "TOTAL"), (0.7, "28.50")))
     assert read(plain, currency=None).currency.status == "confirmed"
     assert read(currency=None).currency.status == "needs_review"
+    other = (*plain[:-1], ((0.3, "TOTAL"), (0.65, "₱"), (0.7, "28.50")))
+    assert read(other, currency=None).currency.status == "needs_review"
+
+
+def test_a_scan_with_a_value_that_ocr_did_not_find_proves_nothing() -> None:
+    sold = (("Flat white", "1", None, "4.50"),)
+    page = (*SHOP, *rows([("Flat white", None, None, "4.50")]), (), ((0.3, "TOTAL"), (0.7, "4.50")))
+    found = read(page, sold, scan=True, total="4.50", currency=None)
+    assert confirmed(found, "description") == confirmed(found, "quantity") == {False}
+
+
+def test_a_line_that_was_taken_for_the_customer_leaves_the_lines_open() -> None:
+    page = one_line(((0.35, "oat milk"),))
+    sold = (("Coffee", None, None, "3.00"),)
+    found = read(page, sold, total="3.00", currency=None, customer="oat milk")
+    assert confirmed(found, "description") == {False}
+
+
+def test_a_quantity_on_a_row_of_its_own_is_not_the_number_of_items() -> None:
+    sold = [(name, None, None, amount) for name, _, _, amount in SOLD]
+    page = (*SHOP, *rows(sold[:1]), ((0.35, "Qty 3"),), *rows(sold[1:]), *END)
+    assert confirmed(read(page, sold), "quantity") == {False}
 
 
 def test_a_receipt_without_decimals_prints_thousands() -> None:

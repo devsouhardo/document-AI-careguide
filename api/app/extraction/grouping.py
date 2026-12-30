@@ -219,6 +219,7 @@ def _whole(parts: Sequence[Part], notes: tuple[Check, ...]) -> Invoice:
             "checks": (*notes, *_combined([check for part in parts for check in part.checks])),
         }
     )
+    whole = suppliers.after_joining(whole)
     kind = required.kind_of(whole, " ".join(part.text for part in parts))
     whole = sums.check(
         required.check(whole, kind), [extra for part in parts for extra in part.extras]

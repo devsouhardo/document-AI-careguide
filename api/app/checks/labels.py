@@ -145,13 +145,6 @@ def extra_kind(label: str) -> Extra | None:
     return next((kind for kind, one in EXTRAS.items() if re.fullmatch(one, plain)), None)
 
 
-def is_paid(label: str) -> bool:
-    """Whether this is money that was paid, or owed from before, which makes a balance another
-    number than the total."""
-    plain = tidy(label)
-    return bool(re.search(r"\b(?:paid|payments?|deposit|prepaid|credit|balance)\b", plain))
-
-
 def fit(field: str, label: str) -> Fit:
     """Whether a value beside this label can be this field."""
     if field in meanings(label):

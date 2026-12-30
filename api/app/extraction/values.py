@@ -63,27 +63,38 @@ def decimal_mark(texts: Iterable[str]) -> Mark | None:
 
 GROUPS = re.compile(r"[1-9]\d{0,2}(?:([.,])\d{3})")
 # Their coins are thousandths, so `3.250` can be a price.
-THOUSANDTHS = re.compile(r"BHD|IQD|JOD|KWD|LYD|OMR|TND|BD|JD|KD|DT|FILS", re.IGNORECASE)
+THOUSANDTHS = re.compile(
+    r"BHD|IQD|JOD|KWD|LYD|OMR|TND|BD|JD|KD|LD|RO|DT|DINARS?|RIALS?|FILS", re.IGNORECASE
+)
 
 
 def money_mark(texts: Iterable[str], page: Iterable[str]) -> Mark | None:
     """The decimal mark of a receipt that prints no decimals, such as `38.000` and `63.000`.
 
     Money has two decimals or none, so when its amounts all end in three digits, those are
-    thousands. One amount alone is too little to see that, and quantities can have three decimals.
-    """
+    thousands. One amount alone is too little to see that. `texts` holds amounts and sums only,
+    because a quantity or a price for one unit can have three decimals."""
     numbers = [number[1] for text in texts if (number := _digits(text))]
     if any(len(_readings(one)) == 1 for one in numbers):
         return None
     signs = [found[1] for one in numbers if (found := GROUPS.fullmatch(one))]
     if len(signs) < 2 or len(set(signs)) != 1:
         return None
-    if any(THOUSANDTHS.fullmatch(re.sub(r"[^A-Za-z]", "", word)) for word in page):
-        return None
+    for word in page:
+        # Arabic letters are those of most of these countries.
+        if THOUSANDTHS.fullmatch(re.sub(r"[^A-Za-z]", "", word)) or re.search(
+            "[\u0600-\u06ff]", word
+        ):
+            return None
     return "," if signs[0] == "." else "."
 
 
-UNIT = re.compile(r"(.*\d)\s+[A-Za-z][A-Za-z0-9]{0,9}\.?")
+# Not `2 dozen` or `10 x12`, which are more than the number says.
+UNIT = re.compile(
+    r"(.*\d)\s+(?!(?:x\d*|k|m|c|mil|dz|dzn|doz|dozens?|gross|hundreds?|thousands?|millions?)\.?$)"
+    r"[a-z][a-z0-9]{0,9}\.?",
+    re.IGNORECASE,
+)
 
 
 def quantity(text: str, mark: Mark | None = None) -> Decimal:

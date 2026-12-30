@@ -6,6 +6,7 @@ and too loose here. So this compares it with the page's own words, letter by let
 space doesn't count: where a line ends is the page's layout, and no part of the name.
 """
 
+import re
 from typing import Any
 
 from app.checks import labels
@@ -13,7 +14,11 @@ from app.checks.evidence import WORD_GAP, Evidence, gap
 from app.extraction import values
 from app.schema.result import Box, Check, Invoice, PagePlace, PrintedValue
 
-NAME = "as_printed"
+NAME, PLACE = "as_printed", "layout"
+# What a page calls itself. It is printed as large as a name, and is none.
+TITLE = re.compile(r"\b(?:invoice|receipt|statement|quotation|welcome)\b", re.IGNORECASE)
+# `Project Statement` is only a title. `Welcome to Acme` has a name too.
+ONLY_TITLE = re.compile(r"(?:\w+ )?(?:invoice|receipt|statement|quotation)", re.IGNORECASE)
 # Two lines of one name are printed in the same size. Boxes of words are a little less exact.
 SAME_SIZE = 0.8
 
@@ -31,37 +36,72 @@ def check(page: Evidence, printed: str, box: Box) -> Check:
 def by_place(page: Evidence, invoice: Invoice) -> Invoice:
     """A supplier without a label, when nothing else on the page can be the supplier's name.
 
-    The whole name stands above every amount. Either the page says who the customer is, and that is
-    somebody else. Or it is a receipt, which names no customer, and its first line is the shop."""
-    supplier, customer = invoice.supplier, invoice.customer
+    It is the first name on the page, above every line and sum. And either the page says who the
+    customer is, and that is somebody else, or it is a receipt, which names no customer."""
+    supplier = invoice.supplier
     box = getattr(getattr(supplier, "place", None), "box", None)
-    if not box or not asked_once(supplier):
+    if not box or not asked_once(supplier) or not _has_other_customer(invoice):
         return invoice
-    if page.is_apart(page.places.within(box)):
+    if TITLE.search(supplier.printed or "") or page.is_apart(page.places.within(box)):
         # Two rows may be two names.
         return invoice
     lines = invoice.line_items if isinstance(invoice.line_items, tuple) else ()
     amounts: list[Any] = [invoice.subtotal, invoice.tax, invoice.total]
     amounts += [value for line in lines for value in (line.description, line.amount)]
-    if any(
-        place.box.top < box.bottom
-        for value in amounts
-        if isinstance(place := getattr(value, "place", None), PagePlace) and place.box
-    ):
+    if any(place.top < box.bottom for value in amounts if (place := _box(value))):
         return invoice
-    if isinstance(customer, PrintedValue):
-        if customer.status != "confirmed" or customer.value == getattr(supplier, "value", None):
-            return invoice
-        detail = "The page names the customer, and this is the other name"
-    elif customer.status == "confirmed" and all(
-        word.box.bottom > box.top for word in page.places.words
-    ):
-        detail = "It is the first line of a receipt"
-    else:
+    if _other_name(page, invoice, box):
         return invoice
-    note = Check(name="layout", result="pass", confirms=True, detail=detail)
+    note = Check(name=PLACE, result="pass", confirms=True, detail="It is the first name here")
     named = supplier.model_copy(update={"checks": (*supplier.checks, note)})
     return invoice.model_copy(update={"supplier": named})
+
+
+def after_joining(invoice: Invoice) -> Invoice:
+    """Take back what one page proved when the others don't agree with it."""
+    if is_certain(invoice.supplier) and _has_other_customer(invoice):
+        return invoice
+    checks = getattr(invoice.supplier, "checks", ())
+    kept = tuple(one for one in checks if one.name != PLACE)
+    return invoice.model_copy(
+        update={"supplier": invoice.supplier.model_copy(update={"checks": kept})}
+    )
+
+
+def _has_other_customer(invoice: Invoice) -> bool:
+    """Whether it is certain that the customer is somebody else, or that none is printed."""
+    names = [
+        "".join(filter(str.isalnum, str(getattr(one, "value", "")).casefold()))
+        for one in (invoice.supplier, invoice.customer)
+    ]
+    return invoice.customer.status == "confirmed" and names[0] != names[1]
+
+
+def _other_name(page: Evidence, invoice: Invoice, box: Box) -> bool:
+    """Whether words that nothing explains stand above this one or in its row, such as the name
+    above an address."""
+    read = [
+        place
+        for name in ("supplier", "customer", "invoice_number", "invoice_date")
+        if (place := _box(getattr(invoice, name)))
+    ]
+    known = [word for one in read for word in page.places.within(one)]
+    return any(
+        sum(map(str.isalpha, word.text)) > 1
+        and (word.box.bottom <= box.top or page.places.same_row(box, word.box))
+        and not any(word is one for one in known)
+        and not ONLY_TITLE.fullmatch(page.phrase(word.box).text)
+        and not any(
+            label.box.left <= word.box.left and page.places.same_row(word.box, label.box)
+            for label in page.known
+        )
+        for word in page.places.words
+    )
+
+
+def _box(value: Any) -> Box | None:
+    place = getattr(value, "place", None)
+    return place.box if isinstance(place, PagePlace) else None
 
 
 def repeats(page: Evidence, printed: str, box: Box) -> bool:
@@ -100,9 +140,10 @@ def _other_line(page: Evidence, box: Box) -> str | None:
     height = max((word.box.bottom - word.box.top for word in here), default=0.0)
     for text, line in page.lines_beside(box, WORD_GAP * height):
         size = line.bottom - line.top
-        # `Date` or `Invoice` below a name is a label of its own.
+        # `Date` or `Cashier: Ana` below a name begins with a label of its own.
         is_name = not any(letter.isdigit() or letter == "@" for letter in text) and not (
             labels.meanings(text) & {"invoice_number", "invoice_date"}
+            or labels.is_known(text.partition(":")[0] if ":" in text else "")
         )
         if is_name and min(size, height) >= SAME_SIZE * max(size, height):
             return text

@@ -135,7 +135,6 @@ def test_every_confirmed_value_has_a_position() -> None:
     [
         ("invoice_date", "14 April 2026", "Due date"),
         ("invoice_number", "4417", "PO number"),
-        ("total", "1,400.00", "Balance due"),
         ("total", "1,160.00", "Subtotal"),
         ("tax", "1,250.00", "Total"),
         ("supplier", "Example Clinic", "Bill to"),
@@ -294,18 +293,29 @@ def test_labels_added_after_they_were_flagged(field: str, label: str) -> None:
 
 @pytest.mark.parametrize(("paid", "status"), [(None, "confirmed"), ("50.00", "needs_review")])
 def test_a_balance_is_the_total_when_nothing_was_paid(paid: str | None, status: str) -> None:
+    left = "1,200.00" if paid else "1,250.00"
     page = (
         *without("Total", "1,250.00", "Balance due", "1,400.00"),
-        ((0.6, "Paid"), (0.8, paid)) if paid else (),
-        ((0.6, "Balance due"), (0.8, "1,250.00")),
+        ((0.6, "Retainer applied"), (0.8, paid)) if paid else (),
+        ((0.6, "Balance due"), (0.8, left)),
     )
-    assert read(page).total.status == status
+    assert sums.check(read(page, total=left)).total.status == status
+    # The page has a total too.
+    assert sums.check(read(total="1,400.00")).total.status == "needs_review"
 
 
 def test_a_table_by_tax_rate_is_no_doubt_when_the_sums_come_out() -> None:
     page = (*PAGE, ((0.1, "VAT amount"), (0.3, "40.00")), ((0.1, "Total"), (0.3, "1,160.00")))
     found = sums.check(read(page))
     assert found.tax.status == found.total.status == "confirmed"
+
+    # The larger one can be the real total, with a tip or the shipping.
+    tip = (*PAGE, ((0.6, "Tip"), (0.8, "50.00")), ((0.6, "Grand total"), (0.8, "1,300.00")))
+    assert sums.check(read(tip)).total.status == "needs_review"
+    # And after a discount, so can the smaller one.
+    less = (*PAGE, ((0.6, "Discount"), (0.8, "50.00")), ((0.6, "Grand total"), (0.8, "1,200.00")))
+    (one,) = read_page(copied(ROWS, None, RIGHT), printed(less), 1)
+    assert sums.check(one.invoice, one.extras).total.status == "needs_review"
 
     # Two taxes that only together make the total are each a part of the tax.
     parts = (*without("90.00"), ((0.6, "VAT"), (0.8, "50.00")), ((0.6, "GST"), (0.8, "40.00")))
@@ -339,7 +349,16 @@ def test_amount_heads_the_quantities_only_before_a_price_and_a_total() -> None:
         (*without("Northwind Paper Co."), ((0.1, "Northwind Paper Co."),)),
         # Another part of the name may follow.
         (((0.1, "Northwind Paper Co."),), ((0.1, "Holdings"),), *PAGE[1:]),
+        # The city of an address, and one of two names in a row.
+        (((0.1, "Acme Ltd"),), (), ((0.1, "Northwind Paper Co."),), *PAGE[1:]),
+        (((0.1, "Northwind Paper Co."), (0.7, "Acme Ltd")), *PAGE[1:]),
+        (((0.1, "Welcome to Acme"),), (), ((0.1, "Northwind Paper Co."),), *PAGE[1:]),
     ],
 )
 def test_a_supplier_that_its_place_does_not_prove_is_asked_about(page: tuple[Row, ...]) -> None:
     assert read(page).supplier.status == "needs_review"
+
+
+def test_the_title_of_the_page_is_no_supplier() -> None:
+    page = (((0.1, "TAX INVOICE"),), *PAGE[1:])
+    assert read(page, supplier="TAX INVOICE").supplier.status == "needs_review"

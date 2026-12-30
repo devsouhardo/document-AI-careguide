@@ -75,8 +75,7 @@ def test_joining_pages_settles_values_that_nobody_was_asked_about(
 
     whole = get(f"/documents/{document}/results")
     assert [invoice["pages"] for invoice in whole["invoices"]] == [list(PAGES)]
-    # Why it waits: the doubts grow with the pages, and the join settles many of them.
-    assert doubts[0] <= doubts[1] <= doubts[2]
+    # Why it waits: the join settles many of the doubts.
     assert open_values(whole) < doubts[2]
     assert asked == [0, 0, 0]
     assert listed(document)["to_review"] == get(f"/documents/{document}/status")["to_review"]

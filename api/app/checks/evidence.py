@@ -6,10 +6,12 @@ counts for nothing here.
 """
 
 import re
+import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from functools import cached_property
-from itertools import pairwise
+from itertools import pairwise, takewhile
 from typing import Any
 
 from app.checks import labels, required
@@ -29,7 +31,7 @@ LONGEST = 6
 ALWAYS_LABELLED = ("subtotal", "tax")
 # On a receipt, a missing one of these is normal and no question.
 ONLY_ON_INVOICES = ("invoice_number", "customer")
-CURRENCY = re.compile(r"[$€£¥₹₩₺₫฿]")
+CURRENCY = {"KR", "RS", "TK", "EUR", "EURO", "EUROS", "USD", "DOLLAR", "DOLLARS", "GBP", "POUNDS"}
 ONLY_LINES = {"description", "quantity", "unit_price"}
 
 type Convert = Callable[[str], Any]
@@ -82,9 +84,13 @@ class Evidence:
         checks = [self._position(printed, box), check]
         others = [one for one in self._values(field, convert) if one[1] != _try(convert, printed)]
         if others:
-            beside, _, shown = others[0]
+            ours = _try(convert, printed)
+            larger = [one for one in others if not _is_smaller(one[1], ours)]
+            beside, _, shown = (larger or others)[0]
+            # The sums can explain a smaller one, see `sums`.
+            name = "one_value" if larger else "smaller_value"
             checks.append(
-                _fail("one_value", f"The page also shows {_short(shown)} beside {_quote(beside)}")
+                _fail(name, f"The page also shows {_short(shown)} beside {_quote(beside)}")
             )
         return Found(box, label or claimed, tuple(checks))
 
@@ -94,7 +100,9 @@ class Evidence:
         if found := self._values(field, convert):
             label, _, shown = found[0]
             return _fail("label_absent", f"The page has {_short(shown)} beside {_quote(label)}")
-        if field == "currency" and not any(_has_currency(word.text) for word in self._words):
+        if not self.places.words:
+            return _not_checked("label_absent", "The page has no text")
+        if field == "currency" and not any(_has_currency(word.text) for word in self.places.words):
             return _pass("label_absent", "The page shows no currency")
         is_normal = field in ONLY_ON_INVOICES and self._is_receipt and not elsewhere
         if is_normal and not self._may_show(field):
@@ -120,12 +128,23 @@ class Evidence:
         return field == "invoice_number" and any(
             sum(letter.isdigit() for letter in word.text) >= 4
             and not _is_plain(word.text)
-            and not any(
-                one.box.right <= word.box.left and self.places.same_row(word.box, one.box)
-                for one in self.known
-            )
+            and not self._is_explained(word)
             for word in self._words
         )
+
+    def _is_explained(self, word: Word) -> bool:
+        """Whether only digits stand between this number and a label, as in `Tel: 555 014 4417`."""
+        for phrase in self._phrases:
+            if not any(one is word for one in phrase):
+                continue
+            before = list(takewhile(lambda one: one is not word, phrase))
+            while before and re.fullmatch(r"[\d()+]+", before[-1].text):
+                before.pop()
+            return bool(before) and any(
+                overlap(one.box, before[-1].box) and self.places.same_row(one.box, word.box)
+                for one in self.known
+            )
+        return False
 
     def extras(self, convert: Convert, tax: str | None, lines: Sequence[Box]) -> tuple[Sum, ...]:
         """Charges, discounts and further taxes. `Delivery` as a line of its own isn't one."""
@@ -150,9 +169,10 @@ class Evidence:
         known = [one for one in (left, above) if one and labels.is_known(one.text)]
         for one in known:
             in_table = one is above and self.is_heading(one) and field not in ONLY_LINES
-            if in_table or not (
-                labels.fit(field, one.text) == "yes" or self._is_only_total(field, one)
-            ):
+            if field == "total" and labels.tidy(one.text) == "balance due":
+                # It is the total when nothing was paid, and then the sums come out.
+                return one.text, _not_checked("label", "Some of the total may have been paid")
+            if in_table or labels.fit(field, one.text) != "yes":
                 where = "under the column heading" if in_table else "beside"
                 return one.text, _fail(
                     "label", f"It stands {where} {_quote(one.text)}, which is something else"
@@ -166,15 +186,6 @@ class Evidence:
                     "label", f"{_quote(other.text)} isn't a label we know for this value"
                 )
         return None, _not_checked("label", "There is no label beside this value")
-
-    def _is_only_total(self, field: str, label: Label) -> bool:
-        """`Balance due` is the total, unless the page also has a total, or something was paid."""
-        if field != "total" or labels.tidy(label.text) != "balance due":
-            return False
-        others = [one for one in self.known if one.box != label.box]
-        return not any(
-            "total" in labels.meanings(one.text) or labels.is_paid(one.text) for one in others
-        )
 
     def _currency(
         self, printed: str, options: Sequence[Box], usual: Box | None, claimed: str | None
@@ -208,7 +219,7 @@ class Evidence:
         if any(is_number(word.text) for word in near):
             return True
         # `Total (USD)` says what the amount beside it is in.
-        text = self._phrase(box).text
+        text = self.phrase(box).text
         return bool(labels.meanings(text) & {*labels.SUMS, "amount", "unit_price"})
 
     # --- Values in a column --------------------------------------------------------------------
@@ -420,7 +431,7 @@ class Evidence:
     def row(self, box: Box) -> list[Word]:
         return [word for word in self.places.words if self.places.same_row(box, word.box)]
 
-    def _phrase(self, box: Box) -> Label:
+    def phrase(self, box: Box) -> Label:
         """The whole phrase that holds this box."""
         held = self.places.within(box)
         for phrase in self._phrases:
@@ -600,8 +611,17 @@ def _ends(text: str) -> bool:
 
 
 def _has_currency(text: str) -> bool:
-    letters = re.sub(r"[\d.,'()\-:/]", "", text).upper()
-    return bool(CURRENCY.search(text)) or letters in {*values.CODES, *values.SIGNS, "KR", "RS"}
+    letters = re.sub(r"[^A-Za-z$]", "", text)
+    return (
+        any(unicodedata.category(letter) == "Sc" for letter in text)
+        # `PEN` and `TRY` are currencies, `pen` and `Try` aren't.
+        or letters in values.CODES
+        or letters.upper() in {*values.SIGNS, *CURRENCY}
+    )
+
+
+def _is_smaller(one: Any, other: Any) -> bool:
+    return isinstance(one, Decimal) and isinstance(other, Decimal) and abs(one) < abs(other)
 
 
 def _is_plain(text: str) -> bool:
@@ -609,7 +629,10 @@ def _is_plain(text: str) -> bool:
     core = text.strip(EDGES + "-")
     if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?|\d+[.,]\d{2}|(?:19|20)\d{2}", core):
         return True
-    return ":" in text.strip(":") or _try(values.day, text.strip(",;")) is not None
+    return (
+        bool(re.fullmatch(r"\d{1,2}:\d{2}(?::\d{2})?", core))
+        or _try(values.day, text.strip(",;")) is not None
+    )
 
 
 def _starts_value(text: str) -> bool:

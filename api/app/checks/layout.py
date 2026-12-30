@@ -16,7 +16,7 @@ from app.checks import labels, sums
 from app.checks.evidence import WORD_GAP, Evidence, gap, is_sign
 from app.checks.sums import Sum
 from app.extraction import values
-from app.extraction.places import Places, around
+from app.extraction.places import EDGES, Places, around
 from app.files.page import Word
 from app.schema.result import (
     HEADER,
@@ -34,11 +34,15 @@ NAME = "layout"
 # `13.50`, `25.000` and `0`, which no number of items looks like.
 MONEY = re.compile(r"\D*(?:\d[\d.,' ]*[.,]\d\d\d?|0)\D*")
 # Larger numbers beside the same item are rather the size of its pack, such as 250 and 500 g.
-COUNT = re.compile(r"\d{1,2}")
-# `7 Up` and `2x`, but not `A4` or `500ml`, which no quantity looks like.
-OWN_NUMBER = re.compile(r"(?<!\S)[^\w\s]*(?:x?\d[\d.,/]*x?)[^\w\s]*(?!\S)", re.IGNORECASE)
+COUNT = re.compile(r"[1-9]\d?")
+# `A4` and `500ml` belong to a name. Any other number, such as in `7 Up`, `2@4.50` or `2pcs`, may
+# be a quantity or a price.
+IN_A_NAME = re.compile(
+    r"(?!x)[a-z]\d{1,2}|\d+(?:[.,]\d+)?(?:ml|cl|l|mg|g|kg|oz|lb|mm|cm|k|gb|tb|w|v)", re.IGNORECASE
+)
 ITEMS = re.compile(
-    r"(?:total )?(?:items?|qty)\W*\d+(?:[.,]0+)?|\d+(?:[.,]0+)? items?", re.IGNORECASE
+    r"(?:total )?items?\W*\d+(?:[.,]0+)?|total qty\W*\d+(?:[.,]0+)?|\d+(?:[.,]0+)? items?",
+    re.IGNORECASE,
 )
 SUMS = frozenset(labels.SUMS)
 
@@ -115,7 +119,7 @@ def _has_headings(page: Evidence, line: LineItem) -> bool:
 def _prove_rows(page: Evidence, summed: Invoice, lines: Sequence[LineItem]) -> None:
     """Whether these rows are the lines, all of them, with nothing in them that wasn't read."""
     goal = summed.subtotal if isinstance(summed.subtotal, PrintedValue) else summed.total
-    if not any(
+    if _has_failed(goal) or not any(
         one.name == "lines_add_up" and one.result == "pass" and one.confirms
         for one in getattr(goal, "checks", ())
     ):
@@ -123,7 +127,15 @@ def _prove_rows(page: Evidence, summed: Invoice, lines: Sequence[LineItem]) -> N
     currency = getattr(summed.currency, "value", None)
     rows = [_prove_row(page, line, currency) for line in lines]
     rows.sort(key=lambda row: row.top)
-    header = [box for name in HEADER if (box := _box(getattr(summed, name)))]
+    top = min(word.box.top for word in page.places.words)
+    # A continued description can be taken for a customer, so only what is certain counts. And the
+    # shop's name, which is the first thing on the page.
+    header = [
+        box
+        for name in HEADER
+        if (box := _box(value := getattr(summed, name)))
+        and (value.status == "confirmed" or (name == "supplier" and box.top <= top))
+    ]
     boxes = [*header, *(box for line in lines for box in _boxes(line))]
     read = {id(word) for box in boxes for word in page.places.within(box)}
     _prove_block(page, rows, read)
@@ -133,11 +145,16 @@ def _prove_row(page: Evidence, line: LineItem, currency: str | None) -> Box:
     # `Large Coffee` read as the quantity `Large` and the item `Coffee` isn't the whole name.
     if not all(_is_understood(getattr(line, one)) for one in LINE):
         raise _Unproven("Part of the line couldn't be understood")
+    if any(_has_failed(getattr(line, one)) for one in LINE):
+        raise _Unproven("Part of the line may have been read wrong")
     name, amount = _box(line.description), _box(line.amount)
     if not name or not amount or not isinstance(line.description, PrintedValue):
         raise _Unproven("A line has no description or no amount")
     text = line.description.printed
-    if OWN_NUMBER.search(text):
+    if any(
+        any(map(str.isdigit, word)) and not IN_A_NAME.fullmatch(word.strip(EDGES))
+        for word in text.split()
+    ):
         raise _Unproven(f"The number in {_quote(text)} may be a value of its own")
     if labels.is_known(text):
         raise _Unproven(f"{_quote(text)} may not be something that was sold")
@@ -164,12 +181,11 @@ def _prove_block(page: Evidence, rows: Sequence[Box], read: Collection[int]) -> 
     others = [
         word
         for word in page.places.words
-        if id(word) not in read
-        and not _counts_items(page, word)
-        and not any(page.places.same_row(row, word.box) for row in rows)
+        if not any(page.places.same_row(row, word.box) for row in rows)
     ]
     above = [word for word in others if drop(first, word.box) < 0]
     below = [word for word in others if drop(last, word.box) > 0]
+    below = [word for word in below if not _counts_items(page, word)]
     unknown = [word for word in others if drop(first, word.box) >= 0 >= drop(last, word.box)]
     if above:
         nearest = max(above, key=lambda word: drop(first, word.box)).box
@@ -180,6 +196,7 @@ def _prove_block(page: Evidence, rows: Sequence[Box], read: Collection[int]) -> 
     unknown += [
         word for word in below if drop(last, word.box) < end and not _is_labelled(page, word, SUMS)
     ]
+    unknown = [word for word in unknown if id(word) not in read]
     if unknown:
         shown = " ".join(word.text for word in unknown)
         raise _Unproven(f"{_quote(shown)} may belong to a line")
@@ -231,7 +248,7 @@ def _value(name: str, line: LineItem, why: str | None, counted: bool) -> Check:
             return _pass("The line shows no other number that could be a price")
         return _not_checked("The other number in the line could be this one")
     if name == "quantity" and counted:
-        return _pass("The numbers in this column can only be quantities")
+        return _pass("These numbers can't be those of lines or items")
     if name == "amount":
         return _not_checked("Only the sum of the lines can prove an amount")
     return _not_checked("Nothing printed says what this number means")
@@ -276,7 +293,9 @@ def _counts(lines: Sequence[LineItem]) -> bool:
         other = seen.setdefault(name, (count, amount))
         if other[0] * amount != count * other[1]:
             return False
-        proven = proven or other[0] != count or names.setdefault(count, name) != name
+        proven = (
+            proven or (other[0] != count and amount != 0) or names.setdefault(count, name) != name
+        )
     return proven or (len(lines) == 1 and count == 1)
 
 
@@ -301,6 +320,10 @@ def _is_mark(word: Word, currency: str | None, amounts: Sequence[Box]) -> bool:
 
 def _is_level(one: Box, other: Box) -> bool:
     return one.top < other.bottom and other.top < one.bottom
+
+
+def _has_failed(value: Any) -> bool:
+    return any(one.result == "fail" for one in getattr(value, "checks", ()))
 
 
 def _is_understood(value: Any) -> bool:

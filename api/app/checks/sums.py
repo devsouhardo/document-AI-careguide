@@ -51,7 +51,7 @@ def check_again(invoice: Invoice) -> Invoice:
         if not isinstance(value, PrintedValue | EmptyValue):
             return value
         others = tuple(
-            one.model_copy(update={"result": "fail"}) if one.name == "one_value" else one
+            one.model_copy(update={"result": "fail"}) if one.name == "smaller_value" else one
             for one in value.checks
             if one.name not in NAMES
         )
@@ -148,8 +148,9 @@ def _total(invoice: Invoice, changes: Sequence[Decimal]) -> Invoice:
         return invoice.model_copy(update={"total": _with(invoice.total, note)})
     if _any_near(subtotal + (tax or 0), changes, total):
         note = _pass("total_adds_up")
-        # With a further tax as a charge, each of the two would be only a part of the tax.
-        if tax and _near(subtotal + tax, total):
+        # With a further tax as a charge, each of the two would be only a part of the tax. After a
+        # discount, the smaller number can be the real total.
+        if tax and min(changes) >= 0 and _near(subtotal + tax, total):
             whole = invoice.model_copy(update={"total": _with(invoice.total, note)})
             return _without_rivals(whole)
     elif tax and _any_near(subtotal, changes, total):
@@ -166,15 +167,16 @@ def _total(invoice: Invoice, changes: Sequence[Decimal]) -> Invoice:
 
 
 def _without_rivals(invoice: Invoice) -> Invoice:
-    """Another number with a fitting label is no doubt when these three make each other: a table
-    by tax rate has a `Total` and a `VAT amount` of its own."""
+    """A smaller number with a fitting label is no doubt when these three make each other: a table
+    by tax rate has a `Total` and a `VAT amount` of its own. A larger one stays a doubt, because it
+    can be the total with a tip or the shipping."""
     return invoice.model_copy(
         update={
             name: value.model_copy(
                 update={
                     "checks": tuple(
                         one.model_copy(update={"result": "not_checked"})
-                        if one.name == "one_value"
+                        if one.name == "smaller_value"
                         else one
                         for one in value.checks
                     )

@@ -95,8 +95,7 @@ class _Reader:
         ]
         texts = [word.text for word in places.words]
         self.mark = values.decimal_mark(chain(*shown))
-        self.money_mark = self.mark or values.money_mark(chain(*shown), texts)
-        self.date_order = values.date_order(text.strip(",;()") for text in texts)
+        self.money_mark = self.mark or values.money_mark(shown[0], texts)
         self.area = self._area() if shared else None
         self.evidence = Evidence(places, self.area)
         self.repeats_supplier = False
@@ -121,7 +120,7 @@ class _Reader:
         lines = self._lines()
         fields: dict[str, Any] = {
             "invoice_number": self._header("invoice_number", values.words),
-            "invoice_date": self._header("invoice_date", self._day),
+            "invoice_date": self._header("invoice_date", values.day),
             "supplier": self._header("supplier", values.words),
             "customer": self._header("customer", values.words),
             "currency": self._header("currency", values.currency),
@@ -141,9 +140,6 @@ class _Reader:
 
     def _quantity(self, text: str) -> Any:
         return values.quantity(text, self.mark)
-
-    def _day(self, text: str) -> Any:
-        return values.day(text, self.date_order)
 
     def _header(self, name: str, convert: Callable[[str], Any]) -> Field:
         cell = getattr(self.copied, name)
