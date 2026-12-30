@@ -315,10 +315,16 @@ def test_a_table_by_tax_rate_is_no_doubt_when_the_sums_come_out() -> None:
     tip = (*PAGE, ((0.6, "Tip"), (0.8, "50.00")), ((0.6, "Grand total"), (0.8, "1,300.00")))
     assert sums.check(read(tip)).total.status == "needs_review"
     # And after a discount, so can the smaller one.
-    for name, last in (("Discount", "Total"), ("Rewards redeemed", "Grand total")):
-        less = (*PAGE, ((0.6, name), (0.8, "50.00")), ((0.6, last), (0.8, "1,200.00")))
+    rewards = ((0.6, "Rewards redeemed"), (0.8, "50.00"))
+    for last in (
+        (((0.6, "Discount"), (0.8, "50.00")), ((0.6, "Total"), (0.8, "1,200.00"))),
+        (rewards, ((0.6, "Total"), (0.8, "1,200.00"))),
+        (rewards, ((0.1, "Due 14.04.2026"), (0.6, "Total"), (0.8, "1,200.00"))),
+        (((0.1, "Total"), (0.2, "1,200.00"), (0.6, "Rewards"), (0.8, "50.00")),),
+    ):
+        less = (*PAGE, *last)
         (one,) = read_page(copied(ROWS, None, RIGHT), printed(less), 1)
-        assert sums.check(one.invoice, one.extras).total.status == "needs_review", name
+        assert sums.check(one.invoice, one.extras).total.status == "needs_review", last
     # A cent more isn't exactly the total.
     cent = (*without("Balance due", "1,400.00"), ((0.6, "Total"), (0.8, "1,250.01")))
     assert sums.check(read(cent, total="1,250.01")).total.status == "needs_review"
@@ -364,7 +370,7 @@ def test_amount_heads_the_quantities_only_before_a_price_and_a_total() -> None:
         (((0.1, "Northwind Paper Co."), (0.4, "Date 1 May"), (0.7, "Acme")), *PAGE[1:]),
         # A marketplace, with the seller below.
         (*PAGE, ((0.1, "Sold by"), (0.3, "Acme"))),
-        (*PAGE, ((0.1, "Sold and shipped by Acme Ltd"),)),
+        (*PAGE, ((0.1, "Items sold & shipped by Acme Ltd"),)),
         (((0.1, "Acme Invoice"),), (), ((0.1, "Northwind Paper Co."),), *PAGE[1:]),
     ],
 )

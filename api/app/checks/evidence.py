@@ -45,12 +45,25 @@ CURRENCY = {
     "DOLLAR",
     "DOLLARS",
 }
-CURRENCY |= {"GBP", "POUNDS", "TL", "SFR", "円", "元", "원"}
+CURRENCY |= {"GBP", "POUNDS", "TL", "FR", "SFR", "円", "元", "원"}
+# Such as in an amount in words, `Rupees one hundred only`.
+CURRENCY |= {
+    name + end
+    for name in (
+        "RUPEE PESO FRANC RINGGIT DIRHAM RIYAL NAIRA SHILLING BAHT YEN YUAN RUPIAH LIRA RAND"
+    ).split()
+    for end in ("", "S")
+}
+# `All prices in KSh` names one, whether we know it or not.
+IN_CURRENCY = re.compile(r"\b(?:prices?|amounts?|figures|totals?|values)\b.*\bin\b", re.IGNORECASE)
 # Our labels are English. A page with one of these titles is no receipt either.
 INVOICE = re.compile(
     r"\b(?:credit note|rechnung|facture|factura|fattura|fatura|faktura?|factuur)\b", re.IGNORECASE
 )
-DECIMALS = re.compile(r"\d[.,]\d{2}(?!\d)")
+# Not a rate or a date.
+DECIMALS = re.compile(r"(?<![\d.,])\d[\d.,]*[.,]\d{2}(?![\d.,]*[\d%])")
+# What must be paid in the end is never a part of the total.
+LAST = re.compile(r"\b(?:grand|final|due|payable|pay|owed)\b")
 # Not `x4.50`, which is a price for one.
 GLUED = re.compile(r"(?!x)[^\W\d_]\d[\d.,]*[.,]\d{2}(?!\d)|\d[.,]\d{2}[^\W\d_]", re.IGNORECASE)
 # `Slip no. 87`, `Receipt:87` or `#87`.
@@ -58,14 +71,18 @@ A_NUMBER = re.compile(
     r"(?:\b(?:no|nr|number|receipt|rcpt|slip|ticket|chk|trans)\b\W*|#\s?)\d", re.IGNORECASE
 )
 A_CUSTOMER = re.compile(
-    r"(?:client|customer|guest|member|name|(?:sold|billed|bill) to)\b(?: name)?\W+"
-    r"(?!copy|service|care|support|no\b|id\b|signature)[^\W\d]",
+    r"(?:.* )?(?:client|customer|guest|member|name|patient|student|tenant|passenger|payer|"
+    r"(?:sold|billed|bill) to|received from)\b(?: name)?\W+(?!copy|service|care|support|no\b|id\b|"
+    r"signature|receipt|check|savings|since|satisfaction|loyalty)[^\W\d]",
     re.IGNORECASE,
+)
+# Any other label with a full name behind it could name the customer too.
+A_LABEL = re.compile(
+    r"((?:[^\W\d]+ ){0,2}[^\W\d]+) ?: ?(?:[A-ZÀ-Þ][\w.'-]* ){1,3}[A-ZÀ-Þ][\w.'-]*$"
 )
 # Times, sizes and dates that no invoice number looks like.
 PLAIN = re.compile(
-    r"\d{1,2}:\d{2}(?::\d{2})?(?:[ap]m)?|\d+(?:[.,]\d+)?(?:kg|g|ml|l)"
-    r"|\d{1,2}([/.])\d{1,2}\1(?:\d{2}|\d{4})|\d{1,2}-\d{1,2}-(?:\d{2}|\d{4})",
+    r"\d{1,2}:\d{2}(?::\d{2})?(?:[ap]m)?|\d+(?:[.,]\d+)?(?:kg|g|ml|l)",
     re.IGNORECASE,
 )
 ONLY_LINES = {"description", "quantity", "unit_price"}
@@ -135,9 +152,17 @@ class Evidence:
         table has several amounts. The total after a discount stands alone in its row, and the tax
         of one rate can too, but above the sum."""
         label, value, _ = other
-        amounts = [word for word in self.row(label.box) if DECIMALS.search(word.text)]
+        # Words there would say what the other amount is, such as a reward beside the last total.
+        beside = [
+            word
+            for word in self.row(label.box)
+            if word.box.left >= label.box.right - 0.002 and not is_sign(word.text)
+        ]
+        in_table = len(beside) > 1 and all(DECIMALS.search(word.text) for word in beside)
         is_above = field != "total" and self.places.drop(label.box, box) > 0
-        return _is_smaller(value, ours) and (len(amounts) > 1 or is_above)
+        if not _is_smaller(value, ours) or LAST.search(labels.tidy(label.text)):
+            return False
+        return in_table or is_above
 
     def absent(self, field: str, convert: Convert, elsewhere: bool = False) -> Check:
         """Whether the page agrees that a value isn't printed. `elsewhere` says that another
@@ -172,15 +197,25 @@ class Evidence:
     def _may_show(self, field: str) -> bool:
         """Whether something could be this value: a label for it, or a long number that no other
         label explains."""
-        if any(field in labels.meanings(one.text) for one in self.known):
-            return True
+        for one in self.known:
+            # `RECEIPT` alone is the title. `Receipt no.` without a number is a doubt.
+            is_title = field == "invoice_number" and " " not in labels.tidy(one.text)
+            if field in labels.meanings(one.text) and not (
+                is_title and not self._value_of(one, values.words, needs_digit=True)
+            ):
+                return True
         for phrase in self._phrases:
             text = _text(phrase)
-            if field == "customer" and A_CUSTOMER.match(text):
+            named = A_LABEL.match(text)
+            if field == "customer" and (
+                A_CUSTOMER.match(text) or (named and not labels.is_known(named[1]))
+            ):
                 return True
-            if field == "invoice_number" and A_NUMBER.search(text):
-                area = _label(phrase).box
-                if not any(overlap(one.box, area) for one in self.known):
+            for found in A_NUMBER.finditer(text) if field == "invoice_number" else ():
+                # Which words that is. `Table no. 5` has a label that we know.
+                first, last = (text.count(" ", 0, at) for at in (found.start(), found.end()))
+                here = _label(phrase[first : last + 1]).box
+                if not any(overlap(one.box, here) for one in self.known):
                     return True
         return field == "invoice_number" and any(
             sum(letter.isdigit() for letter in word.text) >= 4
@@ -194,13 +229,15 @@ class Evidence:
         sum, or at an amount as in `28.50円`."""
         if any(_has_currency(word.text) or GLUED.search(word.text) for word in self._words):
             return True
-        if any("currency" in labels.meanings(one.text) for one in self.known):
+        if any("currency" in labels.meanings(one.text) for one in self.known) or any(
+            IN_CURRENCY.search(text) for text in self.phrases()
+        ):
             return True
         return any(
             any(map(str.isalpha, word.text))
             and not any(overlap(word.box, at.box) for at in self.known)
             for one in self.known
-            if labels.meanings(one.text) & {*labels.SUMS}
+            if labels.meanings(one.text) & {*labels.SUMS} or labels.tidy(one.text) == "balance due"
             for word in self.row(one.box)
         )
 
@@ -703,7 +740,7 @@ def _is_plain(text: str) -> bool:
     core = text.strip(EDGES + "-")
     if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?|\d+[.,]\d{2}|(?:19|20)\d{2}", core):
         return True
-    return bool(PLAIN.fullmatch(core)) or _try(values.day, text.strip(",;")) is not None
+    return bool(PLAIN.fullmatch(core)) or values.is_day(core)
 
 
 def _starts_value(text: str) -> bool:

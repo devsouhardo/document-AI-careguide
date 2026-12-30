@@ -7,6 +7,7 @@ space doesn't count: where a line ends is the page's layout, and no part of the 
 """
 
 import re
+from collections.abc import Sequence
 from typing import Any
 
 from app.checks import labels
@@ -31,12 +32,12 @@ ONLY_TITLE = re.compile(
 )
 # The start of a line that names the supplier, with or without a mark behind the label.
 NAMED = re.compile(
-    r"(?:sold|shipped|fulfilled|issued|billed)(?: \w+){0,3} by\b"
-    r"|(?:seller|vendor|merchant|supplier)\b(?! copy)",
+    r"\b(?:sold|shipped|fulfilled|issued|billed)(?: [\w&/]+){0,3} by\b"
+    r"|\b(?:seller|vendor|merchant|supplier)\b(?! copy)",
     re.IGNORECASE,
 )
 # An address or a phone number can stand below a logo, which is a picture.
-NO_NAME = re.compile(r"\d+ |.*(?:@|www\.|https?:)", re.IGNORECASE)
+NO_NAME = re.compile(r"\d+ |.*(?:@|www\.|https?:| \d+$|\d{3}\W+\d{3})", re.IGNORECASE)
 # Two lines of one name are printed in the same size. Boxes of words are a little less exact.
 SAME_SIZE = 0.8
 
@@ -61,7 +62,7 @@ def by_place(page: Evidence, invoice: Invoice) -> Invoice:
     # The whole page, because a label can stand outside of what was read for this invoice.
     page = Evidence(page.places)
     if any("supplier" in labels.meanings(one.text) for one in page.known) or any(
-        NAMED.match(text) for text in page.phrases()
+        NAMED.search(text) for text in page.phrases()
     ):
         # The first name can be a marketplace or a brand.
         return invoice
@@ -89,9 +90,10 @@ def by_place(page: Evidence, invoice: Invoice) -> Invoice:
     return invoice.model_copy(update={"supplier": named})
 
 
-def after_joining(invoice: Invoice) -> Invoice:
+def after_joining(invoice: Invoice, texts: Sequence[str]) -> Invoice:
     """Take back what one page proved when the others don't agree with it."""
-    if is_certain(invoice.supplier) and _has_other_customer(invoice):
+    is_named = any(NAMED.search(text) for text in texts)
+    if is_certain(invoice.supplier) and _has_other_customer(invoice) and not is_named:
         return invoice
     checks = getattr(invoice.supplier, "checks", ())
     kept = tuple(one for one in checks if one.name != PLACE)
@@ -136,7 +138,7 @@ def _is_explained(page: Evidence, box: Box) -> bool:
     return any(
         label.box.left <= box.left
         and overlap(label.box, phrase.box)
-        and not ONLY_TITLE.fullmatch(label.text)
+        and not ONLY_TITLE.fullmatch(label.text.rstrip(": "))
         for label in page.known
     )
 

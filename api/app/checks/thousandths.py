@@ -21,7 +21,10 @@ def check(invoice: Invoice, text: str = "") -> Invoice:
     lines = invoice.line_items if isinstance(invoice.line_items, tuple) else ()
     amounts = [getattr(invoice, name) for name in SUMS] + [line.amount for line in lines]
     mark = values.decimal_mark(
-        one.printed for one in amounts if isinstance(one, PrintedValue) and one.printed
+        one.printed
+        for one in amounts
+        # What a person typed has a point, whatever the page has.
+        if isinstance(one, PrintedValue) and one.printed and not one.decision
     )
     is_open = currency is None or currency in values.THOUSANDTHS
     detail = f"{currency or 'The currency'} has three decimals, so this can be much less"

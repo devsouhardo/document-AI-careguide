@@ -348,9 +348,15 @@ def test_two_readings_of_a_scan_prove_its_lines_too() -> None:
         ("No 4417", "needs_review", "confirmed"),
         ("4417-02", "needs_review", "confirmed"),
         # The label belongs to something else in the row.
-        ("Date 30 Mar 2026 #4417", "needs_review", "confirmed"),
+        ("Date 30 Mar 2026 #87", "needs_review", "confirmed"),
         ("Rec:98421", "needs_review", "confirmed"),
         ("Customer: Ana Example", "confirmed", "needs_review"),
+        ("Patient: Ana Example", "confirmed", "needs_review"),
+        ("Received from Ana Example", "confirmed", "needs_review"),
+        ("Cashier: Ana Example", "confirmed", "confirmed"),
+        ("Table no. 5", "confirmed", "confirmed"),
+        ("Store: Main Street", "confirmed", "confirmed"),
+        ("RECEIPT", "confirmed", "confirmed"),
         # Neither is a number of the receipt.
         ("Tel: 555 014 4417", "confirmed", "confirmed"),
         ("Cash 1,100.00", "confirmed", "confirmed"),
@@ -380,6 +386,9 @@ def test_a_currency_that_is_nowhere_on_the_page_is_not_asked_about() -> None:
     ):
         other = (*plain[:-1], ((0.3, label), (0.65, sign), (0.7, "28.50")))
         assert read(other, currency=None).currency.status == "needs_review", (label, sign)
+    for text in ("All prices in Bds", "Rupees twenty eight only"):
+        found = read((*plain, ((0.3, text),)), currency=None)
+        assert found.currency.status == "needs_review", text
 
 
 def test_a_scan_with_a_value_that_ocr_did_not_find_proves_nothing() -> None:

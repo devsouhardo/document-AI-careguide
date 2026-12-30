@@ -170,6 +170,11 @@ def day(text: str, usual: Order | None = None) -> date:
     raise Unclear
 
 
+def is_day(text: str) -> bool:
+    """Whether this is a date, even when it is unclear which."""
+    return bool(_days(text))
+
+
 def date_order(texts: Iterable[str]) -> Order | None:
     """The order a document uses, when its unambiguous dates all agree."""
     orders: set[Order] = set()

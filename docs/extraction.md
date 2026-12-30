@@ -50,7 +50,7 @@ A value that stands somewhere on the page proves little: a due date is there too
 | `label` | The label beside or above the value, or its column heading, fits the field | It fits something else, such as "Due date" for the invoice date, or we don't know it | There is no label |
 | `position` | The whole text stands here. This finds faults only, so it confirms nothing | It is part of a longer number | |
 | `one_value` | | The page shows another value with a fitting label, which can't be a part of this one | |
-| `smaller_value` | | The page shows only others that can be a part of it, as in a table by tax rate: they are smaller, and stand in a row with several amounts, or above the tax or subtotal. A smaller total alone in its row can be the one after a discount, and is `one_value` | Subtotal and tax make exactly this total |
+| `smaller_value` | | The page shows only others that can be a part of it, as in a table by tax rate: they are smaller, and stand in a row with nothing but several amounts, or above the tax or subtotal. A smaller total alone in its row can be the one after a discount, and is `one_value` | Subtotal and tax make exactly this total |
 | `thousandths` | | The invoice's currency has three decimals, or a person chose such a one, and its amounts don't say whether `3.250` is 3,250 | |
 | `label_absent` | An empty tax or subtotal has no label on the page. An empty cell has nothing under its heading | Something does stand there, or the line shows a number that nobody read | It could be printed without a label, like most names |
 | `layout`, for a supplier | See [below](#a-supplier-without-a-label) | | |
@@ -59,7 +59,7 @@ A value that stands somewhere on the page proves little: a due date is there too
 - When a value stands in several places, one with a fitting label is enough.
 - A date, number or sum that two invoices on one page both claim fails `position` in both.
 - A currency is also confirmed by an amount beside it. When none stands anywhere on the page, and no unknown letters beside its sums, none is missing.
-- **A receipt often has no number and no customer**, so a missing one is asked about only when the page has a label for it, or a long number that no label directly before it explains. A receipt is a page that doesn't call itself an invoice, nor a `Rechnung`, `Facture` or the like. A customer's name without any label can be missed this way.
+- **A receipt often has no number and no customer**, so a missing one is asked about only when the page has a label for it, a label we don't know with a full name behind it, such as `Patient: Ana`, or a long number that no label directly before it explains. A receipt is a page that doesn't call itself an invoice, nor a `Rechnung`, `Facture` or the like. A customer's name without any label can be missed this way.
 - `Balance due` can be what is left after a payment, so only the sums can confirm it as the total.
 - `Amount` heads the quantities when a price and another column of amounts come after it.
 - In a spreadsheet, the cell's own heading is the label.
@@ -96,7 +96,7 @@ This holds for a scan too. Its words are OCR's, and the AI read the picture with
 | --- | --- |
 | Description | It has no number of its own, such as `7 Up`, and isn't a label we know. Only a size such as `A4` or `500ml` is fine, but not `0.485kg`, which was weighed. It is all the words of the line |
 | Unit price or quantity that isn't printed | The line has no other number, or only a whole number before the name and an amount such as `13.50` or `38.000`, so the whole number is no price |
-| Quantity | It stands before the name, or a price such as `4.50` stands there too. And the number can't be that of a line or an item: two different items have the same one, or the same item stands there twice and its amounts differ in just the proportion of these numbers. A `1` before the only line counts too. Three digits or more are never taken as a quantity |
+| Quantity | It stands before the name, or a price such as `4.50` stands there too. And the number can't be that of a line or an item: two different items have the same one, or the same item stands there twice and its amounts differ in just the proportion of these numbers. A `1` in the only line counts too. Three digits or more are never taken as a quantity |
 
 **A known limit:** pack sizes under 100 that cost in proportion, such as 2 and 4 litres of the same milk, look just like quantities and are confirmed as such. So does a code for the tax or the department that stands before several items.
 

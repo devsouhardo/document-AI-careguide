@@ -263,6 +263,8 @@ def test_charges_and_discounts_on_the_page_count(label: str, amount: str, total:
 
 def test_a_line_called_delivery_is_not_a_charge_on_top() -> None:
     assert extra_kind("Delivery") == "charge"
+    assert extra_kind("Member discount") == "discount"
+    assert extra_kind("Total before discount") is None
     extras = (Sum("charge", Decimal(15)),)
     whole = invoice([(1, "15.00", "15.00")], subtotal="15.00", total="30.00")
     # With it the total comes out, so the one who collects the charges leaves such a line away.

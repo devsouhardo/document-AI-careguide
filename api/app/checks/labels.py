@@ -11,6 +11,12 @@ type Extra = Literal["discount", "charge", "rounding"]
 _NUMBER = r"(?:no|nos|nr|num|number|id|ref|reference|code)"
 _TAX = r"(?:tax|vat|gst|hst|pst|qst|pb1|ppn|iva|tva|mwst)"
 
+# `Total before discount` is a sum, and no discount.
+_DISCOUNT = (
+    r"(?:(?!before|after|without|excl|ex |incl)\w+ ){0,2}"
+    r"(?:discount|savings|rebate|voucher|coupon)s?"
+)
+
 # Every pattern must match the whole label, after `tidy`.
 FIELDS: dict[str, tuple[str, ...]] = {
     "invoice_number": (
@@ -93,11 +99,14 @@ OTHERS = (
     r"(?: (?:due|forward|brought forward|carried forward|on .+|outstanding))?",
     r"(?:amount |total |already )?(?:paid|received|tendered)|cash|change(?: due)?|card|credit|"
     r"deposit|down payment|payments?|prepayment|prepaid|visa|mastercard",
-    r"(?:\w+ ){0,2}(?:discount|savings|rebate|voucher|coupon)s?|rounding(?: .+)?",
+    rf"{_DISCOUNT}|rounding(?: .+)?",
+    r"(?:auth|authori[sz]ation|approval|batch|trace)(?: (?:code|no|number))?",
     r"(?:shipping|delivery|freight|postage|carriage|handling|service|surcharge|tip|gratuity)"
     r"(?: (?:and )?(?:handling|charge|charges|fee|fees|cost|costs|packing))?",
     r"(?:ship|deliver|delivered|shipped|send) to|shipping address|delivery address|attn|attention|"
-    r"contact|email|cashier|server|salesperson|prepared by",
+    r"contact|email|cashier|server|served by|operator|salesperson",
+    r"prepared by|paid by|store|shop|branch|location|address|(?:opening |business )?hours|"
+    r"wi ?fi|web(?:site)?|follow us",
     r"sku|item (?:no|number|code|id)|product (?:no|number|code|id)|article (?:no|number)|"
     r"part (?:no|number)|line|line no|pos|position|serial no|hsn|hsn sac|no",
     r"amount in words|total (?:items|qty|quantity|units|hours|weight|discount|savings)|"
@@ -105,7 +114,7 @@ OTHERS = (
 )
 
 EXTRAS: dict[Extra, str] = {
-    "discount": r"(?:\w+ ){0,2}(?:discount|savings|rebate|voucher|coupon)s?(?: amount)?",
+    "discount": rf"{_DISCOUNT}(?: amount)?",
     "charge": r"(?:shipping|delivery|freight|postage|carriage|handling|service|surcharge|tip|"
     r"gratuity)(?: (?:and )?(?:handling|charge|charges|fee|fees|cost|costs|packing))?",
     "rounding": r"rounding(?: .+)?",
