@@ -54,14 +54,21 @@ CURRENCY |= {
     ).split()
     for end in ("", "S")
 }
+_SUM = r"(?i:\b(?:sub ?total|amount|price|total|value|cost|rate|tax|vat|gst|balance|due)s?\b)"
 # `TOTAL (KSh)` or `Amount TZS`.
 HEADED = re.compile(
-    r"\b(?:amount|price|total|value|cost|rate)s?\b"
-    r"(?:\s*[(\[]\s*(?:in )?([^\W\d]{1,6})\.?\s*[)\]]|\s([A-Z]{3})\b)",
+    rf"{_SUM}(?:\s*[(\[]\s*(?i:in )?([^\W\d](?:[^\W\d]|\.(?=[^\W\d])){{0,5}})\.?\s*[)\]]"
+    r"|\s([A-Z]{3})\b)"
+)
+# `TOTAL R 28.50`, `CASH KSh 30.00` or `Paid 30.00 KSh`.
+PAID = re.compile(
+    rf"(?:{_SUM}|(?i:\b(?:cash|change|paid|payment|tendered|received|card|visa)\b))"
+    r"(?:.*?\b([^\W\d]{1,5})\.?\s*[-(]?\d[\d.,]*[.,]\d{2}\b|.*\d[.,]\d{2}\s+([^\W\d]{1,5})\W*$)"
+)
+QUALIFIER = re.compile(
+    r"incl?|excl?|net|gross|each|unit|per|amt|for|all|and|the|of|off|at|by|to|is|was|in|on|tend|back",
     re.IGNORECASE,
 )
-QUALIFIER = re.compile(r"incl?|excl?|net|gross|each|unit|per|amt|for|all|and|the|of", re.IGNORECASE)
-PAYMENT = re.compile(r"balance due|cash|change|(?:amount )?(?:paid|tendered|received)")
 # `All prices in KSh` names one, whether we know it or not.
 IN_CURRENCY = re.compile(r"\b(?:prices?|amounts?|figures|totals?|values)\b.*\bin\b", re.IGNORECASE)
 # Our labels are English. A page with one of these titles is no receipt either.
@@ -79,15 +86,21 @@ GLUED = re.compile(
 )
 # `Slip no. 87`, `Receipt:87`, `Ticket A-12` or `#87`.
 A_NUMBER = re.compile(
-    r"(?:\b(?:no|nr|number|receipt|rcpt|slip|ticket|chk|trans|trn|folio|memo)\b\W*|#\s?)"
+    r"(?:\b(?:no|nr|number|receipt|rcpt|slip|ticket|chk|trans|trn|folio|sale|tkt|docket|memo)\b\W*|#\s?)"
     r"[a-z]{0,3}[-/]?\d",
     re.IGNORECASE,
 )
 A_CUSTOMER = re.compile(
     r"(?:.* )?(?:client|customer|guest|member|name|patient|student|tenant|passenger|payer|"
     r"(?:sold|billed|bill|ship|deliver) to|"
-    r"received from|attn|attention|mrs?|ms|miss)\b(?: name)?\W+"
+    r"received (?:with thanks )?from|issued to|m/s|attn|attention|mrs?|ms|miss)\b(?: name)?\W+"
     r"(?!copy|service|care|support|no\b|id\b|signature|receipt|check|savings|since|satisfaction|loyalty)[^\W\d]",
+    re.IGNORECASE,
+)
+# A label with nothing behind it, so its value stands further away.
+ALONE = re.compile(
+    r"(?:\w+ )?(?:customer|client|guest|member|patient|student|tenant|passenger|payer|name|"
+    r"(?:received|issued|sold|billed|ship|deliver) (?:from|to)|no|nr|number)\W*",
     re.IGNORECASE,
 )
 # Any other label with a full name behind it could name the customer too.
@@ -212,11 +225,9 @@ class Evidence:
         """Whether something could be this value: a label for it, or a long number that no other
         label explains."""
         for one in self.known:
-            # `RECEIPT` alone is the title. `Receipt no.` without a number is a doubt.
+            # `RECEIPT` alone is the title.
             is_title = field == "invoice_number" and " " not in labels.tidy(one.text)
-            if field in labels.meanings(one.text) and not (
-                is_title and not self._value_of(one, values.words, needs_digit=True)
-            ):
+            if field in labels.meanings(one.text) and (not is_title or self._has_number(one)):
                 return True
         for phrase in self._together():
             text = _text(phrase)
@@ -229,7 +240,10 @@ class Evidence:
                 # Which words that is. `Table no. 5` has a label that we know.
                 first, last = (text.count(" ", 0, at) for at in (found.start(), found.end()))
                 here = _label(phrase[first : last + 1]).box
-                if not any(overlap(one.box, here) for one in self.known):
+                if not any(
+                    overlap(one.box, here) and "invoice_number" not in labels.meanings(one.text)
+                    for one in self.known
+                ):
                     return True
         return field == "invoice_number" and any(
             sum(letter.isdigit() for letter in word.text) >= 4
@@ -238,26 +252,52 @@ class Evidence:
             for word in self._words
         )
 
+    def _has_number(self, label: Label) -> bool:
+        """Whether a number stands right behind this, which is no date and no amount."""
+        behind = [word for word in self.row(label.box) if word.box.left >= label.box.right - 0.002]
+        behind.sort(key=lambda word: word.box.left)
+        first = _text(behind[:1])
+        return (
+            _has_digit(first)
+            and not DECIMALS.search(first)
+            and not values.is_day(first)
+            and not values.is_day(_text(behind[:3]))
+        )
+
     def _together(self) -> list[list[Word]]:
-        """Words that can be a label with its value: near each other, across a row, or with the
-        value below the label."""
-        rows = [
-            sorted(self.row(words[0].box), key=lambda word: word.box.left)
-            for words in self._phrases
-        ]
-        below = []
+        """Words that can be a label with its value: near each other, or a label that stands alone
+        with what comes next in its row or right below it."""
+        found = list(self._phrases)
         for words in self._phrases:
-            here = _label(words).box
-            height = here.bottom - here.top
-            for other in self._phrases:
-                there = _label(other).box
-                if (
-                    there.left < here.right
-                    and here.left < there.right
-                    and height / 2 < self.places.drop(here, there) <= LINE_GAP * height
-                ):
-                    below.append([*words, *other])
-        return [*self._phrases, *rows, *below]
+            here = _label(words)
+            if not ALONE.fullmatch(here.text) and (
+                not here.text.endswith(":") or labels.is_known(here.text)
+            ):
+                continue
+            height = here.box.bottom - here.box.top
+            # A value has no label of its own.
+            others = [(one, _label(one)) for one in self._phrases if one is not words]
+            others = [one for one in others if ":" not in one[1].text]
+            right = [
+                one
+                for one in others
+                if one[1].box.left >= here.box.right and self.places.same_row(here.box, one[1].box)
+            ]
+            below = [
+                one
+                for one in others
+                if one[1].box.left < here.box.right
+                and here.box.left < one[1].box.right
+                and height / 2 < self.places.drop(here.box, one[1].box) <= LINE_GAP * height
+            ]
+            for side in (right, below):
+                if side:
+                    near = min(side, key=lambda one: (one[1].box.top, one[1].box.left))
+                    found.append([*words, *near[0]])
+        return found
+
+    def _row_text(self, words: Sequence[Word]) -> str:
+        return _text(sorted(self.row(words[0].box), key=lambda word: word.box.left))
 
     def _may_show_currency(self) -> bool:
         """Whether something is a currency, or could be one we don't know: letters in the row of a
@@ -265,8 +305,9 @@ class Evidence:
         if any(_has_currency(word.text) or GLUED.search(word.text) for word in self._words):
             return True
         if any("currency" in labels.meanings(one.text) for one in self.known) or any(
-            IN_CURRENCY.search(text) or any(map(_is_unknown, HEADED.findall(text)))
-            for text in self.phrases()
+            IN_CURRENCY.search(text)
+            or any(map(_is_unknown, [*HEADED.findall(text), *PAID.findall(text)]))
+            for text in {*self.phrases(), *map(self._row_text, self._phrases)}
         ):
             return True
         return any(

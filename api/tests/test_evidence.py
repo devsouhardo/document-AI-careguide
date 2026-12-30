@@ -371,6 +371,9 @@ def test_amount_heads_the_quantities_only_before_a_price_and_a_total() -> None:
         # A marketplace, with the seller below.
         (*PAGE, ((0.1, "Sold by"), (0.3, "Acme"))),
         (*PAGE, ((0.1, "Items sold & shipped by Acme Ltd"),)),
+        # The logo is a picture, and this is the rest of an address.
+        (((0.1, "Address: 1 High Street"),), ((0.1, "Northwind Paper Co."),), *PAGE[1:]),
+        (((0.1, "Bill to"), (0.3, "Example Clinic")), (), *PAGE[:3], *PAGE[5:]),
         (((0.1, "Acme Invoice"),), (), ((0.1, "Northwind Paper Co."),), *PAGE[1:]),
     ],
 )

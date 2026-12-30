@@ -358,6 +358,10 @@ def test_two_readings_of_a_scan_prove_its_lines_too() -> None:
         ("Slip no: | A87", "needs_review", "confirmed"),
         ("Cashier: Ana Example", "confirmed", "confirmed"),
         ("Table no. 5", "confirmed", "confirmed"),
+        # Two lines that don't belong together.
+        ("Date 30 Mar 2026 / Cashier: Ana Example", "confirmed", "confirmed"),
+        ("Become a member / Visit our website", "confirmed", "confirmed"),
+        ("Keep your receipt / 3 items sold", "confirmed", "confirmed"),
         ("Store: Main Street", "confirmed", "confirmed"),
         ("RECEIPT", "confirmed", "confirmed"),
         # Neither is a number of the receipt.
@@ -388,13 +392,18 @@ def test_a_currency_that_is_nowhere_on_the_page_is_not_asked_about() -> None:
         ("Total(USD)", ""),
         ("TOTAL", "IQD"),
         ("TOTAL (KSh)", ""),
+        ("TOTAL (K.Sh.)", ""),
+        ("Subtotal (KSh)", ""),
         ("TOTAL", "R"),
     ):
         other = (*plain[:-1], ((0.3, label), (0.65, sign), (0.7, "28.50")))
         assert read(other, currency=None).currency.status == "needs_review", (label, sign)
-    for text in ("All prices in Bds", "Rupees twenty eight only", "Amount TZS"):
+    for text in ("All prices in Bds", "Rupees twenty eight only", "Amount TZS", "CASH KSh 30.00"):
         found = read((*plain, ((0.3, text),)), currency=None)
         assert found.currency.status == "needs_review", text
+    for text in ("Prices may vary", "Cash tendered 30.00", "VISA 28.50", "Total due 28.50"):
+        found = read((*plain, ((0.3, text),)), currency=None)
+        assert found.currency.status == "confirmed", text
 
 
 def test_a_scan_with_a_value_that_ocr_did_not_find_proves_nothing() -> None:

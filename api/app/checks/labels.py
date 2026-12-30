@@ -91,7 +91,8 @@ OTHERS = (
     r"date (?:due|shipped|ordered|paid|of (?:supply|delivery|service|order|birth))",
     r"valid until|period|billing period|service period|terms|payment terms|date of supply",
     rf"(?:p ?o|purchase order|order|customer|client|account|acct|delivery note|contract|project|"
-    rf"quote|quotation|job|tracking|member|table|terminal|store|supplier|vendor)(?: {_NUMBER})",
+    rf"quote|quotation|job|tracking|member|merchant|table|terminal|store|"
+    rf"supplier|vendor)(?: {_NUMBER})",
     r"(?:your|customer|client|payment|bank) (?:ref|reference|order)|p ?o|purchase order",
     rf"(?:{_TAX}|company|registration|reg|sales tax|business)(?: reg(?:istration)?)? {_NUMBER}",
     rf"{_TAX} (?:rate|percent|code|base)|tax id|ein|abn|iban|bic|swift|sort code|phone|tel|fax",

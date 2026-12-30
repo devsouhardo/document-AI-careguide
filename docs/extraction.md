@@ -58,7 +58,7 @@ A value that stands somewhere on the page proves little: a due date is there too
 
 - When a value stands in several places, one with a fitting label is enough.
 - A date, number or sum that two invoices on one page both claim fails `position` in both.
-- A currency is also confirmed by an amount beside it. When none stands anywhere on the page, and no unknown letters beside its sums, none is missing.
+- A currency is also confirmed by an amount beside it. When none stands anywhere on the page, and no unknown letters beside its sums and payments or in their labels, none is missing.
 - **A receipt often has no number and no customer**, so a missing one is asked about only when the page has a label for it, a label we don't know with a full name behind it, such as `Holder: Ana Example`, or a long number that no label directly before it explains. A receipt is a page that doesn't call itself an invoice, nor a `Rechnung`, `Facture` or the like. A customer's name without any label can be missed this way.
 - `Balance due` can be what is left after a payment, so only the sums can confirm it as the total.
 - `Amount` heads the quantities when a price and another column of amounts come after it.
@@ -68,7 +68,7 @@ The labels are in [`labels.py`](../api/app/checks/labels.py), in English only. W
 
 ### A supplier without a label
 
-A letterhead says nothing about whose name it is. It is confirmed when the whole name was read [exactly as printed](corrections.md#the-same-supplier-on-several-invoices), is the first name on the page, stands alone on its row above every line and sum, and one of these holds:
+A letterhead says nothing about whose name it is. It is confirmed when the whole name was read [exactly as printed](corrections.md#the-same-supplier-on-several-invoices), is the first name on the page, also above the customer, stands alone on its row above every line and sum, and one of these holds:
 
 - The page's own label says who the customer is, and that is another name.
 - It is a receipt without a customer.

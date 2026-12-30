@@ -36,9 +36,10 @@ ONLY_TITLE = re.compile(
 NAMED = re.compile(
     r"\b(?:sold|shipped|fulfilled|issued|billed)(?: [\w&/]+){0,3} by\b"
     r"|\b(?:seller|vendor|merchant|supplier)\b(?! (?:copy|id|no|number|code)\b)"
-    r"|\bremit to\b|\b(?:bill|invoice) from\b",
+    r"|\b(?:remit|pay|payable) to\b|\bpayee\b|\bon behalf of\b|\b(?:bill|invoice) from\b",
     re.IGNORECASE,
 )
+CONTACT = re.compile(r"\b(?:address|location|tel|phone|fax|e?-?mail|web(?:site)?)\b", re.IGNORECASE)
 # An address or a phone number can stand below a logo, which is a picture.
 NO_NAME = re.compile(r"\d+ |.*(?:@|www\.|https?:| \d+$|\d{3}\W+\d{3})", re.IGNORECASE)
 # Two lines of one name are printed in the same size. Boxes of words are a little less exact.
@@ -65,7 +66,7 @@ def by_place(page: Evidence, invoice: Invoice) -> Invoice:
     # The whole page, because a label can stand outside of what was read for this invoice.
     page = Evidence(page.places)
     if any("supplier" in labels.meanings(one.text) for one in page.known) or any(
-        NAMED.search(text) for text in page.phrases()
+        _names_another(text, supplier) for text in page.phrases()
     ):
         # The first name can be a marketplace or a brand.
         return invoice
@@ -81,6 +82,10 @@ def by_place(page: Evidence, invoice: Invoice) -> Invoice:
     ):
         # Two rows may be two names.
         return invoice
+    customer = _box(invoice.customer)
+    if customer and customer.bottom <= box.top:
+        # Below the customer's name comes the rest of the address.
+        return invoice
     lines = invoice.line_items if isinstance(invoice.line_items, tuple) else ()
     amounts: list[Any] = [invoice.subtotal, invoice.tax, invoice.total]
     amounts += [value for line in lines for value in (line.description, line.amount)]
@@ -95,7 +100,7 @@ def by_place(page: Evidence, invoice: Invoice) -> Invoice:
 
 def after_joining(invoice: Invoice, texts: Sequence[str]) -> Invoice:
     """Take back what one page proved when the others don't agree with it."""
-    is_named = any(NAMED.search(text) for text in texts)
+    is_named = any(_names_another(text, invoice.supplier) for text in texts)
     if is_certain(invoice.supplier) and _has_other_customer(invoice) and not is_named:
         return invoice
     checks = getattr(invoice.supplier, "checks", ())
@@ -105,12 +110,19 @@ def after_joining(invoice: Invoice, texts: Sequence[str]) -> Invoice:
     )
 
 
+def _names_another(text: str, supplier: Any) -> bool:
+    """Whether this says who sold it or is paid, and that isn't this supplier."""
+    name = _letters(getattr(supplier, "value", ""))
+    return any(not _letters(text[one.end() :]).startswith(name) for one in NAMED.finditer(text))
+
+
+def _letters(text: Any) -> str:
+    return "".join(filter(str.isalnum, str(text or "").casefold()))
+
+
 def _has_other_customer(invoice: Invoice) -> bool:
     """Whether it is certain that the customer is somebody else, or that none is printed."""
-    names = [
-        "".join(filter(str.isalnum, str(getattr(one, "value", "")).casefold()))
-        for one in (invoice.supplier, invoice.customer)
-    ]
+    names = [_letters(getattr(one, "value", "")) for one in (invoice.supplier, invoice.customer)]
     # `Example Clinic` and `Example Clinic Ltd` are one.
     is_same = bool(names[1]) and (names[0] in names[1] or names[1] in names[0])
     return invoice.customer.status == "confirmed" and not is_same
@@ -129,12 +141,12 @@ def _other_name(page: Evidence, invoice: Invoice, box: Box) -> bool:
         sum(map(str.isalpha, word.text)) > 1
         and page.places.drop(box, word.box) <= (box.bottom - box.top) / 2
         and not any(word is one for one in known)
-        and not _is_explained(page, word.box)
+        and not _is_explained(page, word.box, box)
         for word in page.places.words
     )
 
 
-def _is_explained(page: Evidence, box: Box) -> bool:
+def _is_explained(page: Evidence, box: Box, name: Box) -> bool:
     """Whether these words are a title, a date, or have a label directly before them. A label
     further away in the row says nothing about them, and neither does `Invoice` before a name."""
     phrase = page.phrase(box)
@@ -148,6 +160,8 @@ def _is_explained(page: Evidence, box: Box) -> bool:
         label.box.left <= box.left
         and overlap(label.box, phrase.box)
         and not ONLY_TITLE.fullmatch(label.text.rstrip(": "))
+        # Below an address or a phone number comes more of it, and no name.
+        and not (CONTACT.search(label.text) and box.bottom <= name.top)
         for label in page.known
     )
 
@@ -194,9 +208,13 @@ def _other_line(page: Evidence, box: Box) -> str | None:
     for text, line in page.lines_beside(box, WORD_GAP * height):
         size = line.bottom - line.top
         # `Date` or `Cashier: Ana` below a name begins with a label of its own.
-        is_name = not any(letter.isdigit() or letter == "@" for letter in text) and not (
-            labels.meanings(text) & {"invoice_number", "invoice_date"}
-            or labels.is_known(text.partition(":")[0] if ":" in text else "")
+        is_name = (
+            not ONLY_TITLE.fullmatch(text)
+            and not any(letter.isdigit() or letter == "@" for letter in text)
+            and not (
+                labels.meanings(text) & {"invoice_number", "invoice_date"}
+                or labels.is_known(text.partition(":")[0] if ":" in text else "")
+            )
         )
         if is_name and min(size, height) >= SAME_SIZE * max(size, height):
             return text
