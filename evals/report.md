@@ -10,6 +10,7 @@
 - **567 of 648 (88%), 76% to 97%** were sent to a person, most of them right: 461 of 567 (81%).
 - On photos of receipts, 1 of 15 (7%) of the totals were right.
 - **It asks far too often to save much work on files like these.** It would rather ask than be wrong, and that is what these numbers show: few silent errors, many questions.
+- **The checks ask less since that run.** On the 12 public tuning files, which we may study, 41 of 179 values now go to a person instead of 112, and none is wrong without a question. The unseen files haven't been read again, so the numbers here are from before.
 - **Amounts on the photos are the weakest part.** All of them that weren't right were flagged. The AI had copied text for them, and our own code didn't take it as an amount. The likely reason is [a rule](../docs/extraction.md#what-is-refused): `25.000` can be 25 or 25,000, so it stays unclear until other numbers on the receipt show which. Nobody looked at these files to confirm that.
 - **The third AI model never answered.** Google returned an error for all its requests that day. Pages that it should have read went to a person instead, as they would on the live site.
 
@@ -151,7 +152,7 @@ Their files are drawn by us or belong to the tuning set, so they say how the sys
 
 | Question | Result | Saved in |
 | --- | --- | --- |
-| Do the checks notice a mistake that we plant in a right reading? | 2,291 of 2,291 are noticed | [`planted/`](planted/REPORT.md) |
+| Do the checks notice a mistake that we plant in a right reading? | 2,391 of 2,400 are noticed | [`planted/`](planted/REPORT.md) |
 | Is a wrong grouping of the pages in a mixed file flagged? | 170 of 1,689 invoices were grouped wrongly, and 0 of those weren't flagged | [`grouping/`](grouping/README.md) |
 | Does comparing two files find what we changed? | 0 of 7,396 changes were missed. 4,387 were reported as certain and 1,429 as unsure. 1,580 couldn't be compared, because the other file has no such column, and the answer says so | [`comparisons/`](comparisons/REPORT.md) |
 | Does the search find what is meant? | By words and with filters 9 of 9 searches are right. By meaning all right ones are found, but 4 of 12 searches also show others | [`search/`](search/README.md) |

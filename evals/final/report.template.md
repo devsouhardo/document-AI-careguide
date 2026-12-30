@@ -6,6 +6,7 @@
 
 {short}
 - **It asks far too often to save much work on files like these.** It would rather ask than be wrong, and that is what these numbers show: few silent errors, many questions.
+- **The checks ask less since that run.** On the 12 public tuning files, which we may study, 41 of 179 values now go to a person instead of 112, and none is wrong without a question. The unseen files haven't been read again, so the numbers here are from before.
 - **Amounts on the photos are the weakest part.** All of them that weren't right were flagged. The AI had copied text for them, and our own code didn't take it as an amount. The likely reason is [a rule](../docs/extraction.md#what-is-refused): `25.000` can be 25 or 25,000, so it stays unclear until other numbers on the receipt show which. Nobody looked at these files to confirm that.
 - **The third AI model never answered.** Google returned an error for all its requests that day. Pages that it should have read went to a person instead, as they would on the live site.
 

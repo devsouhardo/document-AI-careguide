@@ -43,7 +43,7 @@ test("find the planted difference and open both sources", async ({ person, page 
 
   await person.step("the difference comes first among the unsure ones", async () => {
     await page.reload();
-    await expect(page.getByRole("heading", { name: /^Unsure \(4\)/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Unsure \(2\)/ })).toBeVisible();
     await expect(page.getByRole("article").first()).toHaveAccessibleName("CR-0077");
     await expect(total(page)).toContainText("372.60");
     await expect(total(page)).toContainText("327.60");
@@ -185,7 +185,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         for (const one of all) (one as HTMLDetailsElement).open = true;
       });
       await isUsable(page);
-      await page.getByRole("heading", { name: /^Nothing looks different/ }).scrollIntoViewIfNeeded();
+      await page.getByRole("heading", { name: "The same (2)" }).scrollIntoViewIfNeeded();
     });
   });
 }

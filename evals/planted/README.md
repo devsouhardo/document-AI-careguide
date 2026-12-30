@@ -28,7 +28,7 @@ At most two of a kind for each field on each page, and always the same ones. Of 
 
 ## What counts as noticed
 
-- **The changed value needs review.** This includes values that needed it before, such as most suppliers.
+- **The changed value needs review.** This includes values that needed it before.
 - **When an invoice or line is gone or added**, nothing is left there to carry a flag. Then the invoice on that page must have a failed check that it didn't have before.
 - A change is only counted when it makes a value wrong. `1.50` for `1.5` isn't a mistake.
 
@@ -44,8 +44,12 @@ The first run missed 126 of 2,817, some only because of how they were counted. T
 
 | Got through | Now |
 | --- | --- |
-| The AI and OCR misread the same digit of an invoice number or date | On a scan, both always go to review |
+| The AI and OCR misread the same digit of an invoice number or date | On a scan, both went to review every time. Now only when OCR is less than 95% sure, see below |
 | Both misread a subtotal by one cent | The one-cent allowance is gone where nothing was rounded |
 | A quantity left out under a heading that can also mean the amount | A number that stands in the line and wasn't read is flagged |
 | The date of another receipt on the same page | Two invoices on a page can't claim the same date, number or sum |
 | A number that isn't printed changed how `63.636` was understood | Only printed numbers say which decimal mark is used |
+
+## What gets through on purpose
+
+Until December 2026 an invoice number or date on a scan always went to a person. Most of those questions were about right values, so now two readings that agree are enough when OCR is at least 95% sure. A digit that both misread gets through then, and the report shows how many of the planted ones do. The plant keeps OCR as sure of the wrong digit as it was of the right one, which is the worst case.

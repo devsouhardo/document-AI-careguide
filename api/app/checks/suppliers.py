@@ -8,9 +8,10 @@ space doesn't count: where a line ends is the page's layout, and no part of the 
 
 from typing import Any
 
+from app.checks import labels
 from app.checks.evidence import WORD_GAP, Evidence, gap
 from app.extraction import values
-from app.schema.result import Box, Check, PagePlace, PrintedValue
+from app.schema.result import Box, Check, Invoice, PagePlace, PrintedValue
 
 NAME = "as_printed"
 # Two lines of one name are printed in the same size. Boxes of words are a little less exact.
@@ -25,6 +26,42 @@ def check(page: Evidence, printed: str, box: Box) -> Check:
     if other := _other_line(page, box):
         return _not_checked(f"The name may go on in the line {_quote(other)}")
     return Check(name=NAME, result="pass", confirms=False, detail=None)
+
+
+def by_place(page: Evidence, invoice: Invoice) -> Invoice:
+    """A supplier without a label, when nothing else on the page can be the supplier's name.
+
+    The whole name stands above every amount. Either the page says who the customer is, and that is
+    somebody else. Or it is a receipt, which names no customer, and its first line is the shop."""
+    supplier, customer = invoice.supplier, invoice.customer
+    box = getattr(getattr(supplier, "place", None), "box", None)
+    if not box or not asked_once(supplier):
+        return invoice
+    if page.is_apart(page.places.within(box)):
+        # Two rows may be two names.
+        return invoice
+    lines = invoice.line_items if isinstance(invoice.line_items, tuple) else ()
+    amounts: list[Any] = [invoice.subtotal, invoice.tax, invoice.total]
+    amounts += [value for line in lines for value in (line.description, line.amount)]
+    if any(
+        place.box.top < box.bottom
+        for value in amounts
+        if isinstance(place := getattr(value, "place", None), PagePlace) and place.box
+    ):
+        return invoice
+    if isinstance(customer, PrintedValue):
+        if customer.status != "confirmed" or customer.value == getattr(supplier, "value", None):
+            return invoice
+        detail = "The page names the customer, and this is the other name"
+    elif customer.status == "confirmed" and all(
+        word.box.bottom > box.top for word in page.places.words
+    ):
+        detail = "It is the first line of a receipt"
+    else:
+        return invoice
+    note = Check(name="layout", result="pass", confirms=True, detail=detail)
+    named = supplier.model_copy(update={"checks": (*supplier.checks, note)})
+    return invoice.model_copy(update={"supplier": named})
 
 
 def repeats(page: Evidence, printed: str, box: Box) -> bool:
@@ -63,7 +100,10 @@ def _other_line(page: Evidence, box: Box) -> str | None:
     height = max((word.box.bottom - word.box.top for word in here), default=0.0)
     for text, line in page.lines_beside(box, WORD_GAP * height):
         size = line.bottom - line.top
-        is_name = not any(letter.isdigit() or letter == "@" for letter in text)
+        # `Date` or `Invoice` below a name is a label of its own.
+        is_name = not any(letter.isdigit() or letter == "@" for letter in text) and not (
+            labels.meanings(text) & {"invoice_number", "invoice_date"}
+        )
         if is_name and min(size, height) >= SAME_SIZE * max(size, height):
             return text
     return None

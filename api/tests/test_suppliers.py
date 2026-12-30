@@ -437,27 +437,22 @@ def test_a_covered_one_never_outlives_the_answer(db: Connection, document: UUID)
 
 
 @pytest.mark.parametrize(
-    ("name", "suppliers_open", "names", "after"),
-    [("mixed-10.pdf", 9, 5, 9), ("mixed-15.pdf", 11, 4, 14)],
+    ("name", "suppliers_open", "after"), [("mixed-10.pdf", 1, 3), ("mixed-15.pdf", 0, 3)]
 )
-def test_the_mixed_files_ask_once_for_each_name(
-    db: Connection, document: UUID, name: str, suppliers_open: int, names: int, after: int
+def test_the_mixed_files_ask_about_few_suppliers(
+    db: Connection, document: UUID, name: str, suppliers_open: int, after: int
 ) -> None:
-    """With what the AI and OCR really said about these files. Before, every supplier was a
-    question of its own: 13 in all for mixed-10.pdf, and 21 for mixed-15.pdf."""
+    """With what the AI and OCR really said about these files, which print no label beside any
+    supplier. Before, each was asked about once for each name: 5 and 4 questions."""
     (file,) = [one for one in every_file() if one.file == f"fixtures/{name}"]
     (result,) = results_of(read_saved([file])).values()
     read(db, document, result)
 
     assert len(open_suppliers(document)) == suppliers_open
     assert waiting(document) == after
-    same: dict[str, list[dict[str, Any]]] = {}
-    for one in invoices(document):
-        same.setdefault(one["supplier"]["value"], []).append(one)
-    for group_of_one_name in same.values():
-        accept(document, *group_of_one_name)
-    assert len(same) == names
-    assert waiting(document) == after - names
+    for at in open_suppliers(document):
+        accept(document, invoices(document)[at])
+    assert waiting(document) == after - suppliers_open
     # With every answer in it, no wrong value looks right. Every settled name is the one printed.
     settled = results.load(db, document)
     assert all(one.supplier.status == "confirmed" for one in settled.invoices)

@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from app.checks import labels
+from app.checks import labels, sums
 from app.checks.sums import Sum
 from app.extraction.interpret import interpret, read_page
 from app.extraction.reply import PageReply
@@ -109,9 +109,10 @@ def test_a_right_reading_is_confirmed_where_it_has_a_label() -> None:
 
     for name in HEADER:
         value = getattr(invoice, name)
-        assert value.status == ("needs_review" if name == "supplier" else "confirmed"), name
-    # Its name stands alone at the top, so nothing says whose it is.
+        assert value.status == "confirmed", name
+    # Its name has no label. It is the supplier's because the customer is named elsewhere.
     assert result_of(invoice.supplier) == "not_checked"
+    assert problem(invoice.supplier, "layout") is None
     assert isinstance(invoice.line_items, tuple)
     for line in invoice.line_items:
         assert {getattr(line, name).status for name in LINE} == {"confirmed"}
@@ -286,3 +287,59 @@ def test_a_currency_is_confirmed_by_the_amount_beside_it() -> None:
 )
 def test_labels_added_after_they_were_flagged(field: str, label: str) -> None:
     assert labels.fit(field, label) == "yes"
+
+
+# --- What is no question any more ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("paid", "status"), [(None, "confirmed"), ("50.00", "needs_review")])
+def test_a_balance_is_the_total_when_nothing_was_paid(paid: str | None, status: str) -> None:
+    page = (
+        *without("Total", "1,250.00", "Balance due", "1,400.00"),
+        ((0.6, "Paid"), (0.8, paid)) if paid else (),
+        ((0.6, "Balance due"), (0.8, "1,250.00")),
+    )
+    assert read(page).total.status == status
+
+
+def test_a_table_by_tax_rate_is_no_doubt_when_the_sums_come_out() -> None:
+    page = (*PAGE, ((0.1, "VAT amount"), (0.3, "40.00")), ((0.1, "Total"), (0.3, "1,160.00")))
+    found = sums.check(read(page))
+    assert found.tax.status == found.total.status == "confirmed"
+
+    # Two taxes that only together make the total are each a part of the tax.
+    parts = (*without("90.00"), ((0.6, "VAT"), (0.8, "50.00")), ((0.6, "GST"), (0.8, "40.00")))
+    (one,) = read_page(copied(ROWS, None, RIGHT | {"tax": "50.00"}), printed(parts), 1)
+    assert sums.check(one.invoice, one.extras).tax.status == "needs_review"
+
+    # Without the subtotal, nothing says which of them it is.
+    again = sums.check_again(found.model_copy(update={"subtotal": read(subtotal=None).subtotal}))
+    assert again.tax.status == again.total.status == "needs_review"
+
+
+def test_amount_heads_the_quantities_only_before_a_price_and_a_total() -> None:
+    columns = {"Qty": "Amount", "Unit price": "Price", "Amount": "Total"}
+    page = tuple(tuple((at, columns.get(text, text)) for at, text in row) for row in PAGE)
+    found = read(page)
+    assert isinstance(found.line_items, tuple)
+    assert {line.quantity.status for line in found.line_items} == {"confirmed"}
+
+    # Read the other way round, the numbers still make each other. The columns don't fit.
+    turned = read(page, rows=(("Copy paper", "840.00", "42.00", "20"), ROWS[1]))
+    assert isinstance(turned.line_items, tuple)
+    assert problem(turned.line_items[0].quantity)
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        # Nobody says who the customer is, so it could be either name.
+        without("Bill to"),
+        # A letterhead doesn't stand below the lines.
+        (*without("Northwind Paper Co."), ((0.1, "Northwind Paper Co."),)),
+        # Another part of the name may follow.
+        (((0.1, "Northwind Paper Co."),), ((0.1, "Holdings"),), *PAGE[1:]),
+    ],
+)
+def test_a_supplier_that_its_place_does_not_prove_is_asked_about(page: tuple[Row, ...]) -> None:
+    assert read(page).supplier.status == "needs_review"

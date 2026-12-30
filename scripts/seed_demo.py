@@ -3,7 +3,7 @@
     make demo-snapshot
 
 It runs the whole local system over three drawn files, with the replies saved in `evals/runs`, and
-answers some of the questions. Run it again after a change that reads files differently.
+answers the questions about two of them. Run it again after a change that reads files differently.
 """
 
 import hashlib
@@ -28,8 +28,6 @@ FILES = (
     ("supplier-invoices.pdf", "sample.pdf"),
     ("mixed-15-pages.pdf", "mixed-15.pdf"),
 )
-# How many invoices of the last file somebody has checked already.
-CHECKED = 3
 
 
 def main() -> None:
@@ -103,10 +101,9 @@ def _read_and_answer() -> None:
         ask("POST", f"/documents/{begun['id']}/complete")
         worker.run()
         ids.append(begun["id"])
-    sheet, invoices, mixed = ids
+    sheet, invoices, _ = ids
     for file in (sheet, invoices):
         _accept(ask, file)
-    _accept(ask, mixed, CHECKED)
     ask("POST", "/comparisons", {"left_document_id": invoices, "right_document_id": sheet})
     # Changed values may need another vector.
     worker.run()
@@ -115,10 +112,10 @@ def _read_and_answer() -> None:
         print(f"{now['filename']}: {now['status']}, {now['to_review']} questions")
 
 
-def _accept(ask: Any, file: str, most: int | None = None) -> None:
-    """Say that what was read from the first invoices is right."""
+def _accept(ask: Any, file: str) -> None:
+    """Say that everything that was read is right."""
     found = ask("GET", f"/documents/{file}/results")["invoices"]
-    for invoice in found[:most]:
+    for invoice in found:
         while asked := _first_open(invoice):
             field, line = asked
             change = {

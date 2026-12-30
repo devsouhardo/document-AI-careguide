@@ -12,7 +12,7 @@ from functools import cached_property
 from itertools import pairwise
 from typing import Any
 
-from app.checks import labels
+from app.checks import labels, required
 from app.checks.sums import Sum
 from app.extraction import values
 from app.extraction.places import EDGES, Places, around, overlap
@@ -27,6 +27,9 @@ LONGEST = 6
 # Only for these does a missing label say that the value is missing too. A supplier, a customer
 # or a number is often printed without one.
 ALWAYS_LABELLED = ("subtotal", "tax")
+# On a receipt, a missing one of these is normal and no question.
+ONLY_ON_INVOICES = ("invoice_number", "customer")
+CURRENCY = re.compile(r"[$€£¥₹₩₺₫฿]")
 ONLY_LINES = {"description", "quantity", "unit_price"}
 
 type Convert = Callable[[str], Any]
@@ -85,11 +88,17 @@ class Evidence:
             )
         return Found(box, label or claimed, tuple(checks))
 
-    def absent(self, field: str, convert: Convert) -> Check:
-        """Whether the page agrees that a value isn't printed."""
+    def absent(self, field: str, convert: Convert, elsewhere: bool = False) -> Check:
+        """Whether the page agrees that a value isn't printed. `elsewhere` says that another
+        invoice on the page has one, which could be this one's."""
         if found := self._values(field, convert):
             label, _, shown = found[0]
             return _fail("label_absent", f"The page has {_short(shown)} beside {_quote(label)}")
+        if field == "currency" and not any(_has_currency(word.text) for word in self._words):
+            return _pass("label_absent", "The page shows no currency")
+        is_normal = field in ONLY_ON_INVOICES and self._is_receipt and not elsewhere
+        if is_normal and not self._may_show(field):
+            return _pass("label_absent", "A receipt often has none, and nothing here looks like it")
         if field not in ALWAYS_LABELLED:
             return _not_checked("label_absent", "It could be printed without a label")
         if named := [one for one in self.known if labels.fit(field, one.text) == "yes"]:
@@ -97,6 +106,26 @@ class Evidence:
                 "label_absent", f"The page has the label {_quote(named[0].text)}, but no value"
             )
         return _pass("label_absent", "The page has no label for it")
+
+    @cached_property
+    def _is_receipt(self) -> bool:
+        """Nothing on the whole page says that it is an invoice."""
+        return not required.SAYS_INVOICE.search(_text(self.places.words))
+
+    def _may_show(self, field: str) -> bool:
+        """Whether something could be this value: a label for it, or a long number that no other
+        label explains."""
+        if any(field in labels.meanings(one.text) for one in self.known):
+            return True
+        return field == "invoice_number" and any(
+            sum(letter.isdigit() for letter in word.text) >= 4
+            and not _is_plain(word.text)
+            and not any(
+                one.box.right <= word.box.left and self.places.same_row(word.box, one.box)
+                for one in self.known
+            )
+            for word in self._words
+        )
 
     def extras(self, convert: Convert, tax: str | None, lines: Sequence[Box]) -> tuple[Sum, ...]:
         """Charges, discounts and further taxes. `Delivery` as a line of its own isn't one."""
@@ -121,7 +150,9 @@ class Evidence:
         known = [one for one in (left, above) if one and labels.is_known(one.text)]
         for one in known:
             in_table = one is above and self.is_heading(one) and field not in ONLY_LINES
-            if in_table or labels.fit(field, one.text) != "yes":
+            if in_table or not (
+                labels.fit(field, one.text) == "yes" or self._is_only_total(field, one)
+            ):
                 where = "under the column heading" if in_table else "beside"
                 return one.text, _fail(
                     "label", f"It stands {where} {_quote(one.text)}, which is something else"
@@ -135,6 +166,15 @@ class Evidence:
                     "label", f"{_quote(other.text)} isn't a label we know for this value"
                 )
         return None, _not_checked("label", "There is no label beside this value")
+
+    def _is_only_total(self, field: str, label: Label) -> bool:
+        """`Balance due` is the total, unless the page also has a total, or something was paid."""
+        if field != "total" or labels.tidy(label.text) != "balance due":
+            return False
+        others = [one for one in self.known if one.box != label.box]
+        return not any(
+            "total" in labels.meanings(one.text) or labels.is_paid(one.text) for one in others
+        )
 
     def _currency(
         self, printed: str, options: Sequence[Box], usual: Box | None, claimed: str | None
@@ -182,7 +222,9 @@ class Evidence:
             heading = self.heading(box)
             if heading is None:
                 check = _not_checked("label", "There is no column heading above this value")
-            elif (fits := labels.fit(field, heading.text)) == "yes":
+            elif (fits := labels.fit(field, heading.text)) == "yes" or (
+                field == "quantity" and self._heads_quantities(box, heading)
+            ):
                 check = _pass("label")
             elif fits == "no":
                 check = _fail(
@@ -194,6 +236,22 @@ class Evidence:
         order = ("pass", "fail", "not_checked")
         box, label, check = min(judged, key=lambda one: order.index(one[2].result))
         return Found(box, label, (self._position(printed, box), check))
+
+    def _heads_quantities(self, box: Box, heading: Label) -> bool:
+        """`Amount` stands above the quantities in a table such as `Amount, Product, Price, Total`,
+        where the price and another column of amounts come after it."""
+        table = self._table(box) or ()
+        after = [one for one in table if one.box.left > heading.box.right]
+        prices = [one for one in after if "unit_price" in labels.meanings(one.text)]
+        return (
+            labels.tidy(heading.text) == "amount"
+            and not any(labels.fit("quantity", one.text) == "yes" for one in table)
+            and any(
+                "amount" in labels.meanings(one.text) and one.box.left > price.box.right
+                for one in after
+                for price in prices
+            )
+        )
 
     def absent_cell(self, field: str, row: Box | None, used: Sequence[str] = ()) -> Check:
         """Whether the line really has nothing in this column. `used` is what was read from it."""
@@ -215,7 +273,12 @@ class Evidence:
             if told and field != "description" and is_number(word.text) and "%" not in word.text:
                 if not any(word.text.strip(EDGES) in text for text in used):
                     return _fail("label_absent", f"The line also shows {_short(word.text)}")
-        unknown = [one for one in table if not labels.is_known(one.text)]
+        # `Training Date` says enough about what stands below it.
+        unknown = [
+            one
+            for one in table
+            if not labels.is_known(one.text) and not labels.tidy(one.text).endswith(" date")
+        ]
         if not fitting and unknown:
             return _not_checked(
                 "label_absent", f"{_quote(unknown[0].text)} isn't a column heading we know"
@@ -534,6 +597,19 @@ def gap(one: Box, other: Box) -> float:
 def _ends(text: str) -> bool:
     """Whether a new label can begin after this word."""
     return text.endswith((":", "|", ";")) or _has_digit(text)
+
+
+def _has_currency(text: str) -> bool:
+    letters = re.sub(r"[\d.,'()\-:/]", "", text).upper()
+    return bool(CURRENCY.search(text)) or letters in {*values.CODES, *values.SIGNS, "KR", "RS"}
+
+
+def _is_plain(text: str) -> bool:
+    """An amount, a date, a year or a time, which no invoice number looks like."""
+    core = text.strip(EDGES + "-")
+    if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?|\d+[.,]\d{2}|(?:19|20)\d{2}", core):
+        return True
+    return ":" in text.strip(":") or _try(values.day, text.strip(",;")) is not None
 
 
 def _starts_value(text: str) -> bool:

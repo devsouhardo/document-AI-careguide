@@ -35,15 +35,15 @@ What the [layout of a receipt](extraction.md#lines-without-column-headings) prov
 
 | Changed | No longer confirmed by the layout |
 | --- | --- |
-| Any value of a line, the subtotal, the tax or the total | Every value of the lines, and a missing invoice number or customer |
-| The supplier, customer, number or date | A missing invoice number or customer |
-| The currency | Nothing. The sign was read, and only its meaning was missing |
+| Any value of a line, the subtotal, the tax or the total | Every value of the lines |
+| The customer | A supplier without a label |
+| Anything else | Nothing |
 
 Accepting a value changes nothing here, and what a person decided stays decided.
 
 ## The same supplier on several invoices
 
-A supplier in a letterhead has no label, so nothing confirms it. `POST /documents/{id}/accept-supplier` accepts it on several invoices of the file with one answer:
+A supplier in a letterhead has no label, and [its place](extraction.md#a-supplier-without-a-label) doesn't always confirm it. `POST /documents/{id}/accept-supplier` accepts it on several invoices of the file with one answer:
 
 ```json
 {"invoices": [{"id": "…", "revision": 3}, {"id": "…", "revision": 1}]}

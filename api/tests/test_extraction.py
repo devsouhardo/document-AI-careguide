@@ -289,6 +289,34 @@ def test_dates(text: str, day: date) -> None:
     assert values.day(text) == day
 
 
+@pytest.mark.parametrize(
+    ("texts", "page", "mark"),
+    [
+        (["25.000", "38.000", "63.000"], ["TOTAL"], ","),
+        (["10,000", "0", "43,000"], ["TOTAL"], "."),
+        # Too little to go by, or numbers that contradict each other.
+        (["63.000"], [], None),
+        (["25.000", "38,000"], [], None),
+        (["25.000", "38.000", "1.50"], [], None),
+        # A dinar has a thousand fils.
+        (["3.250", "6.500"], ["Total", "KWD"], None),
+    ],
+)
+def test_money_without_decimals(texts: list[str], page: list[str], mark: str | None) -> None:
+    assert values.money_mark(texts, page) == mark
+
+
+@pytest.mark.parametrize(("text", "value"), [("20 H87", "20"), ("1,5 kg", "1.5"), ("3", "3")])
+def test_a_quantity_can_have_its_unit_behind_it(text: str, value: str) -> None:
+    assert values.quantity(text) == Decimal(value)
+
+
+@pytest.mark.parametrize("text", ["2 x 6", "5k", "1.234 kg", "H87"])
+def test_unclear_quantities(text: str) -> None:
+    with pytest.raises(values.Unclear):
+        values.quantity(text)
+
+
 @pytest.mark.parametrize("text", ["03/04/2026", "31/02/2026", "March 2026", "14 Foo 2026", ""])
 def test_unclear_dates(text: str) -> None:
     with pytest.raises(values.Unclear):

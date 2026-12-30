@@ -730,7 +730,8 @@ def test_a_pdf_and_a_spreadsheet_from_file_to_answer(reads: Callable[..., UUID])
     # The sheet's own sum gives it away, so nobody has confirmed it yet.
     assert first["invoices"][2]["status"] == "unsure"
     assert "345.00 + 27.60 is 372.60, not 327.6" in total["why"]
-    assert first["counts"]["matched"] == 0
+    # The checks alone confirmed the two that are the same.
+    assert first["counts"]["matched"] == 2
 
     approve(pdf)
     approve(sheet)

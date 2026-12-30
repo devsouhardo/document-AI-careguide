@@ -50,7 +50,11 @@ def check_again(invoice: Invoice) -> Invoice:
     def cleared(value: Any) -> Any:
         if not isinstance(value, PrintedValue | EmptyValue):
             return value
-        others = tuple(one for one in value.checks if one.name not in NAMES)
+        others = tuple(
+            one.model_copy(update={"result": "fail"}) if one.name == "one_value" else one
+            for one in value.checks
+            if one.name not in NAMES
+        )
         return value.model_copy(update={"checks": others})
 
     update: dict[str, Any] = {
@@ -144,6 +148,10 @@ def _total(invoice: Invoice, changes: Sequence[Decimal]) -> Invoice:
         return invoice.model_copy(update={"total": _with(invoice.total, note)})
     if _any_near(subtotal + (tax or 0), changes, total):
         note = _pass("total_adds_up")
+        # With a further tax as a charge, each of the two would be only a part of the tax.
+        if tax and _near(subtotal + tax, total):
+            whole = invoice.model_copy(update={"total": _with(invoice.total, note)})
+            return _without_rivals(whole)
     elif tax and _any_near(subtotal, changes, total):
         # Prices with tax. But a subtotal read as the total looks the same, so it proves nothing.
         note = _pass("total_adds_up", "It adds up if the tax is already in the subtotal", False)
@@ -155,6 +163,27 @@ def _total(invoice: Invoice, changes: Sequence[Decimal]) -> Invoice:
         note = _fail("total_adds_up", f"{says} {invoice.total.printed}")
         return _noted(invoice, dict.fromkeys(names, note))
     return invoice.model_copy(update={"total": _with(invoice.total, note)})
+
+
+def _without_rivals(invoice: Invoice) -> Invoice:
+    """Another number with a fitting label is no doubt when these three make each other: a table
+    by tax rate has a `Total` and a `VAT amount` of its own."""
+    return invoice.model_copy(
+        update={
+            name: value.model_copy(
+                update={
+                    "checks": tuple(
+                        one.model_copy(update={"result": "not_checked"})
+                        if one.name == "one_value"
+                        else one
+                        for one in value.checks
+                    )
+                }
+            )
+            for name in ("subtotal", "tax", "total")
+            if isinstance(value := getattr(invoice, name), PrintedValue)
+        }
+    )
 
 
 # --- Small parts -------------------------------------------------------------------------------

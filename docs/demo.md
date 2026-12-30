@@ -6,7 +6,7 @@ Anyone can press "Open the demo" on the [live site](https://careguide.snuggycat.
 
 | File | State |
 | --- | --- |
-| `mixed-15-pages.pdf` | Read, and partly checked: 3 invoices are done and 14 questions are open. It is at the top of the list |
+| `mixed-15-pages.pdf` | Read, and 3 questions are open. It is at the top of the list |
 | `supplier-invoices.pdf` | Read and checked |
 | `ledger.xlsx` | The same invoices as a spreadsheet, checked. One total differs, and comparing the two finds it |
 

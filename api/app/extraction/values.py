@@ -61,6 +61,38 @@ def decimal_mark(texts: Iterable[str]) -> Mark | None:
     return marks.pop() if len(marks) == 1 else None
 
 
+GROUPS = re.compile(r"[1-9]\d{0,2}(?:([.,])\d{3})")
+# Their coins are thousandths, so `3.250` can be a price.
+THOUSANDTHS = re.compile(r"BHD|IQD|JOD|KWD|LYD|OMR|TND|BD|JD|KD|DT|FILS", re.IGNORECASE)
+
+
+def money_mark(texts: Iterable[str], page: Iterable[str]) -> Mark | None:
+    """The decimal mark of a receipt that prints no decimals, such as `38.000` and `63.000`.
+
+    Money has two decimals or none, so when its amounts all end in three digits, those are
+    thousands. One amount alone is too little to see that, and quantities can have three decimals.
+    """
+    numbers = [number[1] for text in texts if (number := _digits(text))]
+    if any(len(_readings(one)) == 1 for one in numbers):
+        return None
+    signs = [found[1] for one in numbers if (found := GROUPS.fullmatch(one))]
+    if len(signs) < 2 or len(set(signs)) != 1:
+        return None
+    if any(THOUSANDTHS.fullmatch(re.sub(r"[^A-Za-z]", "", word)) for word in page):
+        return None
+    return "," if signs[0] == "." else "."
+
+
+UNIT = re.compile(r"(.*\d)\s+[A-Za-z][A-Za-z0-9]{0,9}\.?")
+
+
+def quantity(text: str, mark: Mark | None = None) -> Decimal:
+    """A number that may have its unit behind it, such as `20 H87` or `3 pcs`."""
+    plain = text.strip()
+    found = UNIT.fullmatch(plain)
+    return amount(found[1] if found else plain, mark)
+
+
 def amount(text: str, mark: Mark | None = None) -> Decimal:
     """`1.234` is 1,234 or 1.234. Only the document's other numbers can say which."""
     number = _digits(text)

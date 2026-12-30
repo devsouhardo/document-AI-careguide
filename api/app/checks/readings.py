@@ -11,8 +11,9 @@ from app.schema.result import Check
 NAME = "two_readings"
 # Below this, OCR is wrong often enough that agreeing with it proves little.
 LEAST_SURE = 0.8
-# Sums prove the digits of an amount. Nothing on the page proves the digits of these, and both
-# readings can make the same mistake. So on a scan they always go to a person.
+# Sums prove the digits of an amount. Nothing on the page proves the digits of these, so on a scan
+# they need two readings that agree, and OCR must be surer than elsewhere.
+CERTAIN = 0.95
 UNPROVEN = ("invoice_number", "invoice_date")
 
 
@@ -25,8 +26,11 @@ def agree(printed: str, words: Sequence[Word]) -> Check:
     return Check(name=NAME, result="pass", confirms=False, detail=None)
 
 
-def unproven(checks: Iterable[Check]) -> tuple[Check, ...]:
-    """A label shows that this is the right place. It doesn't show that the digits are right."""
+def proven(checks: Iterable[Check], words: Sequence[Word]) -> tuple[Check, ...]:
+    """A label shows that this is the right place. It doesn't show that the digits are right, so
+    it only counts when OCR is certain of them. `agree` compares them with what the AI read."""
+    if words and all((word.confidence or 0.0) >= CERTAIN for word in words):
+        return tuple(checks)
     return tuple(check.model_copy(update={"confirms": False}) for check in checks)
 
 

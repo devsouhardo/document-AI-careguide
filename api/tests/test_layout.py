@@ -77,10 +77,11 @@ def test_a_receipt_that_is_accounted_for_confirms_its_lines() -> None:
 
     for field in ("description", "quantity", "unit_price"):
         assert confirmed(found, field) == {True}, field
-    # Every word on the page is something else.
+    # A receipt often has none of these, and its first line is the shop.
     assert found.invoice_number.status == found.customer.status == "confirmed"
-    # Whose name it is, and which dollar, a person must still say.
-    assert found.supplier.status == found.currency.status == "needs_review"
+    assert found.supplier.status == "confirmed"
+    # Which dollar it is, a person must still say.
+    assert found.currency.status == "needs_review"
 
 
 def test_a_number_that_nothing_explains_is_not_a_quantity() -> None:
@@ -122,7 +123,6 @@ def test_something_left_over_proves_nothing(page: Page, why: str) -> None:
     result, detail = layout(lines(found)[0].unit_price)
     assert result == "not_checked"
     assert why in (detail or "")
-    assert found.customer.status == "needs_review"
 
 
 def test_lines_that_do_not_make_the_total_are_not_proven() -> None:
@@ -170,11 +170,9 @@ def test_a_word_that_is_also_a_currency_is_not_a_mark() -> None:
     assert confirmed(found, "description") == {False}
 
 
-def test_a_name_copied_from_two_rows_leaves_the_customer_open() -> None:
+def test_a_name_copied_from_two_rows_is_asked_about() -> None:
     page = (SHOP[0], ((0.3, "Ana Example"),), *SHOP[1:], *rows(), *END)
-    found = read(page, supplier="Corner Cafe Ana Example")
-
-    assert found.invoice_number.status == found.customer.status == "needs_review"
+    assert read(page, supplier="Corner Cafe Ana Example").supplier.status == "needs_review"
 
 
 def one_line(*between: Row, name: str = "Coffee", before: tuple[Row, ...] = ()) -> Page:
@@ -206,11 +204,9 @@ def test_a_line_alone_is_proven_when_the_sum_comes_next() -> None:
     }
 
 
-def test_two_names_far_apart_on_one_row_leave_the_customer_open() -> None:
+def test_two_names_far_apart_on_one_row_are_asked_about() -> None:
     page = (((0.3, "Corner Cafe"), (0.7, "Ana Example")), *SHOP[1:], *rows(), *END)
-    found = read(page, supplier="Corner Cafe Ana Example")
-
-    assert found.invoice_number.status == found.customer.status == "needs_review"
+    assert read(page, supplier="Corner Cafe Ana Example").supplier.status == "needs_review"
 
 
 def test_two_texts_far_apart_are_not_one_description() -> None:
@@ -297,7 +293,6 @@ def test_a_change_takes_back_what_rested_on_it(line: int | None, field: str, tex
         value = getattr(lines(found)[1], name)
         assert value.status == "needs_review", name
         assert layout(value)[0] == "not_checked"
-    assert found.invoice_number.status == found.customer.status == "needs_review"
 
 
 def test_accepting_a_value_takes_nothing_back() -> None:
@@ -306,10 +301,10 @@ def test_accepting_a_value_takes_nothing_back() -> None:
     assert found.customer.status == "confirmed"
 
 
-def test_another_shop_takes_back_only_what_is_not_printed() -> None:
-    found = change(read(), None, "supplier", "Corner Cafe Ltd")
+def test_naming_a_customer_takes_back_the_shop_and_nothing_else() -> None:
+    found = change(read(), None, "customer", "Corner Cafe")
     assert confirmed(found, "description") == {True}
-    assert found.invoice_number.status == found.customer.status == "needs_review"
+    assert found.supplier.status == "needs_review"
 
 
 def test_naming_the_currency_takes_nothing_back() -> None:
@@ -333,21 +328,54 @@ def test_without_any_other_number_quantity_and_price_are_not_printed() -> None:
     assert confirmed(found, "quantity") == confirmed(found, "unit_price") == {True}
 
 
-def test_a_scan_proves_nothing_by_layout() -> None:
-    found = read(scan=True)
-
+def test_two_readings_of_a_scan_prove_its_lines_too() -> None:
+    """The AI said that no price is printed. OCR sees one, so somebody must look."""
+    price = SHOP + rows((*SOLD[:2], ("Flat white", "1", "4.40", "4.50"))) + END
     for field in ("description", "quantity", "unit_price"):
+        assert confirmed(read(scan=True), field) == {True}, field
+        found = read(price, scan=True)
         assert confirmed(found, field) == {False}, field
         assert all(asked_together(getattr(line, field)) for line in lines(found))
-    assert found.customer.status == "needs_review"
 
 
-@pytest.mark.parametrize("text", ["No 4417", "Ana Example"])
-def test_an_unread_word_leaves_open_what_is_not_printed(text: str) -> None:
+@pytest.mark.parametrize(
+    ("text", "number", "customer"),
+    [
+        ("No 4417", "needs_review", "confirmed"),
+        ("4417-02", "needs_review", "confirmed"),
+        ("Customer: Ana Example", "confirmed", "needs_review"),
+        # Neither is a number of the receipt.
+        ("Tel: 555 014 4417", "confirmed", "confirmed"),
+        ("Cash 1,100.00", "confirmed", "confirmed"),
+        # It calls itself an invoice, and those have both.
+        ("Tax invoice", "needs_review", "needs_review"),
+    ],
+)
+def test_what_a_receipt_does_not_print_is_asked_about_only_when_something_looks_like_it(
+    text: str, number: str, customer: str
+) -> None:
     found = read((*SHOP, *rows(), *END, (), (), ((0.3, text),)))
 
     assert confirmed(found, "description") == {True}
-    assert found.invoice_number.status == found.customer.status == "needs_review"
+    assert (found.invoice_number.status, found.customer.status) == (number, customer)
+
+
+def test_a_currency_that_is_nowhere_on_the_page_is_not_asked_about() -> None:
+    plain = (*SHOP, *rows(), (), ((0.3, "TOTAL"), (0.7, "28.50")))
+    assert read(plain, currency=None).currency.status == "confirmed"
+    assert read(currency=None).currency.status == "needs_review"
+
+
+def test_a_receipt_without_decimals_prints_thousands() -> None:
+    """`38.000` alone could be 38. Money that all ends in three digits can't."""
+    sold = (("Lemon tea (L)", "1", None, "25.000"), ("Caramel 500ml", "1", None, "38.000"))
+    page = (*SHOP, *rows(sold), ((0.3, "2 items"),), (), ((0.3, "TOTAL"), (0.7, "63.000")))
+    found = read(page, sold, scan=True, total="63.000", currency=None)
+
+    assert (getattr(found.total, "value", None), found.total.status) == (63000, "confirmed")
+    # Two different items share the number 1, so it can't be the number of either.
+    for field in ("description", "quantity", "unit_price"):
+        assert confirmed(found, field) == {True}, field
 
 
 def test_a_line_of_the_other_receipt_proves_neither() -> None:
@@ -361,7 +389,6 @@ def test_a_line_of_the_other_receipt_proves_neither() -> None:
 
     for one in found:
         assert confirmed(one.invoice, "description") == {False}
-        assert one.invoice.customer.status == "needs_review"
 
 
 def test_a_value_with_a_fault_is_asked_about_alone() -> None:

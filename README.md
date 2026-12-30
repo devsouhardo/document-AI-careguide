@@ -38,7 +38,7 @@ The AI only copies what is printed. Our own code looks for proof of each value, 
 
 Open the [live site](https://careguide.snuggycat.workers.dev) and press **Open the demo**. [The demo](docs/demo.md) is shared by everyone and starts over every day.
 
-- Press **Answer 14 questions**. `Y` accepts, `E` lets you type the right value, and `S` skips.
+- Press **Answer 3 questions**. `Y` accepts, `E` lets you type the right value, and `S` skips.
 - Under **Compare**, choose `supplier-invoices.pdf` and `ledger.xlsx`. One total differs.
 
 <details>
@@ -177,7 +177,7 @@ Run them with `make test` and `make e2e`.
 | Sent to a person | **88%** (567 of 648), most of them right |
 | Invented | **1**, which was flagged |
 
-It rarely misleads, and it asks too much to save much work yet. [Read the full report](evals/report.md)
+It rarely misleads, and it asked too much to save much work. **The checks ask less since that run.** On the 12 public tuning files, which we may study, 41 of 179 values now go to a person instead of 112, and none is wrong without a question. The unseen files haven't been read again, so the numbers here are from before. [Read the full report](evals/report.md)
 
 <details>
 <summary>Results for each kind of file</summary>
