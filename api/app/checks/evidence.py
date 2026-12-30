@@ -54,6 +54,14 @@ CURRENCY |= {
     ).split()
     for end in ("", "S")
 }
+# `TOTAL (KSh)` or `Amount TZS`.
+HEADED = re.compile(
+    r"\b(?:amount|price|total|value|cost|rate)s?\b"
+    r"(?:\s*[(\[]\s*(?:in )?([^\W\d]{1,6})\.?\s*[)\]]|\s([A-Z]{3})\b)",
+    re.IGNORECASE,
+)
+QUALIFIER = re.compile(r"incl?|excl?|net|gross|each|unit|per|amt|for|all|and|the|of", re.IGNORECASE)
+PAYMENT = re.compile(r"balance due|cash|change|(?:amount )?(?:paid|tendered|received)")
 # `All prices in KSh` names one, whether we know it or not.
 IN_CURRENCY = re.compile(r"\b(?:prices?|amounts?|figures|totals?|values)\b.*\bin\b", re.IGNORECASE)
 # Our labels are English. A page with one of these titles is no receipt either.
@@ -65,15 +73,21 @@ DECIMALS = re.compile(r"(?<![\d.,])\d[\d.,]*[.,]\d{2}(?![\d.,]*[\d%])")
 # What must be paid in the end is never a part of the total.
 LAST = re.compile(r"\b(?:grand|final|due|payable|pay|owed)\b")
 # Not `x4.50`, which is a price for one.
-GLUED = re.compile(r"(?!x)[^\W\d_]\d[\d.,]*[.,]\d{2}(?!\d)|\d[.,]\d{2}[^\W\d_]", re.IGNORECASE)
-# `Slip no. 87`, `Receipt:87` or `#87`.
+GLUED = re.compile(
+    r"(?!x)[^\W\d_]\d[\d.,]*[.,]\d{2}(?!\d)|\d[.,]\d{2}(?!(?:kg|g|ml|cl|l|oz|lb|cm|mm|m)\b)[^\W\d_]",
+    re.IGNORECASE,
+)
+# `Slip no. 87`, `Receipt:87`, `Ticket A-12` or `#87`.
 A_NUMBER = re.compile(
-    r"(?:\b(?:no|nr|number|receipt|rcpt|slip|ticket|chk|trans)\b\W*|#\s?)\d", re.IGNORECASE
+    r"(?:\b(?:no|nr|number|receipt|rcpt|slip|ticket|chk|trans|trn|folio|memo)\b\W*|#\s?)"
+    r"[a-z]{0,3}[-/]?\d",
+    re.IGNORECASE,
 )
 A_CUSTOMER = re.compile(
     r"(?:.* )?(?:client|customer|guest|member|name|patient|student|tenant|passenger|payer|"
-    r"(?:sold|billed|bill) to|received from)\b(?: name)?\W+(?!copy|service|care|support|no\b|id\b|"
-    r"signature|receipt|check|savings|since|satisfaction|loyalty)[^\W\d]",
+    r"(?:sold|billed|bill|ship|deliver) to|"
+    r"received from|attn|attention|mrs?|ms|miss)\b(?: name)?\W+"
+    r"(?!copy|service|care|support|no\b|id\b|signature|receipt|check|savings|since|satisfaction|loyalty)[^\W\d]",
     re.IGNORECASE,
 )
 # Any other label with a full name behind it could name the customer too.
@@ -204,7 +218,7 @@ class Evidence:
                 is_title and not self._value_of(one, values.words, needs_digit=True)
             ):
                 return True
-        for phrase in self._phrases:
+        for phrase in self._together():
             text = _text(phrase)
             named = A_LABEL.match(text)
             if field == "customer" and (
@@ -224,17 +238,40 @@ class Evidence:
             for word in self._words
         )
 
+    def _together(self) -> list[list[Word]]:
+        """Words that can be a label with its value: near each other, across a row, or with the
+        value below the label."""
+        rows = [
+            sorted(self.row(words[0].box), key=lambda word: word.box.left)
+            for words in self._phrases
+        ]
+        below = []
+        for words in self._phrases:
+            here = _label(words).box
+            height = here.bottom - here.top
+            for other in self._phrases:
+                there = _label(other).box
+                if (
+                    there.left < here.right
+                    and here.left < there.right
+                    and height / 2 < self.places.drop(here, there) <= LINE_GAP * height
+                ):
+                    below.append([*words, *other])
+        return [*self._phrases, *rows, *below]
+
     def _may_show_currency(self) -> bool:
         """Whether something is a currency, or could be one we don't know: letters in the row of a
         sum, or at an amount as in `28.50円`."""
         if any(_has_currency(word.text) or GLUED.search(word.text) for word in self._words):
             return True
         if any("currency" in labels.meanings(one.text) for one in self.known) or any(
-            IN_CURRENCY.search(text) for text in self.phrases()
+            IN_CURRENCY.search(text) or any(map(_is_unknown, HEADED.findall(text)))
+            for text in self.phrases()
         ):
             return True
         return any(
             any(map(str.isalpha, word.text))
+            and not labels.is_known(word.text)
             and not any(overlap(word.box, at.box) for at in self.known)
             for one in self.known
             if labels.meanings(one.text) & {*labels.SUMS} or labels.tidy(one.text) == "balance due"
@@ -249,6 +286,11 @@ class Evidence:
             before = list(takewhile(lambda one: one is not word, phrase))
             while before and re.fullmatch(r"[\d()+]+", before[-1].text):
                 before.pop()
+            if re.fullmatch(r"\d{5}(?:-\d{4})?", word.text) and re.search(
+                r", [A-Z]{2}$", _text(before)
+            ):
+                # The postcode in `Springfield, IL 62704`.
+                return True
             return bool(before) and any(
                 overlap(one.box, before[-1].box) and self.places.same_row(one.box, word.box)
                 for one in self.known
@@ -726,9 +768,17 @@ def _has_currency(text: str) -> bool:
     # `PEN` and `TRY` are currencies, `pen` and `Try` aren't.
     is_sign = any(unicodedata.category(letter) == "Sc" for letter in text)
     return (is_sign or values.names_thousandths([text])) or any(
-        part in values.CODES or part.upper() in {*values.SIGNS, *CURRENCY}
+        part in values.CODES
+        # `10 ft` and `Rm 204` are something else.
+        or (part.upper() in {*values.SIGNS, *CURRENCY} and part not in ("ft", "rm", "Rm"))
         for part in values.letters(text)
     )
+
+
+def _is_unknown(found: Sequence[str]) -> bool:
+    """Whether the word after `Total` isn't a part of the label, as in `Total (net)`."""
+    word = "".join(found)
+    return not QUALIFIER.fullmatch(word) and not labels.is_known(word)
 
 
 def _is_smaller(one: Any, other: Any) -> bool:

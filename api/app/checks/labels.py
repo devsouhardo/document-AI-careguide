@@ -104,7 +104,9 @@ OTHERS = (
     r"(?:shipping|delivery|freight|postage|carriage|handling|service|surcharge|tip|gratuity)"
     r"(?: (?:and )?(?:handling|charge|charges|fee|fees|cost|costs|packing))?",
     r"(?:ship|deliver|delivered|shipped|send) to|shipping address|delivery address|attn|attention|"
-    r"contact|email|cashier|server|served by|operator|salesperson",
+    r"contact|email|cashier|server|served by|operator|salesperson|host|waiter|waitress|barista|"
+    r"manager|sales rep|(?:order|card|payment) type|entry|mode|terminal|aid|"
+    r"(?:loyalty |gift )?card|(?:visa|mastercard|amex|card) ending(?: in)?",
     r"prepared by|paid by|store|shop|branch|location|address|(?:opening |business )?hours|"
     r"wi ?fi|web(?:site)?|follow us",
     r"sku|item (?:no|number|code|id)|product (?:no|number|code|id)|article (?:no|number)|"

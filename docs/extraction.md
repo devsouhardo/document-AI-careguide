@@ -59,7 +59,7 @@ A value that stands somewhere on the page proves little: a due date is there too
 - When a value stands in several places, one with a fitting label is enough.
 - A date, number or sum that two invoices on one page both claim fails `position` in both.
 - A currency is also confirmed by an amount beside it. When none stands anywhere on the page, and no unknown letters beside its sums, none is missing.
-- **A receipt often has no number and no customer**, so a missing one is asked about only when the page has a label for it, a label we don't know with a full name behind it, such as `Patient: Ana`, or a long number that no label directly before it explains. A receipt is a page that doesn't call itself an invoice, nor a `Rechnung`, `Facture` or the like. A customer's name without any label can be missed this way.
+- **A receipt often has no number and no customer**, so a missing one is asked about only when the page has a label for it, a label we don't know with a full name behind it, such as `Holder: Ana Example`, or a long number that no label directly before it explains. A receipt is a page that doesn't call itself an invoice, nor a `Rechnung`, `Facture` or the like. A customer's name without any label can be missed this way.
 - `Balance due` can be what is left after a payment, so only the sums can confirm it as the total.
 - `Amount` heads the quantities when a price and another column of amounts come after it.
 - In a spreadsheet, the cell's own heading is the label.

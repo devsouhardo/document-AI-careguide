@@ -353,6 +353,9 @@ def test_two_readings_of_a_scan_prove_its_lines_too() -> None:
         ("Customer: Ana Example", "confirmed", "needs_review"),
         ("Patient: Ana Example", "confirmed", "needs_review"),
         ("Received from Ana Example", "confirmed", "needs_review"),
+        ("Patient: | Ana Example", "confirmed", "needs_review"),
+        ("Patient: / Ana Example", "confirmed", "needs_review"),
+        ("Slip no: | A87", "needs_review", "confirmed"),
         ("Cashier: Ana Example", "confirmed", "confirmed"),
         ("Table no. 5", "confirmed", "confirmed"),
         ("Store: Main Street", "confirmed", "confirmed"),
@@ -367,7 +370,9 @@ def test_two_readings_of_a_scan_prove_its_lines_too() -> None:
 def test_what_a_receipt_does_not_print_is_asked_about_only_when_something_looks_like_it(
     text: str, number: str, customer: str
 ) -> None:
-    found = read((*SHOP, *rows(), *END, (), (), ((0.3, text),)))
+    """`|` stands for a value further to the right, and `/` for one below."""
+    last = [tuple(zip((0.3, 0.6), row.split(" | "), strict=False)) for row in text.split(" / ")]
+    found = read((*SHOP, *rows(), *END, (), (), *last))
 
     assert confirmed(found, "description") == {True}
     assert (found.invoice_number.status, found.customer.status) == (number, customer)
@@ -382,11 +387,12 @@ def test_a_currency_that_is_nowhere_on_the_page_is_not_asked_about() -> None:
         ("TOTAL", "zł"),
         ("Total(USD)", ""),
         ("TOTAL", "IQD"),
+        ("TOTAL (KSh)", ""),
         ("TOTAL", "R"),
     ):
         other = (*plain[:-1], ((0.3, label), (0.65, sign), (0.7, "28.50")))
         assert read(other, currency=None).currency.status == "needs_review", (label, sign)
-    for text in ("All prices in Bds", "Rupees twenty eight only"):
+    for text in ("All prices in Bds", "Rupees twenty eight only", "Amount TZS"):
         found = read((*plain, ((0.3, text),)), currency=None)
         assert found.currency.status == "needs_review", text
 

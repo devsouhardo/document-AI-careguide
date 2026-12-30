@@ -20,20 +20,23 @@ NAME, PLACE = "as_printed", "layout"
 # What a page calls itself. It is printed as large as a name, and is none.
 TITLE = re.compile(
     r"\b(?:invoice|receipt|statement|quotation|estimate|welcome|duplicate|order confirmation|"
-    r"delivery note|guest check|(?:customer|merchant) copy)\b",
+    r"delivery note|guest check|(?:customer|merchant) copy|"
+    r"cash (?:sale|bill|memo)|bill of supply|sales order)\b",
     re.IGNORECASE,
 )
 # `Project Statement` or `Invoice #7` is only a title. `Acme Invoice` has a name too.
 ONLY_TITLE = re.compile(
     r"(?:(?:tax|vat|sales|commercial|proforma|original|final|monthly|account|billing|project) )?"
     r"(?:invoice|receipt|statement|quotation)(?: (?:no\.? |# ?)?\S*\d\S*)?"
+    r"|welcome(?: to)?|\W*(?:reprint|duplicate)\W*|(?:customer|merchant) copy"
     r"|page \d+(?: ?(?:of|/) ?\d+)?",
     re.IGNORECASE,
 )
 # The start of a line that names the supplier, with or without a mark behind the label.
 NAMED = re.compile(
     r"\b(?:sold|shipped|fulfilled|issued|billed)(?: [\w&/]+){0,3} by\b"
-    r"|\b(?:seller|vendor|merchant|supplier)\b(?! copy)",
+    r"|\b(?:seller|vendor|merchant|supplier)\b(?! (?:copy|id|no|number|code)\b)"
+    r"|\bremit to\b|\b(?:bill|invoice) from\b",
     re.IGNORECASE,
 )
 # An address or a phone number can stand below a logo, which is a picture.
@@ -108,7 +111,9 @@ def _has_other_customer(invoice: Invoice) -> bool:
         "".join(filter(str.isalnum, str(getattr(one, "value", "")).casefold()))
         for one in (invoice.supplier, invoice.customer)
     ]
-    return invoice.customer.status == "confirmed" and names[0] != names[1]
+    # `Example Clinic` and `Example Clinic Ltd` are one.
+    is_same = bool(names[1]) and (names[0] in names[1] or names[1] in names[0])
+    return invoice.customer.status == "confirmed" and not is_same
 
 
 def _other_name(page: Evidence, invoice: Invoice, box: Box) -> bool:
@@ -133,7 +138,11 @@ def _is_explained(page: Evidence, box: Box) -> bool:
     """Whether these words are a title, a date, or have a label directly before them. A label
     further away in the row says nothing about them, and neither does `Invoice` before a name."""
     phrase = page.phrase(box)
-    if ONLY_TITLE.fullmatch(phrase.text) or labels.is_known(phrase.text) or _is_day(phrase.text):
+    if (
+        ONLY_TITLE.fullmatch(phrase.text)
+        or labels.is_known(phrase.text)
+        or values.is_day(phrase.text)
+    ):
         return True
     return any(
         label.box.left <= box.left
@@ -141,13 +150,6 @@ def _is_explained(page: Evidence, box: Box) -> bool:
         and not ONLY_TITLE.fullmatch(label.text.rstrip(": "))
         for label in page.known
     )
-
-
-def _is_day(text: str) -> bool:
-    try:
-        return bool(values.day(text))
-    except values.Unclear:
-        return False
 
 
 def _box(value: Any) -> Box | None:
