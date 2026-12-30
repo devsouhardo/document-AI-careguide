@@ -164,7 +164,7 @@ When a check fails, the AI may have misread the page, so another model reads it 
 2. `gemini-3.8-flash` reads the pages where those two disagree on a number and a check still fails, up to 3 in a file. Google allows 20 a day. When none are left, a person checks the page.
 
 - **The other model gets no hint.** Its request is made from the page alone, just as the first one was. It never holds an earlier value or what failed.
-- **Only the page can settle a value.** A new value replaces one with a failed check, and only when its own label confirms it, or when OCR agrees with it on a scan. Making the maths come out is never a reason.
+- **Only the page can settle a value.** A new value replaces one with a failed check, and only when its own label confirms it, or when OCR agrees with it on a scan. Making the maths come out is never a reason. A reading that saw nothing never deletes a value.
 - **When two readings agree on every number and a sum is still wrong**, the invoice gets a failed `inconsistent` check: the document itself is wrong. Its printed total stays as it is.
 - **Every reading is kept** in `ai_calls`. `pages.reread_hashes` names the later ones in order.
 - **It can only help.** If another model can't answer, the first result stands and the file isn't marked as failed.

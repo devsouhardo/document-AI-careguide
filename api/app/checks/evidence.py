@@ -115,7 +115,7 @@ A_NUMBER = re.compile(
 A_CUSTOMER = re.compile(
     r"(?!(?:cashier|server|merchant|store|shop|item|product|business|trading) name)"
     r"(?:.* )?(?:client|customer|guest|member|name|patient|student|tenant|passenger|payer|"
-    r"(?:sold|billed|bill|ship(?:ped)?|deliver(?:ed)?) to|"
+    r"(?:sold|billed|bill|ship(?:ped)?|deliver(?:ed)?) to|(?:shipping|delivery) address|"
     r"received (?:with thanks )?from|issued to|m/s|attn|attention|mrs?|ms|miss)\b(?: name)?\W+"
     r"(?!copy|service|care|support|no\b|id\b|count|signature|receipt|check|savings|since|satisfaction|loyalty)[^\W\d]",
     re.IGNORECASE,
@@ -124,7 +124,7 @@ A_CUSTOMER = re.compile(
 ALONE = re.compile(
     r"(?:\w+ )?(?:customer|client|guest|member|patient|student|tenant|passenger|payer|name|"
     r"(?:received|issued|sold|billed|ship(?:ped)?|deliver(?:ed)?) (?:with thanks )?(?:from|to)|"
-    r"attn|attention|m/s|no|nr|number)\W*",
+    r"(?:shipping|delivery) address|attn|attention|m/s|no|nr|number)\W*",
     re.IGNORECASE,
 )
 # These stand above other things too, so only one number right below counts, as in `Check` / `42`.

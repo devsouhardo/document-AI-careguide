@@ -355,6 +355,7 @@ def test_two_readings_of_a_scan_prove_its_lines_too() -> None:
         ("Received from Ana Example", "confirmed", "needs_review"),
         ("Patient: | Ana Example", "confirmed", "needs_review"),
         ("Patient: / Ana Example", "confirmed", "needs_review"),
+        ("Shipping address / Ana Example", "confirmed", "needs_review"),
         ("Slip no: | A87", "needs_review", "confirmed"),
         ("Check / 42", "needs_review", "confirmed"),
         ("RECEIPT / 30 Mar 2026", "confirmed", "confirmed"),
