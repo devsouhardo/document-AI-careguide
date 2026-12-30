@@ -168,31 +168,31 @@ Run them with `make test` and `make e2e`.
 
 ## Evaluation report
 
-30 documents that the system had never seen, read once with live AI on 24 December 2026:
+30 documents that nothing was tuned on, read with live AI on 30 December 2026:
 
 | Measured | Result |
 | --- | --- |
-| Right values | **83%** (541 of 648) |
-| Wrong, and nobody was asked | **1** of the 81 values that weren't flagged |
-| Sent to a person | **88%** (567 of 648), most of them right |
+| Right values | **94%** (610 of 648) |
+| Wrong, and nobody was asked | **1** of the 124 values that weren't flagged |
+| Sent to a person | **81%** (524 of 648), most of them right |
 | Invented | **1**, which was flagged |
 
-It rarely misleads, and it asked too much to save much work. **The checks ask less since that run.** On the 12 public tuning files, which we may study, 41 of 179 values now go to a person instead of 112, and none is wrong without a question. The unseen files haven't been read again, so the numbers here are from before. [Read the full report](evals/report.md)
+It rarely misleads, but it still asks too much to save much work on files like these. Six days earlier, before the checks were changed to ask less, 83% were right and 88% were sent to a person. The change did far more on the 12 public files it was tuned on: from 63% to 23%. [Read the full report](evals/report.md)
 
 <details>
 <summary>Results for each kind of file</summary>
 
 | Files | Number | Right values | Wrong, and nobody was asked | Sent to a person | Usual time |
 | --- | --- | --- | --- | --- | --- |
-| Digital PDF | 9 | 323 of 347 (93%) | 1 of 31 unflagged | 316 of 347 (91%) | 13 s |
-| Scan | 5 | 64 of 64 (100%) | 0 of 28 unflagged | 36 of 64 (56%) | 11 s |
-| Photo of a receipt | 15 | 135 of 217 (62%) | 0 of 9 unflagged | 208 of 217 (96%) | 17 s |
+| Digital PDF | 9 | 324 of 347 (93%) | 1 of 34 unflagged | 313 of 347 (90%) | 24 s |
+| Scan | 5 | 64 of 64 (100%) | 0 of 30 unflagged | 34 of 64 (53%) | 11 s |
+| Photo of a receipt | 15 | 203 of 217 (94%) | 0 of 47 unflagged | 170 of 217 (78%) | 13 s |
 | Spreadsheet | 1 | 19 of 20 (95%) | 0 of 13 unflagged | 7 of 20 (35%) | 1 s |
-| **All** | **30** | **541 of 648 (83%)** | **1 of 81 unflagged (1%)** | **567 of 648 (88%)** | **13 s** |
+| **All** | **30** | **610 of 648 (94%)** | **1 of 124 unflagged (1%)** | **524 of 648 (81%)** | **13 s** |
 
-- **Of the 567 values sent to a person,** 461 were already right.
+- **Of the 524 values sent to a person,** 487 were already right.
 - **One value was invented**, and it was flagged. The aim was none.
-- **Totals on photos are the weakest part:** 1 of 15 was right. All the wrong ones were flagged.
+- **Totals on photos improved the most:** 14 of 15 were right, and 1 of 15 before. The wrong one was flagged.
 - **30 documents are few.** With 95% certainty, between 74% and 90% of the values are right on files like these.
 
 </details>

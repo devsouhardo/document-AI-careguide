@@ -1,13 +1,21 @@
 # The final evaluation
 
-30 documents that the system had never seen, read once by the whole system with live AI on {date}, at commit `{commit}`. Every number about them comes from [`{run}`](runs/{run}), and `make report` writes this page from it.
+30 documents that nothing was tuned on, read by the whole system with live AI on {date}, at commit `{commit}`. Every number about them comes from [`{run}`](runs/{run}), and `make report` writes this page from it. They were read once before, on 2026-12-24. In between, nobody looked at what went wrong with them.
 
 ## In short
 
 {short}
-- **It asks far too often to save much work on files like these.** It would rather ask than be wrong, and that is what these numbers show: few silent errors, many questions.
-- **The checks ask less since that run.** On the 12 public tuning files, which we may study, 41 of 179 values now go to a person instead of 112, and none is wrong without a question. The unseen files haven't been read again, so the numbers here are from before.
-- **Amounts on the photos are the weakest part.** All of them that weren't right were flagged. The AI had copied text for them, and our own code didn't take it as an amount. The likely reason is [a rule](../docs/extraction.md#what-is-refused): `25.000` can be 25 or 25,000, so it stays unclear until other numbers on the receipt show which. Nobody looked at these files to confirm that.
+- **It still asks far too often to save much work on files like these.** It would rather ask than be wrong: few silent errors, many questions.
+- **The new checks helped less here than on the files they were tuned on.** They were chosen on 12 public files, where 23% of the values now go to a person instead of 63%. These 30 files show what that is worth elsewhere:
+
+| | [2026-12-24](runs/final-2026-12-24-33a900a.json) | {date} |
+| --- | --- | --- |
+| Right values | 541 of 648 (83%) | 610 of 648 (94%) |
+| Sent to a person | 567 (88%) | 524 (81%) |
+| Silent errors | 1 | 1, the same one |
+| Questions left | 460 | {questions} |
+
+- **Photos gained the most.** 94% of their values were right, and 62% before. The likely reason is that `25.000` is now read as thousands when the rest of the receipt shows it.
 - **The third AI model never answered.** Google returned an error for all its requests that day. Pages that it should have read went to a person instead, as they would on the live site.
 
 ## The three promises
