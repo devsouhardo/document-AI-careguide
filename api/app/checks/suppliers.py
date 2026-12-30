@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from app.checks import labels
-from app.checks.evidence import WORD_GAP, Evidence, gap
+from app.checks.evidence import INVOICE, WORD_GAP, Evidence, gap
 from app.extraction import values
 from app.extraction.places import overlap
 from app.schema.result import Box, Check, Invoice, PagePlace, PrintedValue
@@ -19,7 +19,8 @@ from app.schema.result import Box, Check, Invoice, PagePlace, PrintedValue
 NAME, PLACE = "as_printed", "layout"
 # What a page calls itself. It is printed as large as a name, and is none.
 TITLE = re.compile(
-    r"\b(?:invoice|receipt|statement|quotation|estimate|welcome|duplicate|order confirmation|"
+    r"\b(?:invoice|receipt|statement|quotation|estimate|welcome|credit note|pro ?forma|reprint|"
+    r"duplicate|order confirmation|"
     r"delivery note|guest check|(?:customer|merchant) copy|"
     r"cash (?:sale|bill|memo)|bill of supply|sales order)\b",
     re.IGNORECASE,
@@ -34,14 +35,15 @@ ONLY_TITLE = re.compile(
 )
 # The start of a line that names the supplier, with or without a mark behind the label.
 NAMED = re.compile(
-    r"\b(?:sold|shipped|fulfilled|issued|billed)(?: [\w&/]+){0,3} by\b"
-    r"|\b(?:seller|vendor|merchant|supplier)\b(?! (?:copy|id|no|number|code)\b)"
+    r"\b(?:sold|shipped|supplied|provided|invoiced|fulfilled|issued|billed)(?: [\w&/]+){0,3} by\b"
+    r"|\b(?:seller|vendor|merchant|supplier)\b(?! (?:copy|id|no|number|code)\b| ?#)"
     r"|\b(?:remit|pay|payable) to\b|\bpayee\b|\bon behalf of\b|\b(?:bill|invoice) from\b",
     re.IGNORECASE,
 )
 CONTACT = re.compile(r"\b(?:address|location|tel|phone|fax|e?-?mail|web(?:site)?)\b", re.IGNORECASE)
-# An address or a phone number can stand below a logo, which is a picture.
-NO_NAME = re.compile(r"\d+ |.*(?:@|www\.|https?:| \d+$|\d{3}\W+\d{3})", re.IGNORECASE)
+# An address, a phone number or a tax number can stand below a logo, which is a picture. Few names
+# have digits, and those are asked about.
+NO_NAME = re.compile(r"\d|@|https?:|\w\.[a-z]{2,}", re.IGNORECASE)
 # Two lines of one name are printed in the same size. Boxes of words are a little less exact.
 SAME_SIZE = 0.8
 
@@ -73,10 +75,10 @@ def by_place(page: Evidence, invoice: Invoice) -> Invoice:
     if not box or not asked_once(supplier) or not _has_other_customer(invoice):
         return invoice
     printed = supplier.printed or ""
-    is_label = labels.is_known(printed.partition(":")[0])
+    is_label = INVOICE.search(printed) or any(overlap(one.box, box) for one in page.known)
     if (
         TITLE.search(printed)
-        or NO_NAME.match(printed)
+        or NO_NAME.search(printed)
         or is_label
         or page.is_apart(page.places.within(box))
     ):
@@ -150,6 +152,9 @@ def _is_explained(page: Evidence, box: Box, name: Box) -> bool:
     """Whether these words are a title, a date, or have a label directly before them. A label
     further away in the row says nothing about them, and neither does `Invoice` before a name."""
     phrase = page.phrase(box)
+    if CONTACT.search(phrase.text) and box.bottom <= name.top:
+        # Below an address or a phone number comes more of it, and no name.
+        return False
     if (
         ONLY_TITLE.fullmatch(phrase.text)
         or labels.is_known(phrase.text)
@@ -160,8 +165,6 @@ def _is_explained(page: Evidence, box: Box, name: Box) -> bool:
         label.box.left <= box.left
         and overlap(label.box, phrase.box)
         and not ONLY_TITLE.fullmatch(label.text.rstrip(": "))
-        # Below an address or a phone number comes more of it, and no name.
-        and not (CONTACT.search(label.text) and box.bottom <= name.top)
         for label in page.known
     )
 
@@ -209,7 +212,7 @@ def _other_line(page: Evidence, box: Box) -> str | None:
         size = line.bottom - line.top
         # `Date` or `Cashier: Ana` below a name begins with a label of its own.
         is_name = (
-            not ONLY_TITLE.fullmatch(text)
+            not (ONLY_TITLE.fullmatch(text) or NO_NAME.search(text))
             and not any(letter.isdigit() or letter == "@" for letter in text)
             and not (
                 labels.meanings(text) & {"invoice_number", "invoice_date"}

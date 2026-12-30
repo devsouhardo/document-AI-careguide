@@ -91,7 +91,7 @@ OTHERS = (
     r"date (?:due|shipped|ordered|paid|of (?:supply|delivery|service|order|birth))",
     r"valid until|period|billing period|service period|terms|payment terms|date of supply",
     rf"(?:p ?o|purchase order|order|customer|client|account|acct|delivery note|contract|project|"
-    rf"quote|quotation|job|tracking|member|merchant|table|terminal|store|"
+    rf"quote|quotation|job|tracking|member|merchant|card|table|terminal|store|"
     rf"supplier|vendor)(?: {_NUMBER})",
     r"(?:your|customer|client|payment|bank) (?:ref|reference|order)|p ?o|purchase order",
     rf"(?:{_TAX}|company|registration|reg|sales tax|business)(?: reg(?:istration)?)? {_NUMBER}",
@@ -106,7 +106,8 @@ OTHERS = (
     r"(?: (?:and )?(?:handling|charge|charges|fee|fees|cost|costs|packing))?",
     r"(?:ship|deliver|delivered|shipped|send) to|shipping address|delivery address|attn|attention|"
     r"contact|email|cashier|server|served by|operator|salesperson|host|waiter|waitress|barista|"
-    r"manager|sales rep|(?:order|card|payment) type|entry|mode|terminal|aid|"
+    r"manager|sales rep|(?:order|card|payment|entry) (?:type|method|mode)|"
+    r"(?:cashier|server) name|entry|mode|terminal|aid|"
     r"(?:loyalty |gift )?card|(?:visa|mastercard|amex|card) ending(?: in)?",
     r"prepared by|paid by|store|shop|branch|location|address|(?:opening |business )?hours|"
     r"wi ?fi|web(?:site)?|follow us",

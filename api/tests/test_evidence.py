@@ -381,7 +381,7 @@ def test_a_supplier_that_its_place_does_not_prove_is_asked_about(page: tuple[Row
     assert read(page).supplier.status == "needs_review"
 
 
-@pytest.mark.parametrize("title", ["TAX INVOICE", "CREDIT NOTE"])
+@pytest.mark.parametrize("title", ["TAX INVOICE", "CREDIT NOTE", "cafe.example", "1 High Street"])
 def test_the_title_of_the_page_is_no_supplier(title: str) -> None:
     page = (((0.1, title),), *PAGE[1:])
     assert read(page, supplier=title).supplier.status == "needs_review"
