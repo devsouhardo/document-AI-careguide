@@ -36,9 +36,10 @@ MONEY = re.compile(r"\D*(?:\d[\d.,' ]*[.,]\d\d\d?|0)\D*")
 # Larger numbers beside the same item are rather the size of its pack, such as 250 and 500 g.
 COUNT = re.compile(r"[1-9]\d?")
 # `A4` and `500ml` belong to a name. Any other number, such as in `7 Up`, `2@4.50` or `2pcs`, may
-# be a quantity or a price.
+# be a quantity or a price, and `0.485kg` is what was weighed.
 IN_A_NAME = re.compile(
-    r"(?!x)[a-z]\d{1,2}|\d+(?:[.,]\d+)?(?:ml|cl|l|mg|g|kg|oz|lb|mm|cm|k|gb|tb|w|v)", re.IGNORECASE
+    r"(?!x)[a-z]\d{1,2}|\d+(?:[.,]\d+)?(?:ml|cl|l|mm|cm)|\d+(?:mg|g|kg|oz|lb|k|gb|tb|w|v)",
+    re.IGNORECASE,
 )
 ITEMS = re.compile(
     r"(?:total )?items?\W*\d+(?:[.,]0+)?|total qty\W*\d+(?:[.,]0+)?|\d+(?:[.,]0+)? items?",
@@ -255,10 +256,15 @@ def _value(name: str, line: LineItem, why: str | None, counted: bool) -> Check:
 
 
 def _is_count(line: LineItem) -> bool:
-    """`3` beside `13.50` or `38.000`. A price would be printed in the same way."""
-    quantity, amount = line.quantity, line.amount
+    """`3` before the name, with `13.50` or `38.000` as the amount. After the name, `5` can be a
+    price, unless the price is there too and is printed like one."""
+    quantity, price, amount = line.quantity, line.unit_price, line.amount
+    here, name = _box(quantity), _box(line.description)
+    is_before = here is not None and name is not None and here.right <= name.left
+    is_priced = isinstance(price, PrintedValue) and MONEY.fullmatch(price.printed) is not None
     return (
-        isinstance(quantity, PrintedValue)
+        (is_before or is_priced)
+        and isinstance(quantity, PrintedValue)
         and isinstance(amount, PrintedValue)
         and re.fullmatch(r"\d+", quantity.printed) is not None
         and MONEY.fullmatch(amount.printed) is not None
@@ -266,7 +272,7 @@ def _is_count(line: LineItem) -> bool:
 
 
 def _counts(lines: Sequence[LineItem]) -> bool:
-    """Whether the first column can only be the quantity. The number of a line or an item would
+    """Whether this column can only be the quantity. The number of a line or an item would
     never stand before two different ones. The same item can also stand there twice with other
     numbers, when its amounts differ in just that proportion. And one line alone can be a `1`."""
     if not all(

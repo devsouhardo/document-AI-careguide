@@ -8,8 +8,9 @@ import pytest
 
 from app.checks.layout import NAME, asked_together
 from app.corrections.decide import with_value
+from app.extraction.grouping import Part, group
 from app.extraction.interpret import read_page
-from app.extraction.reply import PageReply
+from app.extraction.reply import Columns, PageReply
 from app.schema.result import LINE, Decision, Invoice, LineItem
 from tests.test_evidence import Row, copied, printed
 
@@ -370,8 +371,9 @@ def test_a_currency_that_is_nowhere_on_the_page_is_not_asked_about() -> None:
     plain = (*SHOP, *rows(), (), ((0.3, "TOTAL"), (0.7, "28.50")))
     assert read(plain, currency=None).currency.status == "confirmed"
     assert read(currency=None).currency.status == "needs_review"
-    other = (*plain[:-1], ((0.3, "TOTAL"), (0.65, "₱"), (0.7, "28.50")))
-    assert read(other, currency=None).currency.status == "needs_review"
+    for label, sign in (("TOTAL", "₱"), ("TOTAL", "zł"), ("Total(USD)", ""), ("TOTAL", "IQD")):
+        other = (*plain[:-1], ((0.3, label), (0.65, sign), (0.7, "28.50")))
+        assert read(other, currency=None).currency.status == "needs_review", (label, sign)
 
 
 def test_a_scan_with_a_value_that_ocr_did_not_find_proves_nothing() -> None:
@@ -386,6 +388,33 @@ def test_a_line_that_was_taken_for_the_customer_leaves_the_lines_open() -> None:
     sold = (("Coffee", None, None, "3.00"),)
     found = read(page, sold, total="3.00", currency=None, customer="oat milk")
     assert confirmed(found, "description") == {False}
+
+
+@pytest.mark.parametrize(
+    ("line", "count", "price"),
+    [
+        # `5` is the price here, or two whole numbers can be either way round.
+        (((0.3, "Flat white"), (0.5, "5"), (0.7, "10.00")), "5", None),
+        (((0.3, "Flat white"), (0.5, "1"), (0.6, "10"), (0.7, "10.00")), "1", "10"),
+    ],
+)
+def test_a_whole_number_after_the_name_can_be_a_price(
+    line: Row, count: str, price: str | None
+) -> None:
+    page = (*SHOP, line, (), ((0.3, "TOTAL"), (0.7, "10.00")))
+    found = read(page, (("Flat white", count, price, "10.00"),), total="10.00", currency=None)
+    assert confirmed(found, "quantity") == {False}
+    assert price or confirmed(found, "unit_price") == {False}
+
+
+def test_the_number_of_one_receipt_can_stand_below_its_total() -> None:
+    whole = reply(currency=None)
+    other = reply((("Tea", None, None, "2.00"),), supplier="Other Shop", total="2.00")
+    whole = whole.model_copy(update={"invoices": [*whole.invoices, *other.invoices]})
+    page = (*SHOP, *rows(), *END, ((0.3, "Receipt #4417"),), (), ((0.3, "Other Shop"),))
+    page = (*page, ((0.3, "Tea"), (0.7, "2.00")), ((0.3, "TOTAL"), (0.7, "2.00")))
+    first, _ = read_page(whole, printed(page), 1)
+    assert first.invoice.invoice_number.status == "needs_review"
 
 
 def test_a_quantity_on_a_row_of_its_own_is_not_the_number_of_items() -> None:
@@ -431,3 +460,22 @@ def test_a_value_with_a_fault_is_asked_about_alone() -> None:
 
 def replace_reason(value: Any) -> Any:
     return value.model_copy(update={"reason": "unreadable"})
+
+
+def test_a_currency_with_three_decimals_on_another_page_leaves_the_amounts_open() -> None:
+    sold = (("Lemon tea", None, None, "3.250"), ("Shawarma", None, None, "2.500"))
+    texts: tuple[tuple[str | None, Page], ...] = (
+        ("KWD", (*SHOP, ((0.3, "Currency"), (0.5, "KWD")), ((0.3, "Page 1 of 2"),))),
+        (None, (*rows(sold), (), ((0.3, "TOTAL"), (0.7, "5.750")), ((0.3, "Page 2 of 2"),))),
+    )
+    parts = []
+    for number, (currency, page) in enumerate(texts, start=1):
+        header = {"currency": currency, "total": None if currency else "5.750"}
+        copy = reply(() if currency else sold, **header)
+        (found,) = read_page(copy, printed(page), number)
+        text = f"Page {number} of 2"
+        parts.append(Part(number, found.invoice, Columns.model_validate(NONE), text, found.extras))
+    (whole,) = group(parts, {2: "join"})
+    assert whole.currency.status == "confirmed"
+    total: Any = whole.total
+    assert "thousandths" in {one.name for one in total.checks if one.result == "fail"}

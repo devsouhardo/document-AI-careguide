@@ -23,7 +23,7 @@ The reply is streamed. Google's free tier is sometimes busy: requests are refuse
 - **A cut-off reply.** It is a failure, even if the part that arrived looks complete.
 - **A reply in another shape.** It is saved and asked for again.
 - **A number that isn't in the page's own text.** The AI worked it out or made it up. The value becomes empty, with a failed `on_page` check that says what the AI gave.
-- **Text with two meanings.** `03/04/2026`, `$` and `1.234` stay `unclear`, unless the invoice's other numbers show which decimal mark it uses. Money has two decimals or none, so when two or more amounts all end in three digits, such as `38.000` and `63.000`, those are thousands. Only amounts and sums are asked, never quantities or prices for one unit, and never on a page that names a currency with three decimals, such as KWD. **A known limit:** a receipt in such a currency that names none is read a thousand times too large.
+- **Text with two meanings.** `03/04/2026`, `$` and `1.234` stay `unclear`, unless the invoice's other numbers show which decimal mark it uses. Money has two decimals or none, so when two or more amounts all end in three digits, such as `38.000` and `63.000`, those are thousands. Only amounts and sums are asked, never quantities or prices for one unit, and never on a page that names a currency with three decimals, such as KWD. When only another page of the invoice names it, those amounts fail `thousandths`. **A known limit:** a receipt in such a currency that names none is read a thousand times too large.
 
 ## Two readings of a scan
 
@@ -49,8 +49,8 @@ A value that stands somewhere on the page proves little: a due date is there too
 | --- | --- | --- | --- |
 | `label` | The label beside or above the value, or its column heading, fits the field | It fits something else, such as "Due date" for the invoice date, or we don't know it | There is no label |
 | `position` | The whole text stands here. This finds faults only, so it confirms nothing | It is part of a longer number | |
-| `one_value` | | The page shows another value with a fitting label | |
-| `smaller_value` | | The same, and every other value is smaller | Subtotal and tax make exactly this total without a discount, so the smaller number is a part of it, as in a table by tax rate |
+| `one_value` | | The page shows another value with a fitting label, which is larger, or stands beside a label such as "Grand total" or "Amount due" | |
+| `smaller_value` | | The page shows only smaller ones | Subtotal and tax make exactly this total without a discount, so the smaller number is a part of it, as in a table by tax rate |
 | `label_absent` | An empty tax or subtotal has no label on the page. An empty cell has nothing under its heading | Something does stand there, or the line shows a number that nobody read | It could be printed without a label, like most names |
 | `layout`, for a supplier | See [below](#a-supplier-without-a-label) | | |
 | `as_printed`, only for a supplier | What was read is the whole name exactly as the page shows it, letter by letter. This confirms nothing | | A letter, case or mark differs, the name may go on in the row or in the next line, or the invoice's pages show it in different ways |
@@ -58,7 +58,7 @@ A value that stands somewhere on the page proves little: a due date is there too
 - When a value stands in several places, one with a fitting label is enough.
 - A date, number or sum that two invoices on one page both claim fails `position` in both.
 - A currency is also confirmed by an amount beside it. When no currency stands anywhere on the page, none is missing.
-- **A receipt often has no number and no customer**, so a missing one is asked about only when the page has a label for it, or a long number that no label directly before it explains. A receipt is a page that doesn't call itself an invoice. A customer's name without any label can be missed this way.
+- **A receipt often has no number and no customer**, so a missing one is asked about only when the page has a label for it, or a long number that no label directly before it explains. A receipt is a page that doesn't call itself an invoice, nor a `Rechnung`, `Facture` or the like. A customer's name without any label can be missed this way.
 - `Balance due` can be what is left after a payment, so only the sums can confirm it as the total.
 - `Amount` heads the quantities when a price and another column of amounts come after it.
 - In a spreadsheet, the cell's own heading is the label.
@@ -72,7 +72,11 @@ A letterhead says nothing about whose name it is. It is confirmed when the whole
 - The page's own label says who the customer is, and that is another name.
 - It is a receipt without a customer.
 
+A page with a label for the supplier, such as `Sold by`, proves nothing this way, because the first name can be a marketplace.
+
 When the pages of an invoice don't agree about either name, this proof is taken back.
+
+**A known limit:** other text at the top, such as the name of a project, looks just like a supplier when the AI takes it for one.
 
 Any other needs a person. [One answer](corrections.md#the-same-supplier-on-several-invoices) settles the same name on every invoice of a file.
 
@@ -89,9 +93,9 @@ This holds for a scan too. Its words are OCR's, and the AI read the picture with
 
 | Value | Then confirmed when |
 | --- | --- |
-| Description | It has no number of its own, such as `7 Up`, and isn't a label we know. Only a size such as `A4` or `500ml` is fine. It is all the words of the line |
-| Unit price or quantity that isn't printed | The line has no other number, or only a whole number beside an amount such as `13.50` or `38.000`, which is no price |
-| Quantity | The number can't be that of a line or an item: two different items have the same one, or the same item stands there twice and its amounts differ in just the proportion of these numbers. A `1` before the only line counts too. Three digits or more are never taken as a quantity |
+| Description | It has no number of its own, such as `7 Up`, and isn't a label we know. Only a size such as `A4` or `500ml` is fine, but not `0.485kg`, which was weighed. It is all the words of the line |
+| Unit price or quantity that isn't printed | The line has no other number, or only a whole number before the name and an amount such as `13.50` or `38.000`, so the whole number is no price |
+| Quantity | It stands before the name, or a price such as `4.50` stands there too. And the number can't be that of a line or an item: two different items have the same one, or the same item stands there twice and its amounts differ in just the proportion of these numbers. A `1` before the only line counts too. Three digits or more are never taken as a quantity |
 
 **A known limit:** pack sizes under 100 that cost in proportion, such as 2 and 4 litres of the same milk, look just like quantities and are confirmed as such. So does a code for the tax or the department that stands before several items.
 

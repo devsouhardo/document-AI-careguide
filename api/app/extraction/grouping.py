@@ -9,9 +9,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from app.checks import required, sums, suppliers
+from app.checks import labels, required, sums, suppliers
 from app.checks.sums import Sum
-from app.extraction import reread
+from app.extraction import reread, values
 from app.extraction.reply import Columns
 from app.schema.result import HEADER, LINE, Check, EmptyValue, Invoice, LineItem, PrintedValue
 
@@ -224,8 +224,38 @@ def _whole(parts: Sequence[Part], notes: tuple[Check, ...]) -> Invoice:
     whole = sums.check(
         required.check(whole, kind), [extra for part in parts for extra in part.extras]
     )
+    whole = _with_thousandths(whole)
     note = reread.inconsistent(whole, {part.page: part.agreed for part in parts})
     return whole.model_copy(update={"checks": (*whole.checks, note)}) if note else whole
+
+
+def _with_thousandths(whole: Invoice) -> Invoice:
+    """`3.250` was read as 3,250 on a page that names no currency. When another page names one with
+    three decimals, it can also be a bit over 3."""
+    currency = getattr(whole.currency, "value", None)
+    if currency not in values.THOUSANDTHS:
+        return whole
+    note = Check(
+        name="thousandths",
+        result="fail",
+        confirms=False,
+        detail=f"{currency} has three decimals, so this can also be a much smaller amount",
+    )
+
+    def noted(value: Any) -> Any:
+        if not isinstance(value, PrintedValue) or not values.is_thousands(value.printed or ""):
+            return value
+        return value.model_copy(update={"checks": (*value.checks, note)})
+
+    changed: dict[str, Any] = {name: noted(getattr(whole, name)) for name in labels.SUMS}
+    if isinstance(whole.line_items, tuple):
+        changed["line_items"] = tuple(
+            line.model_copy(
+                update={name: noted(getattr(line, name)) for name in ("unit_price", "amount")}
+            )
+            for line in whole.line_items
+        )
+    return whole.model_copy(update=changed)
 
 
 def _combined(checks: Sequence[Check]) -> list[Check]:

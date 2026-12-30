@@ -150,7 +150,7 @@ def _total(invoice: Invoice, changes: Sequence[Decimal]) -> Invoice:
         note = _pass("total_adds_up")
         # With a further tax as a charge, each of the two would be only a part of the tax. After a
         # discount, the smaller number can be the real total.
-        if tax and min(changes) >= 0 and _near(subtotal + tax, total):
+        if tax and min(changes) >= 0 and subtotal + tax == total:
             whole = invoice.model_copy(update={"total": _with(invoice.total, note)})
             return _without_rivals(whole)
     elif tax and _any_near(subtotal, changes, total):

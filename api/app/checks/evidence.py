@@ -31,7 +31,33 @@ LONGEST = 6
 ALWAYS_LABELLED = ("subtotal", "tax")
 # On a receipt, a missing one of these is normal and no question.
 ONLY_ON_INVOICES = ("invoice_number", "customer")
-CURRENCY = {"KR", "RS", "TK", "EUR", "EURO", "EUROS", "USD", "DOLLAR", "DOLLARS", "GBP", "POUNDS"}
+CURRENCY = {
+    "KR",
+    "KČ",
+    "FT",
+    "RS",
+    "TK",
+    "TAKA",
+    "EUR",
+    "EURO",
+    "EUROS",
+    "USD",
+    "DOLLAR",
+    "DOLLARS",
+}
+CURRENCY |= {"GBP", "POUNDS", *values.THOUSANDTHS, *values.ALSO_THOUSANDTHS}
+# A smaller number beside one of these isn't a part of the total. It is the total after a discount.
+LAST = re.compile(r"\b(?:grand|final|due|payable|pay|owed)\b")
+# Our labels are English. A page with one of these titles is no receipt either.
+INVOICE = re.compile(
+    r"\b(?:credit note|rechnung|facture|factura|fattura|fatura|faktura?|factuur)\b", re.IGNORECASE
+)
+# Times, sizes and dates that no invoice number looks like.
+PLAIN = re.compile(
+    r"\d{1,2}:\d{2}(?::\d{2})?(?:[ap]m)?|\d+(?:[.,]\d+)?(?:kg|g|ml|l)"
+    r"|\d{1,2}([/.])\d{1,2}\1(?:\d{2}|\d{4})|\d{1,2}-\d{1,2}-\d{4}",
+    re.IGNORECASE,
+)
 ONLY_LINES = {"description", "quantity", "unit_price"}
 
 type Convert = Callable[[str], Any]
@@ -85,7 +111,11 @@ class Evidence:
         others = [one for one in self._values(field, convert) if one[1] != _try(convert, printed)]
         if others:
             ours = _try(convert, printed)
-            larger = [one for one in others if not _is_smaller(one[1], ours)]
+            larger = [
+                one
+                for one in others
+                if not _is_smaller(one[1], ours) or LAST.search(labels.tidy(one[0]))
+            ]
             beside, _, shown = (larger or others)[0]
             # The sums can explain a smaller one, see `sums`.
             name = "one_value" if larger else "smaller_value"
@@ -105,7 +135,8 @@ class Evidence:
         if field == "currency" and not any(_has_currency(word.text) for word in self.places.words):
             return _pass("label_absent", "The page shows no currency")
         is_normal = field in ONLY_ON_INVOICES and self._is_receipt and not elsewhere
-        if is_normal and not self._may_show(field):
+        # On a page with several receipts, the number can stand below what was read from this one.
+        if is_normal and not Evidence(self.places)._may_show(field):
             return _pass("label_absent", "A receipt often has none, and nothing here looks like it")
         if field not in ALWAYS_LABELLED:
             return _not_checked("label_absent", "It could be printed without a label")
@@ -118,7 +149,8 @@ class Evidence:
     @cached_property
     def _is_receipt(self) -> bool:
         """Nothing on the whole page says that it is an invoice."""
-        return not required.SAYS_INVOICE.search(_text(self.places.words))
+        text = _text(self.places.words)
+        return not required.SAYS_INVOICE.search(text) and not INVOICE.search(text)
 
     def _may_show(self, field: str) -> bool:
         """Whether something could be this value: a label for it, or a long number that no other
@@ -169,7 +201,7 @@ class Evidence:
         known = [one for one in (left, above) if one and labels.is_known(one.text)]
         for one in known:
             in_table = one is above and self.is_heading(one) and field not in ONLY_LINES
-            if field == "total" and labels.tidy(one.text) == "balance due":
+            if not in_table and field == "total" and labels.tidy(one.text) == "balance due":
                 # It is the total when nothing was paid, and then the sums come out.
                 return one.text, _not_checked("label", "Some of the total may have been paid")
             if in_table or labels.fit(field, one.text) != "yes":
@@ -611,12 +643,10 @@ def _ends(text: str) -> bool:
 
 
 def _has_currency(text: str) -> bool:
-    letters = re.sub(r"[^A-Za-z$]", "", text)
-    return (
-        any(unicodedata.category(letter) == "Sc" for letter in text)
-        # `PEN` and `TRY` are currencies, `pen` and `Try` aren't.
-        or letters in values.CODES
-        or letters.upper() in {*values.SIGNS, *CURRENCY}
+    # `PEN` and `TRY` are currencies, `pen` and `Try` aren't.
+    return any(unicodedata.category(letter) == "Sc" for letter in text) or any(
+        part in values.CODES or part.upper() in {*values.SIGNS, *CURRENCY}
+        for part in values.letters(text)
     )
 
 
@@ -625,14 +655,11 @@ def _is_smaller(one: Any, other: Any) -> bool:
 
 
 def _is_plain(text: str) -> bool:
-    """An amount, a date, a year or a time, which no invoice number looks like."""
+    """An amount, a date, a year, a time or a size, which no invoice number looks like."""
     core = text.strip(EDGES + "-")
     if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?|\d+[.,]\d{2}|(?:19|20)\d{2}", core):
         return True
-    return (
-        bool(re.fullmatch(r"\d{1,2}:\d{2}(?::\d{2})?", core))
-        or _try(values.day, text.strip(",;")) is not None
-    )
+    return bool(PLAIN.fullmatch(core)) or _try(values.day, text.strip(",;")) is not None
 
 
 def _starts_value(text: str) -> bool:

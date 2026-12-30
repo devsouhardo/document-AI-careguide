@@ -313,9 +313,13 @@ def test_a_table_by_tax_rate_is_no_doubt_when_the_sums_come_out() -> None:
     tip = (*PAGE, ((0.6, "Tip"), (0.8, "50.00")), ((0.6, "Grand total"), (0.8, "1,300.00")))
     assert sums.check(read(tip)).total.status == "needs_review"
     # And after a discount, so can the smaller one.
-    less = (*PAGE, ((0.6, "Discount"), (0.8, "50.00")), ((0.6, "Grand total"), (0.8, "1,200.00")))
-    (one,) = read_page(copied(ROWS, None, RIGHT), printed(less), 1)
-    assert sums.check(one.invoice, one.extras).total.status == "needs_review"
+    for name, last in (("Member discount", "Total"), ("Promo code", "Grand total")):
+        less = (*PAGE, ((0.6, name), (0.8, "50.00")), ((0.6, last), (0.8, "1,200.00")))
+        (one,) = read_page(copied(ROWS, None, RIGHT), printed(less), 1)
+        assert sums.check(one.invoice, one.extras).total.status == "needs_review", name
+    # A cent more isn't exactly the total.
+    cent = (*without("Balance due", "1,400.00"), ((0.6, "Total"), (0.8, "1,250.01")))
+    assert sums.check(read(cent, total="1,250.01")).total.status == "needs_review"
 
     # Two taxes that only together make the total are each a part of the tax.
     parts = (*without("90.00"), ((0.6, "VAT"), (0.8, "50.00")), ((0.6, "GST"), (0.8, "40.00")))
@@ -353,12 +357,18 @@ def test_amount_heads_the_quantities_only_before_a_price_and_a_total() -> None:
         (((0.1, "Acme Ltd"),), (), ((0.1, "Northwind Paper Co."),), *PAGE[1:]),
         (((0.1, "Northwind Paper Co."), (0.7, "Acme Ltd")), *PAGE[1:]),
         (((0.1, "Welcome to Acme"),), (), ((0.1, "Northwind Paper Co."),), *PAGE[1:]),
+        # `Tax invoice` and the date say nothing about a name further away in the row.
+        (((0.1, "Tax invoice"), (0.7, "Acme")), (), ((0.1, "Northwind Paper Co."),), *PAGE[1:]),
+        (((0.1, "Northwind Paper Co."), (0.4, "Date 1 May"), (0.7, "Acme")), *PAGE[1:]),
+        # A marketplace, with the seller below.
+        (*PAGE, ((0.1, "Sold by"), (0.3, "Acme"))),
     ],
 )
 def test_a_supplier_that_its_place_does_not_prove_is_asked_about(page: tuple[Row, ...]) -> None:
     assert read(page).supplier.status == "needs_review"
 
 
-def test_the_title_of_the_page_is_no_supplier() -> None:
-    page = (((0.1, "TAX INVOICE"),), *PAGE[1:])
-    assert read(page, supplier="TAX INVOICE").supplier.status == "needs_review"
+@pytest.mark.parametrize("title", ["TAX INVOICE", "CREDIT NOTE"])
+def test_the_title_of_the_page_is_no_supplier(title: str) -> None:
+    page = (((0.1, title),), *PAGE[1:])
+    assert read(page, supplier=title).supplier.status == "needs_review"

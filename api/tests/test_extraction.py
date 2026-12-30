@@ -301,6 +301,7 @@ def test_dates(text: str, day: date) -> None:
         # A dinar has a thousand fils.
         (["3.250", "6.500"], ["Total", "KWD"], None),
         (["3.250", "6.500"], ["Total", "R.O."], None),
+        (["3.250", "6.500"], ["Total(KWD)"], None),
     ],
 )
 def test_money_without_decimals(texts: list[str], page: list[str], mark: str | None) -> None:
@@ -312,7 +313,9 @@ def test_a_quantity_can_have_its_unit_behind_it(text: str, value: str) -> None:
     assert values.quantity(text) == Decimal(value)
 
 
-@pytest.mark.parametrize("text", ["2 x 6", "2 dozen", "10 x12", "5k", "1.234 kg", "H87"])
+@pytest.mark.parametrize(
+    "text", ["2 x 6", "2 dozen", "10 x12", "10 x12pcs", "5k", "1.234 kg", "H87"]
+)
 def test_unclear_quantities(text: str) -> None:
     with pytest.raises(values.Unclear):
         values.quantity(text)

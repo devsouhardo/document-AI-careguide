@@ -93,7 +93,7 @@ OTHERS = (
     r"(?: (?:due|forward|brought forward|carried forward|on .+|outstanding))?",
     r"(?:amount |total |already )?(?:paid|received|tendered)|cash|change(?: due)?|card|credit|"
     r"deposit|down payment|payments?|prepayment|prepaid|visa|mastercard",
-    r"(?:less |total )?(?:discount|savings|rebate|voucher|coupon)s?|rounding(?: .+)?",
+    r"(?:\w+ ){0,2}(?:discount|savings|rebate|voucher|coupon)s?|rounding(?: .+)?",
     r"(?:shipping|delivery|freight|postage|carriage|handling|service|surcharge|tip|gratuity)"
     r"(?: (?:and )?(?:handling|charge|charges|fee|fees|cost|costs|packing))?",
     r"(?:ship|deliver|delivered|shipped|send) to|shipping address|delivery address|attn|attention|"
@@ -105,7 +105,7 @@ OTHERS = (
 )
 
 EXTRAS: dict[Extra, str] = {
-    "discount": r"(?:less |total )?(?:discount|savings|rebate|voucher|coupon)s?(?: amount)?",
+    "discount": r"(?:\w+ ){0,2}(?:discount|savings|rebate|voucher|coupon)s?(?: amount)?",
     "charge": r"(?:shipping|delivery|freight|postage|carriage|handling|service|surcharge|tip|"
     r"gratuity)(?: (?:and )?(?:handling|charge|charges|fee|fees|cost|costs|packing))?",
     "rounding": r"rounding(?: .+)?",

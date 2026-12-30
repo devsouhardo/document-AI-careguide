@@ -12,6 +12,7 @@ from typing import Any
 from app.checks import labels
 from app.checks.evidence import WORD_GAP, Evidence, gap
 from app.extraction import values
+from app.extraction.places import overlap
 from app.schema.result import Box, Check, Invoice, PagePlace, PrintedValue
 
 NAME, PLACE = "as_printed", "layout"
@@ -40,9 +41,15 @@ def by_place(page: Evidence, invoice: Invoice) -> Invoice:
     customer is, and that is somebody else, or it is a receipt, which names no customer."""
     supplier = invoice.supplier
     box = getattr(getattr(supplier, "place", None), "box", None)
+    # The whole page, because a label can stand outside of what was read for this invoice.
+    page = Evidence(page.places)
+    if any("supplier" in labels.meanings(one.text) for one in page.known):
+        # The first name can be a marketplace or a brand.
+        return invoice
     if not box or not asked_once(supplier) or not _has_other_customer(invoice):
         return invoice
-    if TITLE.search(supplier.printed or "") or page.is_apart(page.places.within(box)):
+    printed = supplier.printed or ""
+    if TITLE.search(printed) or labels.is_known(printed) or page.is_apart(page.places.within(box)):
         # Two rows may be two names.
         return invoice
     lines = invoice.line_items if isinstance(invoice.line_items, tuple) else ()
@@ -88,15 +95,32 @@ def _other_name(page: Evidence, invoice: Invoice, box: Box) -> bool:
     known = [word for one in read for word in page.places.within(one)]
     return any(
         sum(map(str.isalpha, word.text)) > 1
-        and (word.box.bottom <= box.top or page.places.same_row(box, word.box))
+        and page.places.drop(box, word.box) <= (box.bottom - box.top) / 2
         and not any(word is one for one in known)
-        and not ONLY_TITLE.fullmatch(page.phrase(word.box).text)
-        and not any(
-            label.box.left <= word.box.left and page.places.same_row(word.box, label.box)
-            for label in page.known
-        )
+        and not _is_explained(page, word.box)
         for word in page.places.words
     )
+
+
+def _is_explained(page: Evidence, box: Box) -> bool:
+    """Whether these words are a title, a date, or have a label directly before them. A label
+    further away in the row says nothing about them, and neither does `Invoice` before a name."""
+    phrase = page.phrase(box)
+    if ONLY_TITLE.fullmatch(phrase.text) or labels.is_known(phrase.text) or _is_day(phrase.text):
+        return True
+    return any(
+        label.box.left <= box.left
+        and overlap(label.box, phrase.box)
+        and not ONLY_TITLE.fullmatch(label.text)
+        for label in page.known
+    )
+
+
+def _is_day(text: str) -> bool:
+    try:
+        return bool(values.day(text))
+    except values.Unclear:
+        return False
 
 
 def _box(value: Any) -> Box | None:
