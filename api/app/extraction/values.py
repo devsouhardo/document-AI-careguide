@@ -75,6 +75,15 @@ THOUSANDTHS = {"BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"}
 ALSO_THOUSANDTHS = {"BD", "JD", "KD", "LD", "RO", "DT", "DINAR", "DINARS", "RIAL", "RIALS", "FILS"}
 
 
+def names_thousandths(page: Iterable[str]) -> bool:
+    """Whether these words name a currency with three decimals. Arabic letters are those of most of
+    their countries."""
+    return any(
+        part.upper() in THOUSANDTHS | ALSO_THOUSANDTHS or re.search("[\u0600-\u06ff]", part)
+        for part in chain.from_iterable(map(letters, page))
+    )
+
+
 def money_mark(texts: Iterable[str], page: Iterable[str]) -> Mark | None:
     """The decimal mark of a receipt that prints no decimals, such as `38.000` and `63.000`.
 
@@ -87,10 +96,8 @@ def money_mark(texts: Iterable[str], page: Iterable[str]) -> Mark | None:
     signs = [found[1] for one in numbers if (found := GROUPS.fullmatch(one))]
     if len(signs) < 2 or len(set(signs)) != 1:
         return None
-    for part in chain.from_iterable(map(letters, page)):
-        # Arabic letters are those of most of these countries.
-        if part.upper() in THOUSANDTHS | ALSO_THOUSANDTHS or re.search("[\u0600-\u06ff]", part):
-            return None
+    if names_thousandths(page):
+        return None
     return "," if signs[0] == "." else "."
 
 

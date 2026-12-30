@@ -167,9 +167,8 @@ def _total(invoice: Invoice, changes: Sequence[Decimal]) -> Invoice:
 
 
 def _without_rivals(invoice: Invoice) -> Invoice:
-    """A smaller number with a fitting label is no doubt when these three make each other: a table
-    by tax rate has a `Total` and a `VAT amount` of its own. A larger one stays a doubt, because it
-    can be the total with a tip or the shipping."""
+    """A number that can be a part of ours is no doubt when these three make each other: a table by
+    tax rate has a `Total` and a `VAT amount` of its own. `Evidence` says which can be."""
     return invoice.model_copy(
         update={
             name: value.model_copy(

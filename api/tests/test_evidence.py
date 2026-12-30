@@ -305,7 +305,9 @@ def test_a_balance_is_the_total_when_nothing_was_paid(paid: str | None, status: 
 
 
 def test_a_table_by_tax_rate_is_no_doubt_when_the_sums_come_out() -> None:
-    page = (*PAGE, ((0.1, "VAT amount"), (0.3, "40.00")), ((0.1, "Total"), (0.3, "1,160.00")))
+    rate = ((0.1, "VAT amount"), (0.3, "40.00"))
+    table = ((0.1, "Total"), (0.3, "1,160.00"), (0.45, "90.00"))
+    page = (*PAGE[:10], rate, *PAGE[10:], table)
     found = sums.check(read(page))
     assert found.tax.status == found.total.status == "confirmed"
 
@@ -313,7 +315,7 @@ def test_a_table_by_tax_rate_is_no_doubt_when_the_sums_come_out() -> None:
     tip = (*PAGE, ((0.6, "Tip"), (0.8, "50.00")), ((0.6, "Grand total"), (0.8, "1,300.00")))
     assert sums.check(read(tip)).total.status == "needs_review"
     # And after a discount, so can the smaller one.
-    for name, last in (("Member discount", "Total"), ("Promo code", "Grand total")):
+    for name, last in (("Discount", "Total"), ("Rewards redeemed", "Grand total")):
         less = (*PAGE, ((0.6, name), (0.8, "50.00")), ((0.6, last), (0.8, "1,200.00")))
         (one,) = read_page(copied(ROWS, None, RIGHT), printed(less), 1)
         assert sums.check(one.invoice, one.extras).total.status == "needs_review", name
@@ -362,6 +364,8 @@ def test_amount_heads_the_quantities_only_before_a_price_and_a_total() -> None:
         (((0.1, "Northwind Paper Co."), (0.4, "Date 1 May"), (0.7, "Acme")), *PAGE[1:]),
         # A marketplace, with the seller below.
         (*PAGE, ((0.1, "Sold by"), (0.3, "Acme"))),
+        (*PAGE, ((0.1, "Sold and shipped by Acme Ltd"),)),
+        (((0.1, "Acme Invoice"),), (), ((0.1, "Northwind Paper Co."),), *PAGE[1:]),
     ],
 )
 def test_a_supplier_that_its_place_does_not_prove_is_asked_about(page: tuple[Row, ...]) -> None:

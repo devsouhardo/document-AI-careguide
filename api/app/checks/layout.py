@@ -38,7 +38,7 @@ COUNT = re.compile(r"[1-9]\d?")
 # `A4` and `500ml` belong to a name. Any other number, such as in `7 Up`, `2@4.50` or `2pcs`, may
 # be a quantity or a price, and `0.485kg` is what was weighed.
 IN_A_NAME = re.compile(
-    r"(?!x)[a-z]\d{1,2}|\d+(?:[.,]\d+)?(?:ml|cl|l|mm|cm)|\d+(?:mg|g|kg|oz|lb|k|gb|tb|w|v)",
+    r"(?!x)[a-z]\d{1,2}|[0-5][.,]\d+l|\d+(?:ml|cl|l|mm|cm|mg|g|kg|oz|lb|k|gb|tb|w|v)",
     re.IGNORECASE,
 )
 ITEMS = re.compile(
@@ -65,7 +65,7 @@ def check(
             continue
         why = None
         try:
-            _prove_rows(page, sums.check(invoice, more), lines)
+            _prove_rows(page, sums.check(invoice, more))
         except _Unproven as reason:
             why = str(reason)
         counted = not why and _counts(lines)
@@ -117,8 +117,9 @@ def _has_headings(page: Evidence, line: LineItem) -> bool:
     return not boxes or page.has_headings(boxes[0])
 
 
-def _prove_rows(page: Evidence, summed: Invoice, lines: Sequence[LineItem]) -> None:
+def _prove_rows(page: Evidence, summed: Invoice) -> None:
     """Whether these rows are the lines, all of them, with nothing in them that wasn't read."""
+    lines = summed.line_items if isinstance(summed.line_items, tuple) else ()
     goal = summed.subtotal if isinstance(summed.subtotal, PrintedValue) else summed.total
     if _has_failed(goal) or not any(
         one.name == "lines_add_up" and one.result == "pass" and one.confirms

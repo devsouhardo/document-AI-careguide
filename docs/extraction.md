@@ -23,7 +23,7 @@ The reply is streamed. Google's free tier is sometimes busy: requests are refuse
 - **A cut-off reply.** It is a failure, even if the part that arrived looks complete.
 - **A reply in another shape.** It is saved and asked for again.
 - **A number that isn't in the page's own text.** The AI worked it out or made it up. The value becomes empty, with a failed `on_page` check that says what the AI gave.
-- **Text with two meanings.** `03/04/2026`, `$` and `1.234` stay `unclear`, unless the invoice's other numbers show which decimal mark it uses. Money has two decimals or none, so when two or more amounts all end in three digits, such as `38.000` and `63.000`, those are thousands. Only amounts and sums are asked, never quantities or prices for one unit, and never on a page that names a currency with three decimals, such as KWD. When only another page of the invoice names it, those amounts fail `thousandths`. **A known limit:** a receipt in such a currency that names none is read a thousand times too large.
+- **Text with two meanings.** `03/04/2026`, `$` and `1.234` stay `unclear`, unless the invoice's other numbers show which decimal mark it uses. Money has two decimals or none, so when two or more amounts all end in three digits, such as `38.000` and `63.000`, those are thousands. Only amounts and sums are asked, never quantities or prices for one unit, and never on a page that names a currency with three decimals, such as KWD. **A known limit:** a receipt in such a currency that names none is read a thousand times too large, until a person sets the currency.
 
 ## Two readings of a scan
 
@@ -49,15 +49,16 @@ A value that stands somewhere on the page proves little: a due date is there too
 | --- | --- | --- | --- |
 | `label` | The label beside or above the value, or its column heading, fits the field | It fits something else, such as "Due date" for the invoice date, or we don't know it | There is no label |
 | `position` | The whole text stands here. This finds faults only, so it confirms nothing | It is part of a longer number | |
-| `one_value` | | The page shows another value with a fitting label, which is larger, or stands beside a label such as "Grand total" or "Amount due" | |
-| `smaller_value` | | The page shows only smaller ones | Subtotal and tax make exactly this total without a discount, so the smaller number is a part of it, as in a table by tax rate |
+| `one_value` | | The page shows another value with a fitting label, which can't be a part of this one | |
+| `smaller_value` | | The page shows only others that can be a part of it, as in a table by tax rate: they are smaller, and stand in a row with several amounts, or above the tax or subtotal. A smaller total alone in its row can be the one after a discount, and is `one_value` | Subtotal and tax make exactly this total |
+| `thousandths` | | The invoice's currency has three decimals, or a person chose such a one, and its amounts don't say whether `3.250` is 3,250 | |
 | `label_absent` | An empty tax or subtotal has no label on the page. An empty cell has nothing under its heading | Something does stand there, or the line shows a number that nobody read | It could be printed without a label, like most names |
 | `layout`, for a supplier | See [below](#a-supplier-without-a-label) | | |
 | `as_printed`, only for a supplier | What was read is the whole name exactly as the page shows it, letter by letter. This confirms nothing | | A letter, case or mark differs, the name may go on in the row or in the next line, or the invoice's pages show it in different ways |
 
 - When a value stands in several places, one with a fitting label is enough.
 - A date, number or sum that two invoices on one page both claim fails `position` in both.
-- A currency is also confirmed by an amount beside it. When no currency stands anywhere on the page, none is missing.
+- A currency is also confirmed by an amount beside it. When none stands anywhere on the page, and no unknown letters beside its sums, none is missing.
 - **A receipt often has no number and no customer**, so a missing one is asked about only when the page has a label for it, or a long number that no label directly before it explains. A receipt is a page that doesn't call itself an invoice, nor a `Rechnung`, `Facture` or the like. A customer's name without any label can be missed this way.
 - `Balance due` can be what is left after a payment, so only the sums can confirm it as the total.
 - `Amount` heads the quantities when a price and another column of amounts come after it.
@@ -72,7 +73,7 @@ A letterhead says nothing about whose name it is. It is confirmed when the whole
 - The page's own label says who the customer is, and that is another name.
 - It is a receipt without a customer.
 
-A page with a label for the supplier, such as `Sold by`, proves nothing this way, because the first name can be a marketplace.
+A page with a label for the supplier, such as `Sold by`, or `Sold and shipped by Acme`, proves nothing this way, because the first name can be a marketplace.
 
 When the pages of an invoice don't agree about either name, this proof is taken back.
 

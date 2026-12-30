@@ -45,17 +45,27 @@ CURRENCY = {
     "DOLLAR",
     "DOLLARS",
 }
-CURRENCY |= {"GBP", "POUNDS", *values.THOUSANDTHS, *values.ALSO_THOUSANDTHS}
-# A smaller number beside one of these isn't a part of the total. It is the total after a discount.
-LAST = re.compile(r"\b(?:grand|final|due|payable|pay|owed)\b")
+CURRENCY |= {"GBP", "POUNDS", "TL", "SFR", "円", "元", "원"}
 # Our labels are English. A page with one of these titles is no receipt either.
 INVOICE = re.compile(
     r"\b(?:credit note|rechnung|facture|factura|fattura|fatura|faktura?|factuur)\b", re.IGNORECASE
 )
+DECIMALS = re.compile(r"\d[.,]\d{2}(?!\d)")
+# Not `x4.50`, which is a price for one.
+GLUED = re.compile(r"(?!x)[^\W\d_]\d[\d.,]*[.,]\d{2}(?!\d)|\d[.,]\d{2}[^\W\d_]", re.IGNORECASE)
+# `Slip no. 87`, `Receipt:87` or `#87`.
+A_NUMBER = re.compile(
+    r"(?:\b(?:no|nr|number|receipt|rcpt|slip|ticket|chk|trans)\b\W*|#\s?)\d", re.IGNORECASE
+)
+A_CUSTOMER = re.compile(
+    r"(?:client|customer|guest|member|name|(?:sold|billed|bill) to)\b(?: name)?\W+"
+    r"(?!copy|service|care|support|no\b|id\b|signature)[^\W\d]",
+    re.IGNORECASE,
+)
 # Times, sizes and dates that no invoice number looks like.
 PLAIN = re.compile(
     r"\d{1,2}:\d{2}(?::\d{2})?(?:[ap]m)?|\d+(?:[.,]\d+)?(?:kg|g|ml|l)"
-    r"|\d{1,2}([/.])\d{1,2}\1(?:\d{2}|\d{4})|\d{1,2}-\d{1,2}-\d{4}",
+    r"|\d{1,2}([/.])\d{1,2}\1(?:\d{2}|\d{4})|\d{1,2}-\d{1,2}-(?:\d{2}|\d{4})",
     re.IGNORECASE,
 )
 ONLY_LINES = {"description", "quantity", "unit_price"}
@@ -111,28 +121,35 @@ class Evidence:
         others = [one for one in self._values(field, convert) if one[1] != _try(convert, printed)]
         if others:
             ours = _try(convert, printed)
-            larger = [
-                one
-                for one in others
-                if not _is_smaller(one[1], ours) or LAST.search(labels.tidy(one[0]))
-            ]
-            beside, _, shown = (larger or others)[0]
-            # The sums can explain a smaller one, see `sums`.
-            name = "one_value" if larger else "smaller_value"
+            apart = [one for one in others if not self._is_part(field, box, one, ours)]
+            beside, _, shown = (apart or others)[0]
+            # The sums can explain one that is a part of ours, see `sums`.
+            name = "one_value" if apart else "smaller_value"
             checks.append(
-                _fail(name, f"The page also shows {_short(shown)} beside {_quote(beside)}")
+                _fail(name, f"The page also shows {_short(shown)} beside {_quote(beside.text)}")
             )
         return Found(box, label or claimed, tuple(checks))
+
+    def _is_part(self, field: str, box: Box, other: tuple[Label, Any, str], ours: Any) -> bool:
+        """Whether another value can be a part of ours, as in a table by tax rate. A row of that
+        table has several amounts. The total after a discount stands alone in its row, and the tax
+        of one rate can too, but above the sum."""
+        label, value, _ = other
+        amounts = [word for word in self.row(label.box) if DECIMALS.search(word.text)]
+        is_above = field != "total" and self.places.drop(label.box, box) > 0
+        return _is_smaller(value, ours) and (len(amounts) > 1 or is_above)
 
     def absent(self, field: str, convert: Convert, elsewhere: bool = False) -> Check:
         """Whether the page agrees that a value isn't printed. `elsewhere` says that another
         invoice on the page has one, which could be this one's."""
         if found := self._values(field, convert):
             label, _, shown = found[0]
-            return _fail("label_absent", f"The page has {_short(shown)} beside {_quote(label)}")
+            return _fail(
+                "label_absent", f"The page has {_short(shown)} beside {_quote(label.text)}"
+            )
         if not self.places.words:
             return _not_checked("label_absent", "The page has no text")
-        if field == "currency" and not any(_has_currency(word.text) for word in self.places.words):
+        if field == "currency" and not Evidence(self.places)._may_show_currency():
             return _pass("label_absent", "The page shows no currency")
         is_normal = field in ONLY_ON_INVOICES and self._is_receipt and not elsewhere
         # On a page with several receipts, the number can stand below what was read from this one.
@@ -157,11 +174,34 @@ class Evidence:
         label explains."""
         if any(field in labels.meanings(one.text) for one in self.known):
             return True
+        for phrase in self._phrases:
+            text = _text(phrase)
+            if field == "customer" and A_CUSTOMER.match(text):
+                return True
+            if field == "invoice_number" and A_NUMBER.search(text):
+                area = _label(phrase).box
+                if not any(overlap(one.box, area) for one in self.known):
+                    return True
         return field == "invoice_number" and any(
             sum(letter.isdigit() for letter in word.text) >= 4
             and not _is_plain(word.text)
             and not self._is_explained(word)
             for word in self._words
+        )
+
+    def _may_show_currency(self) -> bool:
+        """Whether something is a currency, or could be one we don't know: letters in the row of a
+        sum, or at an amount as in `28.50円`."""
+        if any(_has_currency(word.text) or GLUED.search(word.text) for word in self._words):
+            return True
+        if any("currency" in labels.meanings(one.text) for one in self.known):
+            return True
+        return any(
+            any(map(str.isalpha, word.text))
+            and not any(overlap(word.box, at.box) for at in self.known)
+            for one in self.known
+            if labels.meanings(one.text) & {*labels.SUMS}
+            for word in self.row(one.box)
         )
 
     def _is_explained(self, word: Word) -> bool:
@@ -463,6 +503,9 @@ class Evidence:
     def row(self, box: Box) -> list[Word]:
         return [word for word in self.places.words if self.places.same_row(box, word.box)]
 
+    def phrases(self) -> list[str]:
+        return [_text(phrase) for phrase in self._phrases]
+
     def phrase(self, box: Box) -> Label:
         """The whole phrase that holds this box."""
         held = self.places.within(box)
@@ -524,7 +567,7 @@ class Evidence:
         over = [one for one in parts if one.box.left < box.right and box.left < one.box.right]
         return over[0] if over else None
 
-    def _values(self, field: str, convert: Convert) -> list[tuple[str, Any, str]]:
+    def _values(self, field: str, convert: Convert) -> list[tuple[Label, Any, str]]:
         """Every value the page gives this field, with its label and its own text."""
         found = []
         for label in self.known:
@@ -536,7 +579,7 @@ class Evidence:
             if field in ("supplier", "customer", "currency"):
                 continue
             if beside := self._value_of(label, convert, needs_digit=True):
-                found.append((label.text, *beside))
+                found.append((label, *beside))
         return found
 
     def _value_of(
@@ -644,7 +687,8 @@ def _ends(text: str) -> bool:
 
 def _has_currency(text: str) -> bool:
     # `PEN` and `TRY` are currencies, `pen` and `Try` aren't.
-    return any(unicodedata.category(letter) == "Sc" for letter in text) or any(
+    is_sign = any(unicodedata.category(letter) == "Sc" for letter in text)
+    return (is_sign or values.names_thousandths([text])) or any(
         part in values.CODES or part.upper() in {*values.SIGNS, *CURRENCY}
         for part in values.letters(text)
     )

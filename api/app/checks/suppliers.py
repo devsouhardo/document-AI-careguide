@@ -17,9 +17,26 @@ from app.schema.result import Box, Check, Invoice, PagePlace, PrintedValue
 
 NAME, PLACE = "as_printed", "layout"
 # What a page calls itself. It is printed as large as a name, and is none.
-TITLE = re.compile(r"\b(?:invoice|receipt|statement|quotation|welcome)\b", re.IGNORECASE)
-# `Project Statement` is only a title. `Welcome to Acme` has a name too.
-ONLY_TITLE = re.compile(r"(?:\w+ )?(?:invoice|receipt|statement|quotation)", re.IGNORECASE)
+TITLE = re.compile(
+    r"\b(?:invoice|receipt|statement|quotation|estimate|welcome|duplicate|order confirmation|"
+    r"delivery note|guest check|(?:customer|merchant) copy)\b",
+    re.IGNORECASE,
+)
+# `Project Statement` or `Invoice #7` is only a title. `Acme Invoice` has a name too.
+ONLY_TITLE = re.compile(
+    r"(?:(?:tax|vat|sales|commercial|proforma|original|final|monthly|account|billing|project) )?"
+    r"(?:invoice|receipt|statement|quotation)(?: (?:no\.? |# ?)?\S*\d\S*)?"
+    r"|page \d+(?: ?(?:of|/) ?\d+)?",
+    re.IGNORECASE,
+)
+# The start of a line that names the supplier, with or without a mark behind the label.
+NAMED = re.compile(
+    r"(?:sold|shipped|fulfilled|issued|billed)(?: \w+){0,3} by\b"
+    r"|(?:seller|vendor|merchant|supplier)\b(?! copy)",
+    re.IGNORECASE,
+)
+# An address or a phone number can stand below a logo, which is a picture.
+NO_NAME = re.compile(r"\d+ |.*(?:@|www\.|https?:)", re.IGNORECASE)
 # Two lines of one name are printed in the same size. Boxes of words are a little less exact.
 SAME_SIZE = 0.8
 
@@ -43,13 +60,21 @@ def by_place(page: Evidence, invoice: Invoice) -> Invoice:
     box = getattr(getattr(supplier, "place", None), "box", None)
     # The whole page, because a label can stand outside of what was read for this invoice.
     page = Evidence(page.places)
-    if any("supplier" in labels.meanings(one.text) for one in page.known):
+    if any("supplier" in labels.meanings(one.text) for one in page.known) or any(
+        NAMED.match(text) for text in page.phrases()
+    ):
         # The first name can be a marketplace or a brand.
         return invoice
     if not box or not asked_once(supplier) or not _has_other_customer(invoice):
         return invoice
     printed = supplier.printed or ""
-    if TITLE.search(printed) or labels.is_known(printed) or page.is_apart(page.places.within(box)):
+    is_label = labels.is_known(printed.partition(":")[0])
+    if (
+        TITLE.search(printed)
+        or NO_NAME.match(printed)
+        or is_label
+        or page.is_apart(page.places.within(box))
+    ):
         # Two rows may be two names.
         return invoice
     lines = invoice.line_items if isinstance(invoice.line_items, tuple) else ()

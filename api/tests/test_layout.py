@@ -371,7 +371,13 @@ def test_a_currency_that_is_nowhere_on_the_page_is_not_asked_about() -> None:
     plain = (*SHOP, *rows(), (), ((0.3, "TOTAL"), (0.7, "28.50")))
     assert read(plain, currency=None).currency.status == "confirmed"
     assert read(currency=None).currency.status == "needs_review"
-    for label, sign in (("TOTAL", "₱"), ("TOTAL", "zł"), ("Total(USD)", ""), ("TOTAL", "IQD")):
+    for label, sign in (
+        ("TOTAL", "₱"),
+        ("TOTAL", "zł"),
+        ("Total(USD)", ""),
+        ("TOTAL", "IQD"),
+        ("TOTAL", "R"),
+    ):
         other = (*plain[:-1], ((0.3, label), (0.65, sign), (0.7, "28.50")))
         assert read(other, currency=None).currency.status == "needs_review", (label, sign)
 
@@ -465,7 +471,7 @@ def replace_reason(value: Any) -> Any:
 def test_a_currency_with_three_decimals_on_another_page_leaves_the_amounts_open() -> None:
     sold = (("Lemon tea", None, None, "3.250"), ("Shawarma", None, None, "2.500"))
     texts: tuple[tuple[str | None, Page], ...] = (
-        ("KWD", (*SHOP, ((0.3, "Currency"), (0.5, "KWD")), ((0.3, "Page 1 of 2"),))),
+        ("K.D.", (*SHOP, ((0.3, "Currency"), (0.5, "K.D.")), ((0.3, "Page 1 of 2"),))),
         (None, (*rows(sold), (), ((0.3, "TOTAL"), (0.7, "5.750")), ((0.3, "Page 2 of 2"),))),
     )
     parts = []
@@ -473,9 +479,26 @@ def test_a_currency_with_three_decimals_on_another_page_leaves_the_amounts_open(
         header = {"currency": currency, "total": None if currency else "5.750"}
         copy = reply(() if currency else sold, **header)
         (found,) = read_page(copy, printed(page), number)
-        text = f"Page {number} of 2"
+        text = f"{currency or ''} Page {number} of 2"
         parts.append(Part(number, found.invoice, Columns.model_validate(NONE), text, found.extras))
     (whole,) = group(parts, {2: "join"})
-    assert whole.currency.status == "confirmed"
-    total: Any = whole.total
-    assert "thousandths" in {one.name for one in total.checks if one.result == "fail"}
+    assert whole.total.status == "needs_review"
+    # A person can also be the one who says it, and then says it was wrong.
+    dinar = change(whole, None, "currency", "KWD")
+    assert dinar.total.status == lines(dinar)[0].amount.status == "needs_review"
+    assert change(dinar, None, "currency", "IDR").total.status == "confirmed"
+
+
+def test_an_amount_with_a_sure_decimal_mark_is_no_doubt_in_dinars() -> None:
+    sold = (("Tea", None, None, "0.500"), ("Shawarma", None, None, "3.250"))
+    page = (*SHOP, *rows(sold), (), ((0.3, "TOTAL"), (0.6, "KWD"), (0.7, "3.750")))
+    text = " ".join(word.text for word in printed(page))
+    (found,) = read_page(reply(sold, currency="KWD", total="3.750"), printed(page), 1)
+    (whole,) = group([Part(1, found.invoice, Columns.model_validate(NONE), text, found.extras)])
+    assert whole.total.status == "confirmed"
+
+
+def test_a_line_that_does_not_come_out_proves_no_other() -> None:
+    sold = (("Coffee", "5", "1.00", "5.00"), ("Tea", "5", "3.00", "3.00"))
+    page = (*SHOP, *rows(sold), (), ((0.3, "TOTAL"), (0.7, "8.00")))
+    assert confirmed(read(page, sold, total="8.00", currency=None), "quantity") == {False}

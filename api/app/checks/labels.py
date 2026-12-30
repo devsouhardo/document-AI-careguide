@@ -31,7 +31,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
         r"from|sold by|issued by|bill from|billed by|invoice from|remit to|pay to|payable to",
     ),
     "customer": (
-        r"(?:customer|client|buyer|purchaser|recipient)(?: name)?",
+        r"(?:customer|client|guest|buyer|purchaser|recipient)(?: name)?",
         r"(?:bill|billed|invoice|invoiced|sold|issued) to(?: name)?",
         r"billing (?:address|name)|to|for|account name",
     ),
